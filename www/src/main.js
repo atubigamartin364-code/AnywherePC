@@ -1,7 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 
 const $ = (id) => document.getElementById(id);
-let client = null, devices = [], selectedId = null, refreshTimer = null;
+const client = createClient(
+ "https://eaacprilevlxphhipldr.supabase.co",
+ "sb_publishable_YPDjyRZRlm_MbqYBk4nIqQ_dLzU0Bny"
+);
+let devices = [], selectedId = null, refreshTimer = null;
 const metricFields = [
  ["Battery","battery_level","%"],["Charging","charging_status",""],["Battery temperature","battery_temperature","°C"],
  ["CPU usage","cpu_usage_percent","%"],["CPU model","cpu_model",""],["RAM used","used_ram_mb","MB"],["RAM available","available_ram_mb","MB"],["RAM total","total_ram_mb","MB"],
@@ -92,13 +96,19 @@ function startDashboard() {
  loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
 }
 function stopRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = null; }
-function saveClient() {
- const url = $("projectUrl").value.trim().replace(/\/+$/,""), key = $("publicKey").value.trim();
- if (!/^https:\/\/.+\.supabase\.co$/.test(url)) throw new Error("Enter your Supabase project URL.");
- if (!key.startsWith("sb_publishable_") && !key.startsWith("eyJ")) throw new Error("Enter a Publishable key or legacy anon public key. Never use a Secret key.");
- localStorage.setItem("anywherepc_url",url); localStorage.setItem("anywherepc_key",key);
- client = createClient(url,key); $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
- $("publicKey").value = ""; setError("authError","Connection saved. You can now sign in or create an account.");
+async function signInWithGoogle() {
+ setError("authError","");
+ try {
+  const {error} = await client.auth.signInWithOAuth({
+   provider:"google",
+   options:{
+    redirectTo:"https://atubigamartin364-code.github.io/AnywherePC/"
+   }
+  });
+  if (error) throw error;
+ } catch(e) {
+  setError("authError",errorText(e));
+ }
 }
 async function signIn() {
  setError("authError",""); $("loginBtn").disabled = true;
@@ -122,7 +132,7 @@ async function signUp() {
 }
 $("getStarted").onclick = $("headerLogin").onclick = $("heroSignIn").onclick = () => { show("auth"); setAuthMode("login"); };
 $("backHome").onclick = () => show("landing");
-$("saveConfig").onclick = () => { try { saveClient(); } catch(e) { setError("authError",errorText(e)); } };
+$("googleLogin").onclick = signInWithGoogle;
 $("loginBtn").onclick = signIn; $("signupBtn").onclick = signUp;
 $("forgotBtn").onclick = async () => {
  try {
@@ -133,24 +143,14 @@ $("forgotBtn").onclick = async () => {
  } catch(e) { setError("authError",errorText(e)); }
 };
 $("refresh").onclick = loadDevices;
-$("settings").onclick = async () => {
- stopRefresh(); if (client) await client.auth.signOut();
- $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("auth");
- $("accountFields").classList.add("hidden"); $("configActions").classList.remove("hidden");
- $("publicKey").value = ""; setError("authError","Update the connection settings if needed.");
-};
 $("logout").onclick = async () => {
  stopRefresh(); if (client) await client.auth.signOut();
  $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("landing");
  $("authState").textContent = "Secure device monitoring";
 };
 (async function init(){
- const url = localStorage.getItem("anywherepc_url"), key = localStorage.getItem("anywherepc_key");
- if (url && key) {
-  $("projectUrl").value = url; client = createClient(url,key);
-  $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
-  const {data:{session}} = await client.auth.getSession();
-  if (session) { startDashboard(); return; }
- }
- show("landing");
+ const {data:{session},error} = await client.auth.getSession();
+ if (error) setError("authError",error.message);
+ if (session) startDashboard();
+ else show("landing");
 })();
