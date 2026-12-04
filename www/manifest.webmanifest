@@ -1,0 +1,16 @@
+{
+  "name": "AnywherePC",
+  "short_name": "AnywherePC",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080f1e",
+  "theme_color": "#0a1020",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

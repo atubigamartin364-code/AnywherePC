@@ -1,0 +1,8 @@
+{
+  "appId": "com.dwsetechnologies.anywherepc",
+  "appName": "AnywherePC",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

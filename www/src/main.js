@@ -1,0 +1,156 @@
+import { createClient } from "@supabase/supabase-js";
+
+const $ = (id) => document.getElementById(id);
+let client = null, devices = [], selectedId = null, refreshTimer = null;
+const metricFields = [
+ ["Battery","battery_level","%"],["Charging","charging_status",""],["Battery temperature","battery_temperature","°C"],
+ ["CPU usage","cpu_usage_percent","%"],["CPU model","cpu_model",""],["RAM used","used_ram_mb","MB"],["RAM available","available_ram_mb","MB"],["RAM total","total_ram_mb","MB"],
+ ["Storage used","storage_used_mb","MB"],["Storage free","storage_free_mb","MB"],["Storage total","storage_total_mb","MB"],
+ ["Network type","network_type",""],["Network connected","network_connected",""],["Local IP","local_ip",""],["Uptime","uptime_seconds","s"]
+];
+const setError = (id, msg) => { $(id).textContent = msg || ""; };
+function show(view) { ["landing","auth","dashboard"].forEach(id => $(id).classList.toggle("hidden", id !== view)); }
+function setAuthMode(mode) {
+ const signup = mode === "signup";
+ $("authTitle").textContent = signup ? "Create your account" : "Welcome back";
+ $("authIntro").textContent = signup ? "Create an account to manage your devices." : "Sign in to open your device command center.";
+ $("loginBtn").classList.toggle("hidden", signup);
+ $("signupBtn").classList.toggle("hidden", signup);
+}
+function errorText(e) { return e?.message || String(e); }
+function isOnline(row) {
+ if (!row.last_heartbeat) return false;
+ const age = Date.now() - new Date(row.last_heartbeat).getTime();
+ return Number.isFinite(age) && age >= -60000 && age <= 120000;
+}
+function platform(row) {
+ const value = `${row.operating_system || row.os || row.platform || ""} ${row.device_type || ""}`.toLowerCase();
+ if (value.includes("windows")) return "Windows";
+ if (value.includes("android")) return "Android";
+ return row.device_type || "Device";
+}
+function fmt(value, unit) {
+ if (value === null || value === undefined || value === "") return "Not available";
+ if (typeof value === "boolean") return value ? "Yes" : "No";
+ if (unit === "s") {
+  const n = Number(value); if (!Number.isFinite(n)) return "Not available";
+  const d = Math.floor(n/86400), h = Math.floor(n%86400/3600), m = Math.floor(n%3600/60);
+  return (d ? `${d}d ` : "") + `${h}h ${m}m`;
+ }
+ return `${value}${unit ? ` ${unit}` : ""}`;
+}
+function esc(value) {
+ return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function selectDevice(id) {
+ selectedId = id;
+ const row = devices.find(r => String(r.id) === String(id));
+ if (!row) {
+  $("detailTitle").textContent = "Device details"; $("detailMeta").textContent = "Select a device to inspect telemetry.";
+  $("detailStatus").textContent = "Waiting"; $("detailStatus").className = "pill unknown";
+  $("metrics").innerHTML = '<div class="empty" style="grid-column:1/-1">No device selected.</div>';
+  $("heartbeat").textContent = "Heartbeat details will appear here."; return;
+ }
+ $("detailTitle").textContent = row.device_name || "Device";
+ $("detailMeta").textContent = `${platform(row)} · ID: ${row.id}`;
+ const on = isOnline(row); $("detailStatus").textContent = on ? "ONLINE" : "OFFLINE";
+ $("detailStatus").className = `pill ${on ? "online" : "offline"}`;
+ $("metrics").innerHTML = metricFields.map(([label,key,unit]) => `<div class="metric"><div class="label">${label}</div><div class="value">${esc(fmt(row[key],unit))}</div></div>`).join("");
+ $("heartbeat").textContent = `Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "No heartbeat received"}. Status uses a 2-minute freshness window.`;
+ document.querySelectorAll(".device").forEach(el => el.classList.toggle("selected", String(el.dataset.id) === String(id)));
+}
+function renderList() {
+ $("totalDevices").textContent = devices.length;
+ const online = devices.filter(isOnline).length;
+ $("onlineDevices").textContent = online; $("offlineDevices").textContent = devices.length-online;
+ $("deviceCount").textContent = `${devices.length} device${devices.length === 1 ? "" : "s"}`;
+ if (!devices.length) {
+  $("deviceList").innerHTML = '<div class="empty">No device records found for this account. Register a device and start its monitoring agent.</div>';
+  selectDevice(null); return;
+ }
+ $("deviceList").innerHTML = devices.map(row => {
+  const on = isOnline(row);
+  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div></article>`;
+ }).join("");
+ document.querySelectorAll(".device").forEach(el => el.addEventListener("click", () => selectDevice(el.dataset.id)));
+ if (!devices.some(r => String(r.id) === String(selectedId))) selectDevice(devices[0].id); else selectDevice(selectedId);
+}
+async function loadDevices() {
+ $("refresh").disabled = true; setError("pageError","");
+ try {
+  const {data:{user},error:userError} = await client.auth.getUser();
+  if (userError) throw userError; if (!user) throw new Error("Your session has expired. Please sign in again.");
+  const {data,error} = await client.from("device_records").select("*").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
+  if (error) throw error;
+  devices = data || []; renderList(); $("lastSync").textContent = new Date().toLocaleTimeString();
+  $("authState").textContent = "Connected"; $("authState").style.color = "var(--mint)";
+ } catch (e) { setError("pageError",errorText(e)); $("authState").textContent = "Update failed"; }
+ finally { $("refresh").disabled = false; }
+}
+function startDashboard() {
+ show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
+ loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
+}
+function stopRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = null; }
+function saveClient() {
+ const url = $("projectUrl").value.trim().replace(/\/+$/,""), key = $("publicKey").value.trim();
+ if (!/^https:\/\/.+\.supabase\.co$/.test(url)) throw new Error("Enter your Supabase project URL.");
+ if (!key.startsWith("sb_publishable_") && !key.startsWith("eyJ")) throw new Error("Enter a Publishable key or legacy anon public key. Never use a Secret key.");
+ localStorage.setItem("anywherepc_url",url); localStorage.setItem("anywherepc_key",key);
+ client = createClient(url,key); $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
+ $("publicKey").value = ""; setError("authError","Connection saved. You can now sign in or create an account.");
+}
+async function signIn() {
+ setError("authError",""); $("loginBtn").disabled = true;
+ try {
+  if (!client) throw new Error("Save your Supabase connection first.");
+  const {error} = await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  if (error) throw error; startDashboard();
+ } catch(e) { setError("authError",errorText(e)); }
+ finally { $("loginBtn").disabled = false; }
+}
+async function signUp() {
+ setError("authError",""); $("signupBtn").disabled = true;
+ try {
+  if (!client) throw new Error("Save your Supabase connection first.");
+  const {data,error} = await client.auth.signUp({email:$("email").value.trim(),password:$("password").value});
+  if (error) throw error;
+  setError("authError",data.session ? "Account created. You can now sign in." : "Account created. Check your email for a confirmation link, then return here to sign in.");
+  setAuthMode("login");
+ } catch(e) { setError("authError",errorText(e)); }
+ finally { $("signupBtn").disabled = false; }
+}
+$("getStarted").onclick = $("headerLogin").onclick = $("heroSignIn").onclick = () => { show("auth"); setAuthMode("login"); };
+$("backHome").onclick = () => show("landing");
+$("saveConfig").onclick = () => { try { saveClient(); } catch(e) { setError("authError",errorText(e)); } };
+$("loginBtn").onclick = signIn; $("signupBtn").onclick = signUp;
+$("forgotBtn").onclick = async () => {
+ try {
+  if (!client) throw new Error("Save your connection first.");
+  const email = $("email").value.trim(); if (!email) throw new Error("Enter your email address first.");
+  const {error} = await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+  if (error) throw error; setError("authError","Password reset instructions have been sent if the account exists.");
+ } catch(e) { setError("authError",errorText(e)); }
+};
+$("refresh").onclick = loadDevices;
+$("settings").onclick = async () => {
+ stopRefresh(); if (client) await client.auth.signOut();
+ $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("auth");
+ $("accountFields").classList.add("hidden"); $("configActions").classList.remove("hidden");
+ $("publicKey").value = ""; setError("authError","Update the connection settings if needed.");
+};
+$("logout").onclick = async () => {
+ stopRefresh(); if (client) await client.auth.signOut();
+ $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("landing");
+ $("authState").textContent = "Secure device monitoring";
+};
+(async function init(){
+ const url = localStorage.getItem("anywherepc_url"), key = localStorage.getItem("anywherepc_key");
+ if (url && key) {
+  $("projectUrl").value = url; client = createClient(url,key);
+  $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
+  const {data:{session}} = await client.auth.getSession();
+  if (session) { startDashboard(); return; }
+ }
+ show("landing");
+})();
