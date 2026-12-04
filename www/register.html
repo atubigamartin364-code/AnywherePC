@@ -5,38 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AnywherePC — Register Device</title>
 <style>
+*{box-sizing:border-box}
 body{font-family:Arial,sans-serif;background:#101827;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px}
-main{width:100%;max-width:440px;background:#1c293b;padding:25px;border-radius:16px;box-sizing:border-box}
-h2{margin-top:0}p{color:#bdc9d9}
-input,select,button{width:100%;box-sizing:border-box;padding:13px;margin:8px 0;border-radius:8px;border:1px solid #526176;font-size:15px}
-input,select{background:#101827;color:white}button{background:#2878ee;color:white;border:0;font-weight:bold}
-#result{overflow-wrap:anywhere;background:#101827;padding:12px;border-radius:8px}
-small{color:#bdc9d9}
+main{width:100%;max-width:460px;background:#1c293b;padding:25px;border-radius:16px}
+h2{margin-top:0}
+p,small{color:#bdc9d9}
+input,select,button{width:100%;padding:13px;margin:8px 0;border-radius:8px;border:1px solid #526176;font-size:15px}
+input,select{background:#101827;color:white}
+button{background:#2878ee;color:white;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6}
+a{color:#8abaff}
+#result{overflow-wrap:anywhere;background:#101827;padding:12px;border-radius:8px;margin-top:15px}
+#message{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
 <h2>AnywherePC</h2>
 <p>Register an Android phone or Windows computer.</p>
+
+<p id="account">Checking your account...</p>
+
+<div id="loginArea" hidden>
+<p>Sign in before registering your device.</p>
+<a href="./index.html">Continue to Google sign-in</a>
+</div>
+
+<div id="registerArea" hidden>
 <form id="form">
-<input id="url" type="url" placeholder="Supabase project URL" required>
-<input id="key" type="password" placeholder="Supabase anon / publishable key" required>
-<input id="email" type="email" placeholder="Account email" required>
-<input id="password" type="password" placeholder="Account password" required>
-<input id="name" placeholder="Device name" required>
+<input id="name" placeholder="Device name (e.g. My Android Phone)" required>
 <select id="type">
 <option value="Android">Android</option>
 <option value="Windows">Windows</option>
 </select>
 <button type="submit">Register device</button>
 </form>
+</div>
+
 <p id="message"></p>
+
 <div id="result" hidden>
 <strong>Your Device UUID:</strong>
 <p id="deviceId"></p>
-<small>Keep this UUID. Enter it when starting your monitoring agent.</small>
+<button id="copyId" type="button">Copy Device UUID</button>
+<small>Keep this UUID. You will need it when configuring your monitoring agent.</small>
 </div>
+
+<p><a href="./index.html">Return to dashboard</a></p>
 </main>
-<script type="module" src="/src/register.js"></script>
+<script type="module" src="./src/register.js"></script>
 </body>
 </html>
