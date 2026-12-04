@@ -92,7 +92,9 @@ async function loadDevices() {
  finally { $("refresh").disabled = false; }
 }
 function startDashboard() {
- show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
+ show("dashboard");
+ ensureRemotePanel();
+ loadRemoteData(); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
  loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
 }
 function stopRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = null; }
@@ -148,6 +150,134 @@ $("logout").onclick = async () => {
  $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("landing");
  $("authState").textContent = "Secure device monitoring";
 };
+
+// ANYWHEREPC_REMOTE_ACCESS_V2
+function ensureRemotePanel() {
+ if ($("remoteAccessPanel")) return;
+
+ const panel = document.createElement("section");
+ panel.id = "remoteAccessPanel";
+ panel.style.cssText = "margin:24px auto;padding:22px;border:1px solid #888;border-radius:12px;max-width:1100px";
+ panel.innerHTML = `
+  <h2>Remote Access Centre</h2>
+  <p>Request permission to access another device.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+   <input id="remoteDeviceId" placeholder="Enter device UUID" style="flex:1;min-width:220px;padding:12px">
+   <button id="remoteRequestBtn" type="button">Request access</button>
+  </div>
+  <p id="remoteError" style="color:#c0392b"></p>
+  <h3>Incoming requests</h3><div id="incomingRequests">Loading...</div>
+  <h3>Outgoing requests</h3><div id="outgoingRequests">Loading...</div>
+  <h3>Remote sessions</h3><div id="remoteSessions">Loading...</div>
+  <p style="font-size:13px;opacity:.7">Session management is available. Live screen viewing and device control are the next development stage.</p>
+ `;
+ $("dashboard").appendChild(panel);
+
+ $("remoteRequestBtn").onclick = async () => {
+  const btn = $("remoteRequestBtn");
+  try {
+   remoteMessage("");
+   const deviceId = $("remoteDeviceId").value.trim();
+   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deviceId))
+    throw new Error("Enter a valid device UUID.");
+   btn.disabled = true;
+   const {error} = await client.rpc("anywherepc_request_access",{p_device_id:deviceId});
+   if (error) throw error;
+   $("remoteDeviceId").value = "";
+   remoteMessage("Access request submitted.");
+   await loadRemoteData();
+  } catch(e) {
+   remoteMessage(errorText(e));
+  } finally {
+   btn.disabled = false;
+  }
+ };
+
+ panel.addEventListener("click", async event => {
+  const btn = event.target.closest("[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  try {
+   btn.disabled = true;
+   remoteMessage("");
+   let result;
+   if (action === "approve" || action === "reject") {
+    result = await client.rpc("anywherepc_respond_access",{
+     p_request_id:btn.dataset.id,
+     p_decision:action === "approve" ? "approved" : "rejected"
+    });
+   } else if (action === "start") {
+    result = await client.rpc("anywherepc_start_session",{p_request_id:btn.dataset.id});
+   } else {
+    result = await client.rpc("anywherepc_end_session",{
+     p_session_id:btn.dataset.id,
+     p_action:action === "revoke" ? "revoked" : "ended"
+    });
+   }
+   if (result.error) throw result.error;
+   remoteMessage("Action completed successfully.");
+   await loadRemoteData();
+  } catch(e) {
+   remoteMessage(errorText(e));
+  } finally {
+   btn.disabled = false;
+  }
+ });
+}
+
+function remoteMessage(message) {
+ if ($("remoteError")) $("remoteError").textContent = message || "";
+}
+
+function remoteAction(label, action, id) {
+ return `<button type="button" data-action="${action}" data-id="${esc(id)}">${label}</button>`;
+}
+
+async function loadRemoteData() {
+ if (!$("remoteAccessPanel")) return;
+ try {
+  const {data:{user},error:userError} = await client.auth.getUser();
+  if (userError) throw userError;
+  if (!user) return;
+
+  const results = await Promise.all([
+   client.from("remote_access_requests").select("*").eq("owner_id",user.id).order("created_at",{ascending:false}),
+   client.from("remote_access_requests").select("*").eq("requester_id",user.id).order("created_at",{ascending:false}),
+   client.from("remote_access_sessions").select("*").eq("owner_id",user.id).order("created_at",{ascending:false}),
+   client.from("remote_access_sessions").select("*").eq("requester_id",user.id).order("created_at",{ascending:false})
+  ]);
+
+  for (const r of results) if (r.error) throw r.error;
+
+  const incoming = results[0].data || [];
+  const outgoing = results[1].data || [];
+  const sessions = [...(results[2].data || []),...(results[3].data || [])]
+   .filter((s,i,a) => a.findIndex(x => x.id === s.id) === i);
+
+  $("incomingRequests").innerHTML = incoming.length ? incoming.map(r => `
+   <div style="padding:12px;margin:8px 0;border:1px solid #aaa;border-radius:8px">
+    <b>${esc(r.device_name || "Device")}</b> — ${esc(r.status)}
+    ${r.status === "pending" ? remoteAction("Approve","approve",r.id)+" "+remoteAction("Reject","reject",r.id) : ""}
+   </div>`).join("") : "<p>No incoming requests.</p>";
+
+  $("outgoingRequests").innerHTML = outgoing.length ? outgoing.map(r => `
+   <div style="padding:12px;margin:8px 0;border:1px solid #aaa;border-radius:8px">
+    <b>${esc(r.device_name || "Device")}</b> — ${esc(r.status)}
+    ${r.status === "approved" ? remoteAction("Start session","start",r.id) : ""}
+   </div>`).join("") : "<p>No outgoing requests.</p>";
+
+  $("remoteSessions").innerHTML = sessions.length ? sessions.map(s => `
+   <div style="padding:12px;margin:8px 0;border:1px solid #aaa;border-radius:8px">
+    <b>${esc(s.device_name || "Device")}</b> — ${esc(s.status)}
+    ${s.status === "active" ? remoteAction("End session","end",s.id)+(s.owner_id === user.id ? " "+remoteAction("Revoke access","revoke",s.id) : "") : ""}
+   </div>`).join("") : "<p>No remote sessions.</p>";
+
+ } catch(e) {
+  remoteMessage("Remote access error: " + errorText(e));
+ }
+}
+// END ANYWHEREPC_REMOTE_ACCESS_V2
+
 (async function init(){
  const {data:{session},error} = await client.auth.getSession();
  if (error) setError("authError",error.message);
