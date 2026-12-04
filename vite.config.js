@@ -1,2 +1,17 @@
 import { defineConfig } from "vite";
-export default defineConfig({ root: "www", base: "./", build: { outDir: "../dist", emptyOutDir: true } });
+import { resolve } from "node:path";
+
+export default defineConfig({
+  root: "www",
+  base: "./",
+  build: {
+    outDir: "../dist",
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        main: resolve(process.cwd(), "www/index.html"),
+        register: resolve(process.cwd(), "www/register.html")
+      }
+    }
+  }
+});
