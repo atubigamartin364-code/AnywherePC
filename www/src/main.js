@@ -1,3 +1,4 @@
+import { initRemoteFiles } from "./remote-files.js";
 import { initRemoteStreaming } from "./remote-stream.js";
 import { createClient } from "@supabase/supabase-js";
 
@@ -180,6 +181,7 @@ function ensurePairingPanel() {
 }
 
 function startDashboard() {
+  initRemoteFiles(client);
   initRemoteStreaming(client);
   ensurePairingPanel();
  show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
