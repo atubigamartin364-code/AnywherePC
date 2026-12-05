@@ -36,16 +36,13 @@ main{max-width:1320px;margin:auto;padding:clamp(18px,4vw,42px)}.hidden{display:n
 </section>
 <section id="auth" class="auth-card hidden">
  <div class="eyebrow">AnywherePC account</div><h2 id="authTitle">Welcome back</h2><p id="authIntro" class="muted">Sign in to open your device command center.</p>
- <label class="field">Supabase project URL<input id="projectUrl" value="https://eaacprilevlxphhipldr.supabase.co" autocomplete="url"></label>
- <label class="field">Supabase Publishable / anon public key<input id="publicKey" type="password" placeholder="sb_publishable_…" autocomplete="off"></label>
- <div id="configActions"><button id="saveConfig">Save connection</button></div>
- <div id="accountFields" class="hidden">
+ <div id="accountFields"><button id="googleBtn" class="secondary" type="button">Continue with Google</button><p class="fine">Or sign in using email</p>
   <label class="field">Email address<input id="email" type="email" autocomplete="username"></label>
   <label class="field">Password<input id="password" type="password" autocomplete="current-password"></label>
   <div class="auth-buttons"><button id="loginBtn">Sign in</button><button id="signupBtn" class="secondary">Create account</button><button id="backHome" class="ghost">Back</button></div>
   <button id="forgotBtn" class="ghost" style="margin-top:12px;padding:7px 0">Forgot password?</button>
  </div>
- <div id="authError" class="error"></div><p class="fine">Use only your Supabase Publishable key or legacy anon public key. Never enter a Secret or service_role key. If email confirmation is enabled, confirm your email before signing in.</p>
+ <div id="authError" class="error"></div><p class="fine">Your account is protected by secure authentication.</p>
 </section>
 <section id="dashboard" class="hidden">
  <div class="topline"><div><div class="eyebrow">Your account</div><h2>Device command center</h2><div class="muted">Monitor your registered Android phones and Windows computers.</div></div><div class="actions"><button id="refresh">Refresh data</button><button id="settings" class="secondary">Connection settings</button></div></div>

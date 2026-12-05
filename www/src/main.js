@@ -406,18 +406,10 @@ function startDashboard() {
  loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
 }
 function stopRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = null; }
-function saveClient() {
- const url = $("projectUrl").value.trim().replace(/\/+$/,""), key = $("publicKey").value.trim();
- if (!/^https:\/\/.+\.supabase\.co$/.test(url)) throw new Error("Enter your Supabase project URL.");
- if (!key.startsWith("sb_publishable_") && !key.startsWith("eyJ")) throw new Error("Enter a Publishable key or legacy anon public key. Never use a Secret key.");
- localStorage.setItem("anywherepc_url",url); localStorage.setItem("anywherepc_key",key);
- client = createClient(url,key); $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
- $("publicKey").value = ""; setError("authError","Connection saved. You can now sign in or create an account.");
-}
 async function signIn() {
  setError("authError",""); $("loginBtn").disabled = true;
  try {
-  if (!client) throw new Error("Save your Supabase connection first.");
+  if (!client) throw new Error("Authentication is not configured.");
   const {error} = await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
   if (error) throw error; startDashboard();
  } catch(e) { setError("authError",errorText(e)); }
@@ -426,7 +418,7 @@ async function signIn() {
 async function signUp() {
  setError("authError",""); $("signupBtn").disabled = true;
  try {
-  if (!client) throw new Error("Save your Supabase connection first.");
+  if (!client) throw new Error("Authentication is not configured.");
   const {data,error} = await client.auth.signUp({email:$("email").value.trim(),password:$("password").value});
   if (error) throw error;
   setError("authError",data.session ? "Account created. You can now sign in." : "Account created. Check your email for a confirmation link, then return here to sign in.");
@@ -434,37 +426,48 @@ async function signUp() {
  } catch(e) { setError("authError",errorText(e)); }
  finally { $("signupBtn").disabled = false; }
 }
+
+async function googleSignIn() {
+  try {
+    if (!client) throw new Error("Authentication is not configured.");
+    const { error } = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: location.origin + location.pathname }
+    });
+    if (error) throw error;
+  } catch(e) {
+    setError("authError", errorText(e));
+  }
+}
 $("getStarted").onclick = $("headerLogin").onclick = $("heroSignIn").onclick = () => { show("auth"); setAuthMode("login"); };
 $("backHome").onclick = () => show("landing");
-$("saveConfig").onclick = () => { try { saveClient(); } catch(e) { setError("authError",errorText(e)); } };
-$("loginBtn").onclick = signIn; $("signupBtn").onclick = signUp;
+
+$("googleBtn").onclick = googleSignIn; $("loginBtn").onclick = signIn; $("signupBtn").onclick = signUp;
 $("forgotBtn").onclick = async () => {
  try {
-  if (!client) throw new Error("Save your connection first.");
+  if (!client) throw new Error("Authentication is not configured.");
   const email = $("email").value.trim(); if (!email) throw new Error("Enter your email address first.");
   const {error} = await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
   if (error) throw error; setError("authError","Password reset instructions have been sent if the account exists.");
  } catch(e) { setError("authError",errorText(e)); }
 };
 $("refresh").onclick = loadDevices;
-$("settings").onclick = async () => {
- stopRefresh(); if (client) await client.auth.signOut();
- $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("auth");
- $("accountFields").classList.add("hidden"); $("configActions").classList.remove("hidden");
- $("publicKey").value = ""; setError("authError","Update the connection settings if needed.");
-};
+$("settings").onclick = async () => { stopRefresh(); if (client) await client.auth.signOut(); show("auth"); setError("authError","Signed out. Sign in again."); };
 $("logout").onclick = async () => {
  stopRefresh(); if (client) await client.auth.signOut();
  $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("landing");
  $("authState").textContent = "Secure device monitoring";
 };
 (async function init(){
- const url = localStorage.getItem("anywherepc_url"), key = localStorage.getItem("anywherepc_key");
- if (url && key) {
-  $("projectUrl").value = url; client = createClient(url,key);
-  $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    show("auth");
+    setError("authError","Authentication configuration is missing.");
+    return;
+  }
+  client = createClient(url, key);
   const {data:{session}} = await client.auth.getSession();
   if (session) { startDashboard(); return; }
- }
- show("landing");
+  show("landing");
 })();
