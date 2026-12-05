@@ -61,6 +61,36 @@ function selectDevice(id) {
  $("heartbeat").textContent = `Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "No heartbeat received"}. Status uses a 2-minute freshness window.`;
  document.querySelectorAll(".device").forEach(el => el.classList.toggle("selected", String(el.dataset.id) === String(id)));
 }
+async function generateDeviceToken(id) {
+  const button = document.querySelector(`[data-token-device="${id}"]`);
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Generating...";
+  }
+
+  try {
+    const { data, error } = await client.functions.invoke(
+      "device-agent-token",
+      { body: { device_id: id } }
+    );
+
+    if (error) throw error;
+    if (!data?.device_token) throw new Error(data?.error || "Token was not returned.");
+
+    window.prompt(
+      "Copy and securely save this device token. It will not be shown again:",
+      data.device_token
+    );
+  } catch (e) {
+    alert("Token generation failed: " + errorText(e));
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Generate device token";
+    }
+  }
+}
+
 function renderList() {
  $("totalDevices").textContent = devices.length;
  const online = devices.filter(isOnline).length;
@@ -72,9 +102,15 @@ function renderList() {
  }
  $("deviceList").innerHTML = devices.map(row => {
   const on = isOnline(row);
-  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div></article>`;
+  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div><button type="button" data-token-device="${esc(row.id)}">Generate device token</button></article>`;
  }).join("");
  document.querySelectorAll(".device").forEach(el => el.addEventListener("click", () => selectDevice(el.dataset.id)));
+  document.querySelectorAll("[data-token-device]").forEach(button =>
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      generateDeviceToken(button.dataset.tokenDevice);
+    })
+  );
  if (!devices.some(r => String(r.id) === String(selectedId))) selectDevice(devices[0].id); else selectDevice(selectedId);
 }
 async function loadDevices() {
