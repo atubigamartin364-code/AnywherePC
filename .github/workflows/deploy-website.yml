@@ -2,7 +2,7 @@ name: Deploy AnywherePC Website
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ anywherepc-integrated-upgrade ]
 permissions:
   contents: read
   pages: write
