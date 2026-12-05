@@ -66,9 +66,23 @@ export function initRemoteStreaming(client) {
     seen.clear();
     pendingCandidates.length = 0;
 
-    pc = new RTCPeerConnection({
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
-    });
+    const iceServers = [
+      { urls: "stun:stun.l.google.com:19302" }
+    ];
+
+    const turnUrl = import.meta.env.VITE_TURN_URL;
+    const turnUsername = import.meta.env.VITE_TURN_USERNAME;
+    const turnCredential = import.meta.env.VITE_TURN_CREDENTIAL;
+
+    if (turnUrl && turnUsername && turnCredential) {
+      iceServers.push({
+        urls: turnUrl.split(",").map(url => url.trim()),
+        username: turnUsername,
+        credential: turnCredential
+      });
+    }
+
+    pc = new RTCPeerConnection({ iceServers });
 
     pc.onicecandidate = event => {
       if (event.candidate) {
