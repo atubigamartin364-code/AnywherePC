@@ -1,4 +1,5 @@
 import { initRemoteFiles } from "./remote-files.js";
+import { initCloudStorage } from "./cloud-storage.js";
 import { initRemoteStreaming } from "./remote-stream.js";
 import { createClient } from "@supabase/supabase-js";
 
@@ -435,6 +436,7 @@ function ensureInvitationPanel() {
 
 function startDashboard() {
   initRemoteFiles(client);
+  initCloudStorage(client);
   initRemoteStreaming(client);
   ensurePairingPanel();
   ensureInvitationPanel();
