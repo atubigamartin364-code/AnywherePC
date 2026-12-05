@@ -87,7 +87,99 @@ async function loadDevices() {
  } catch (e) { setError("pageError",errorText(e)); $("authState").textContent = "Update failed"; }
  finally { $("refresh").disabled = false; }
 }
+
+function ensurePairingPanel() {
+  if (document.getElementById("anywherepcPairing")) return;
+
+  const panel = document.createElement("section");
+  panel.id = "anywherepcPairing";
+  panel.style.cssText = "margin:24px auto;padding:20px;max-width:850px;border:1px solid #8885;border-radius:14px;background:var(--card-bg,#fff);color:inherit";
+  panel.innerHTML = `
+    <h2>Secure Device Pairing</h2>
+    <p>Generate a temporary code for a device you own, or enter another device owner's code to request access.</p>
+    <label for="apcDevice">Your registered device</label>
+    <select id="apcDevice" style="display:block;width:100%;padding:12px;margin:8px 0">
+      <option value="">Loading devices...</option>
+    </select>
+    <button id="apcGenerate" type="button">Generate pairing code</button>
+    <p id="apcGenerated" style="overflow-wrap:anywhere"></p>
+    <hr style="margin:18px 0">
+    <label for="apcCode">Enter pairing code</label>
+    <input id="apcCode" maxlength="16" placeholder="Enter 16-character code"
+      style="display:block;width:100%;padding:12px;margin:8px 0">
+    <button id="apcClaim" type="button">Request device access</button>
+    <p id="apcPairStatus" role="status" style="overflow-wrap:anywhere"></p>
+  `;
+  document.body.appendChild(panel);
+
+  const status = panel.querySelector("#apcPairStatus");
+  const select = panel.querySelector("#apcDevice");
+
+  (async () => {
+    try {
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) throw new Error("Please sign in again.");
+      const { data, error } = await client.from("device_records")
+        .select("id,device_name")
+        .eq("user_id", user.id);
+      if (error) throw error;
+      select.innerHTML = "";
+      if (!data || !data.length) {
+        select.add(new Option("No registered devices found", ""));
+      } else {
+        data.forEach(d => select.add(new Option(d.device_name || d.id, d.id)));
+      }
+    } catch (e) {
+      select.innerHTML = "";
+      select.add(new Option("Could not load devices", ""));
+      status.textContent = e.message;
+    }
+  })();
+
+  panel.querySelector("#apcGenerate").onclick = async () => {
+    const button = panel.querySelector("#apcGenerate");
+    const output = panel.querySelector("#apcGenerated");
+    button.disabled = true;
+    output.textContent = "Generating...";
+    try {
+      if (!select.value) throw new Error("Select a registered device first.");
+      const { data, error } = await client.rpc(
+        "anywherepc_create_pairing_code",
+        { p_device_id: select.value }
+      );
+      if (error) throw error;
+      output.textContent = "Your pairing code: " + data + " (expires in 10 minutes). Share it only with the person you approve.";
+    } catch (e) {
+      output.textContent = e.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  panel.querySelector("#apcClaim").onclick = async () => {
+    const button = panel.querySelector("#apcClaim");
+    button.disabled = true;
+    status.textContent = "Submitting access request...";
+    try {
+      const code = panel.querySelector("#apcCode").value.trim().toUpperCase();
+      if (!code) throw new Error("Enter a pairing code.");
+      const { data, error } = await client.rpc(
+        "anywherepc_claim_pairing_code",
+        { p_code: code }
+      );
+      if (error) throw error;
+      status.textContent = "Access request submitted. Request ID: " + data + ". The device owner must approve it.";
+      panel.querySelector("#apcCode").value = "";
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 function startDashboard() {
+  ensurePairingPanel();
  show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
  loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
 }
