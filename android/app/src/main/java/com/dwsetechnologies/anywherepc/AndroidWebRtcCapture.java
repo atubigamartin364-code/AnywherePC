@@ -141,8 +141,7 @@ public final class AndroidWebRtcCapture {
         pendingAnswer = null;
         pendingRemoteIce.clear();
         if (peerConnection != null) { peerConnection.close(); peerConnection.dispose(); peerConnection = null; }
-        try { if (capturer != null) capturer.stopCapture(); }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        if (capturer != null) capturer.stopCapture();
         if (capturer != null) { capturer.dispose(); capturer = null; }
         if (videoTrack != null) { videoTrack.dispose(); videoTrack = null; }
         if (videoSource != null) { videoSource.dispose(); videoSource = null; }
