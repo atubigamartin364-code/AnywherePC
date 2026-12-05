@@ -90,7 +90,100 @@ async function loadDevices() {
  finally { $("refresh").disabled = false; }
 }
 
+
+function ensureAccessPanelStyles() {
+  if (document.getElementById("apcAccessStyles")) return;
+  const style = document.createElement("style");
+  style.id = "apcAccessStyles";
+  style.textContent = `
+    #anywherepcPairing,#anywherepcInvitations {
+      box-sizing:border-box!important;
+      max-width:850px!important;
+      margin:24px auto!important;
+      padding:26px!important;
+      color:#f8fafc!important;
+      background:linear-gradient(145deg,#111827,#1e293b)!important;
+      border:1px solid #334155!important;
+      border-radius:18px!important;
+      box-shadow:0 12px 32px rgba(15,23,42,.18)!important;
+    }
+    #anywherepcPairing h2,#anywherepcInvitations h2,
+    #anywherepcInvitations h3 {
+      color:#60a5fa!important;
+      font-weight:750!important;
+      margin:0 0 14px!important;
+    }
+    #anywherepcPairing p,#anywherepcInvitations p {
+      color:#cbd5e1!important;
+      line-height:1.6!important;
+    }
+    #anywherepcPairing label {
+      display:block!important;
+      color:#e2e8f0!important;
+      margin-top:16px!important;
+      font-weight:600!important;
+    }
+    #anywherepcPairing input,#anywherepcPairing select,
+    #anywherepcInvitations input {
+      box-sizing:border-box!important;
+      width:100%!important;
+      padding:14px!important;
+      margin:9px 0 15px!important;
+      color:#f8fafc!important;
+      background:#0f172a!important;
+      border:1px solid #475569!important;
+      border-radius:10px!important;
+      font-size:15px!important;
+    }
+    #anywherepcPairing button,#anywherepcInvitations button {
+      padding:12px 19px!important;
+      margin:7px 7px 7px 0!important;
+      border:0!important;
+      border-radius:10px!important;
+      background:#2563eb!important;
+      color:white!important;
+      font-weight:700!important;
+      cursor:pointer!important;
+      transition:background .2s,transform .2s!important;
+    }
+    #anywherepcPairing button:hover,#anywherepcInvitations button:hover {
+      background:#1d4ed8!important;
+      transform:translateY(-1px)!important;
+    }
+    #anywherepcInvitations #apcIncoming > div {
+      padding:17px!important;
+      margin:13px 0!important;
+      background:#0f172a!important;
+      border:1px solid #475569!important;
+      border-radius:13px!important;
+    }
+    #anywherepcInvitations #apcIncoming button:first-of-type {
+      background:#16a34a!important;
+    }
+    #anywherepcInvitations #apcIncoming button:last-of-type {
+      background:#dc2626!important;
+    }
+    #anywherepcPairing hr,#anywherepcInvitations hr {
+      border:0!important;
+      border-top:1px solid #475569!important;
+      margin:22px 0!important;
+    }
+    #anywherepcPairing button:disabled,#anywherepcInvitations button:disabled {
+      opacity:.55!important;
+      cursor:wait!important;
+    }
+    @media(max-width:600px) {
+      #anywherepcPairing,#anywherepcInvitations {
+        margin:16px 10px!important;
+        padding:19px!important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 function ensurePairingPanel() {
+  ensureAccessPanelStyles();
   if (document.getElementById("anywherepcPairing")) return;
 
   const panel = document.createElement("section");
@@ -182,6 +275,7 @@ function ensurePairingPanel() {
 
 
 function ensureInvitationPanel() {
+  ensureAccessPanelStyles();
   if (document.getElementById("anywherepcInvitations")) return;
 
   const panel = document.createElement("section");
