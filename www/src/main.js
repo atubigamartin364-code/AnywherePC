@@ -1,3 +1,4 @@
+import { initRemoteStreaming } from "./remote-stream.js";
 import { createClient } from "@supabase/supabase-js";
 
 const $ = (id) => document.getElementById(id);
@@ -179,6 +180,7 @@ function ensurePairingPanel() {
 }
 
 function startDashboard() {
+  initRemoteStreaming(client);
   ensurePairingPanel();
  show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
  loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
