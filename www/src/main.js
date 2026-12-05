@@ -180,10 +180,134 @@ function ensurePairingPanel() {
   };
 }
 
+
+function ensureInvitationPanel() {
+  if (document.getElementById("anywherepcInvitations")) return;
+
+  const panel = document.createElement("section");
+  panel.id = "anywherepcInvitations";
+  panel.style.cssText = "margin:24px auto;padding:20px;max-width:850px;border:1px solid #8885;border-radius:14px;background:var(--card-bg,#fff);color:inherit";
+  panel.innerHTML = `
+    <h2>Share Device</h2>
+    <p>Invite another registered AnywherePC user by email.</p>
+    <input id="apcInviteEmail" type="email" placeholder="Recipient's registered email"
+      style="display:block;width:100%;padding:12px;margin:8px 0">
+    <button id="apcSendInvite" type="button">Send Invitation</button>
+    <p id="apcInviteStatus" role="status"></p>
+    <hr>
+    <h3>Incoming Invitations</h3>
+    <div id="apcIncoming">Loading invitations...</div>
+  `;
+  document.body.appendChild(panel);
+
+  const status = panel.querySelector("#apcInviteStatus");
+  const incoming = panel.querySelector("#apcIncoming");
+
+  panel.querySelector("#apcSendInvite").onclick = async () => {
+    const button = panel.querySelector("#apcSendInvite");
+    button.disabled = true;
+    try {
+      const email = panel.querySelector("#apcInviteEmail").value.trim();
+      const device = document.getElementById("apcDevice");
+      if (!device || !device.value) throw new Error("Select your registered device in Secure Device Pairing first.");
+      if (!email) throw new Error("Enter the recipient's registered email.");
+
+      const { data, error } = await client.rpc("anywherepc_send_invitation", {
+        p_device_id: device.value,
+        p_recipient_email: email
+      });
+      if (error) throw error;
+
+      status.textContent = "Invitation sent successfully. Invitation ID: " + data;
+      panel.querySelector("#apcInviteEmail").value = "";
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  async function loadInvitations() {
+    try {
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await client
+        .from("device_invitations")
+        .select("id,device_name,created_at")
+        .eq("recipient_id", user.id)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      incoming.innerHTML = "";
+
+      if (!data || !data.length) {
+        incoming.textContent = "No incoming invitations.";
+        return;
+      }
+
+      data.forEach(invite => {
+        const row = document.createElement("div");
+        row.style.cssText = "padding:12px;margin:10px 0;border:1px solid #8885;border-radius:10px";
+        const title = document.createElement("strong");
+        title.textContent = invite.device_name || "Shared device";
+        const date = document.createElement("p");
+        date.textContent = new Date(invite.created_at).toLocaleString();
+        const approve = document.createElement("button");
+        approve.textContent = "Approve";
+        const decline = document.createElement("button");
+        decline.textContent = "Decline";
+        decline.style.marginLeft = "8px";
+        const result = document.createElement("p");
+
+        async function respond(decision) {
+          approve.disabled = decline.disabled = true;
+          result.textContent = "Processing...";
+          try {
+            const { data: requestId, error } = await client.rpc(
+              "anywherepc_respond_invitation",
+              { p_invitation_id: invite.id, p_decision: decision }
+            );
+            if (error) throw error;
+
+            if (decision === "accepted" && requestId) {
+              const { data: sessionId, error: sessionError } = await client.rpc(
+                "anywherepc_start_session",
+                { p_request_id: requestId }
+              );
+              if (sessionError) throw sessionError;
+              result.textContent = "Approved. Session created: " + sessionId;
+            } else {
+              result.textContent = "Invitation declined.";
+            }
+            await loadInvitations();
+          } catch (e) {
+            result.textContent = e.message;
+            approve.disabled = decline.disabled = false;
+          }
+        }
+
+        approve.onclick = () => respond("accepted");
+        decline.onclick = () => respond("declined");
+        row.append(title, date, approve, decline, result);
+        incoming.appendChild(row);
+      });
+    } catch (e) {
+      incoming.textContent = "Could not load invitations: " + e.message;
+    }
+  }
+
+  loadInvitations();
+  setInterval(loadInvitations, 15000);
+}
+
+
 function startDashboard() {
   initRemoteFiles(client);
   initRemoteStreaming(client);
   ensurePairingPanel();
+  ensureInvitationPanel();
  show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
  loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
 }
