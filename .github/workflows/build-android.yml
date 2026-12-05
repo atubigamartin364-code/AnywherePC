@@ -1,41 +1,89 @@
 name: Build AnywherePC Android APK
+
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - anywherepc-integrated-upgrade
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anywherepc-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Check JavaScript syntax
+        run: node --check www/src/main.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js
+
       - name: Build web application
         run: npm run build
-      - name: Generate Android project
+
+      - name: Preserve native Android integration
         run: |
-          mkdir -p /tmp/anywherepc-native
-          cp android/app/src/main/AndroidManifest.xml /tmp/anywherepc-native/
-          cp android/app/src/main/java/com/dwsetechnologies/anywherepc/*.java /tmp/anywherepc-native/
+          mkdir -p /tmp/anywherepc-native/java
+          cp android/app/src/main/AndroidManifest.xml /tmp/anywherepc-native/AndroidManifest.xml
+          cp android/app/src/main/java/com/dwsetechnologies/anywherepc/*.java /tmp/anywherepc-native/java/
+
+      - name: Generate Capacitor Android project
+        run: |
           rm -rf android
           npx cap add android
           cp /tmp/anywherepc-native/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          cp /tmp/anywherepc-native/*.java android/app/src/main/java/com/dwsetechnologies/anywherepc/
-      - name: Sync Capacitor
+          mkdir -p android/app/src/main/java/com/dwsetechnologies/anywherepc
+          cp /tmp/anywherepc-native/java/*.java android/app/src/main/java/com/dwsetechnologies/anywherepc/
+          grep -q "io.github.webrtc-sdk:android" android/app/build.gradle || \
+            sed -i "/dependencies {/a\    implementation 'io.github.webrtc-sdk:android:150.7871.04'" android/app/build.gradle
+
+      - name: Sync Capacitor plugins and web assets
         run: npx cap sync android
+
+      - name: Verify native integration files
+        run: |
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/ScreenCapturePlugin.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/ScreenCaptureService.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/AndroidWebRtcCapture.java
+          grep -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' android/app/src/main/AndroidManifest.xml
+          grep -q 'io.github.webrtc-sdk:android' android/app/build.gradle
+
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: AnywherePC-Android-APK
+          name: AnywherePC-Android-APK-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
