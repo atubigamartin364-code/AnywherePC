@@ -72,8 +72,7 @@ public final class AndroidWebRtcCapture {
             }
             @Override public void onIceCandidate(IceCandidate candidate) {}
             @Override public void onIceCandidatesRemoved(IceCandidate[] candidates) {}
-            @Override public void onSelectedCandidatePairChanged(PeerConnection.CandidatePairChangeEvent event) {}
-            @Override public void onAddStream(MediaStream stream) {}
+                    @Override public void onAddStream(MediaStream stream) {}
             @Override public void onRemoveStream(MediaStream stream) {}
             @Override public void onDataChannel(DataChannel channel) {}
             @Override public void onRenegotiationNeeded() {}
