@@ -121,7 +121,7 @@ async function loadDevices() {
   if (userError) throw userError; if (!user) throw new Error("Your session has expired. Please sign in again.");
   const {data,error} = await client.from("device_records").select("*").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
   if (error) throw error;
-  devices = data || []; renderList(); $("lastSync").textContent = new Date().toLocaleTimeString();
+  devices = data || []; renderList(); if (typeof fillDevices === "function") fillDevices(); $("lastSync").textContent = new Date().toLocaleTimeString();
   $("authState").textContent = "Connected"; $("authState").style.color = "var(--mint)";
  } catch (e) { setError("pageError",errorText(e)); $("authState").textContent = "Update failed"; }
  finally { $("refresh").disabled = false; }
