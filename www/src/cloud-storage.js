@@ -38,6 +38,26 @@ export function initCloudStorage(client) {
   upload.type = "button";
   upload.textContent = "Upload files";
 
+  const chooseSync = document.createElement("button");
+  chooseSync.type = "button";
+  chooseSync.className = "secondary";
+  chooseSync.textContent = "Choose folder for automatic sync";
+  chooseSync.style.marginLeft = "6px";
+  const syncNow = document.createElement("button");
+  syncNow.type = "button";
+  syncNow.className = "secondary";
+  syncNow.textContent = "Sync now";
+  syncNow.style.marginLeft = "6px";
+  const autoSync = document.createElement("button");
+  autoSync.type = "button";
+  autoSync.className = "secondary";
+  autoSync.textContent = "Start auto sync";
+  autoSync.style.marginLeft = "6px";
+  const syncInfo = document.createElement("div");
+  syncInfo.className = "muted";
+  syncInfo.style.margin = "8px 0";
+  syncInfo.textContent = "Sync runs while this browser tab is open. Deletions are never propagated; conflicting copies are preserved.";
+
   const refresh = document.createElement("button");
   refresh.type = "button";
   refresh.className = "secondary";
@@ -71,7 +91,7 @@ export function initCloudStorage(client) {
 
   panel.append(
     heading, description, usage, usageBar,
-    input, upload, refresh, createFolder,
+    input, upload, chooseSync, syncNow, autoSync, syncInfo, refresh, createFolder,
     search, breadcrumb, preview, status, list
   );
 
@@ -89,6 +109,9 @@ export function initCloudStorage(client) {
   createFolder.style.setProperty("min-height", "42px", "important");
 
   const bucket = client.storage.from("user-files");
+  let syncDirectory = null;
+  let autoSyncTimer = null;
+  let syncing = false;
   let currentFolder = "";
   let allFiles = [];
   let currentUser = null;
@@ -369,6 +392,147 @@ export function initCloudStorage(client) {
     }
   }
 
+  const syncDb = () => new Promise((resolve, reject) => {
+    const request = indexedDB.open("anywherepc-folder-sync", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("handles");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  async function saveDirectoryHandle(handle) {
+    const db = await syncDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("handles", "readwrite");
+      tx.objectStore("handles").put(handle, "sync-folder");
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }
+  async function loadDirectoryHandle() {
+    const db = await syncDb();
+    const handle = await new Promise((resolve, reject) => {
+      const tx = db.transaction("handles", "readonly");
+      const req = tx.objectStore("handles").get("sync-folder");
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    db.close(); return handle;
+  }
+  async function hashFile(file) {
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("");
+  }
+  async function walkLocal(dir, prefix = "") {
+    const result = [];
+    for await (const [name, handle] of dir.entries()) {
+      if (name.startsWith(".") || name.endsWith("~")) continue;
+      const rel = prefix ? prefix + "/" + name : name;
+      if (handle.kind === "directory") result.push(...await walkLocal(handle, rel));
+      else if (handle.kind === "file") {
+        const file = await handle.getFile();
+        result.push({ path: rel, file, hash: await hashFile(file) });
+      }
+    }
+    return result;
+  }
+  async function walkCloud(folder = "") {
+    const prefix = fullPath(folder ? "Sync/" + folder : "Sync");
+    const { data, error } = await bucket.list(prefix, { limit: 1000, sortBy: { column: "name", order: "asc" } });
+    if (error) throw error;
+    const result = [];
+    for (const entry of data || []) {
+      if (!entry.name) continue;
+      const rel = folder ? folder + "/" + entry.name : entry.name;
+      if (entry.id === null) result.push(...await walkCloud(rel));
+      else if (entry.name !== ".folder") result.push({ path: rel, entry });
+    }
+    return result;
+  }
+  async function writeLocalFile(root, relative, blob) {
+    const parts = relative.split("/");
+    let dir = root;
+    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part, { create: true });
+    const fileHandle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(blob); await writable.close();
+  }
+  async function downloadCloudFile(relative, destination = relative) {
+    const { data, error } = await bucket.download(fullPath("Sync/" + relative));
+    if (error) throw error;
+    await writeLocalFile(syncDirectory, destination, data);
+  }
+  async function runFolderSync() {
+    if (syncing) return;
+    syncing = true; syncNow.disabled = true;
+    try {
+      await getUser();
+      if (!syncDirectory) throw new Error("Choose a local folder first.");
+      let permission = await syncDirectory.queryPermission({ mode: "readwrite" });
+      if (permission !== "granted") permission = await syncDirectory.requestPermission({ mode: "readwrite" });
+      if (permission !== "granted") throw new Error("Folder permission was not granted.");
+      const [localFiles, cloudFiles] = await Promise.all([walkLocal(syncDirectory), walkCloud()]);
+      const cloudMap = new Map(cloudFiles.map(x => [x.path, x.entry]));
+      const localMap = new Map(localFiles.map(x => [x.path, x]));
+      let uploaded = 0, downloaded = 0, conflicts = 0;
+      for (const local of localFiles) {
+        const remote = cloudMap.get(local.path);
+        if (!remote) {
+          const { error } = await bucket.upload(fullPath("Sync/" + local.path), local.file, {
+            upsert: true, contentType: local.file.type || "application/octet-stream",
+            metadata: { sha256: local.hash, lastModified: String(local.file.lastModified) }
+          });
+          if (error) throw error; uploaded++; continue;
+        }
+        const remoteHash = remote.metadata?.sha256 || remote.metadata?.metadata?.sha256;
+        if (remoteHash && remoteHash === local.hash) continue;
+        const remoteModified = Number(remote.metadata?.lastModified ||
+          remote.metadata?.metadata?.lastModified || Date.parse(remote.updated_at || remote.created_at || 0));
+        if (remoteHash && remoteModified > local.file.lastModified) {
+          const conflictName = local.path + ".local-conflict-" + Date.now();
+          await writeLocalFile(syncDirectory, conflictName, local.file);
+          await downloadCloudFile(local.path); conflicts++; downloaded++;
+        } else if (remoteHash) {
+          const { error } = await bucket.upload(fullPath("Sync/" + local.path), local.file, {
+            upsert: true, contentType: local.file.type || "application/octet-stream",
+            metadata: { sha256: local.hash, lastModified: String(local.file.lastModified) }
+          });
+          if (error) throw error; uploaded++;
+        } else {
+          syncInfo.textContent = "Skipped " + local.path + " because the cloud copy has no hash metadata; download it or resolve it manually.";
+        }
+      }
+      for (const remote of cloudFiles) {
+        if (localMap.has(remote.path)) continue;
+        await downloadCloudFile(remote.path); downloaded++;
+      }
+      syncInfo.textContent = "Last sync " + new Date().toLocaleTimeString() + " · " +
+        uploaded + " uploaded · " + downloaded + " downloaded · " + conflicts +
+        " conflict copy/copies. Deletions are not propagated.";
+      await loadFiles();
+    } catch (e) { syncInfo.textContent = "Folder sync paused: " + e.message; }
+    finally { syncing = false; syncNow.disabled = false; }
+  }
+  chooseSync.onclick = async () => {
+    try {
+      if (!window.showDirectoryPicker) throw new Error("Automatic folder sync requires desktop Chrome or Edge with File System Access support.");
+      syncDirectory = await window.showDirectoryPicker({ mode: "readwrite" });
+      const permission = await syncDirectory.requestPermission({ mode: "readwrite" });
+      if (permission !== "granted") throw new Error("Folder permission was not granted.");
+      await saveDirectoryHandle(syncDirectory);
+      syncInfo.textContent = "Selected folder: " + syncDirectory.name + ".";
+      await runFolderSync();
+    } catch (e) { syncInfo.textContent = e.message; }
+  };
+  syncNow.onclick = runFolderSync;
+  autoSync.onclick = () => {
+    if (autoSyncTimer) {
+      clearInterval(autoSyncTimer); autoSyncTimer = null;
+      autoSync.textContent = "Start auto sync"; syncInfo.textContent = "Automatic sync stopped.";
+    } else {
+      autoSyncTimer = setInterval(runFolderSync, 60000);
+      autoSync.textContent = "Stop auto sync"; runFolderSync();
+    }
+  };
+
   async function loadFiles() {
     list.replaceChildren();
     status.textContent = "Loading your cloud storage...";
@@ -463,4 +627,11 @@ export function initCloudStorage(client) {
   search.addEventListener("input", renderFiles);
 
   loadFiles();
+  loadDirectoryHandle().then(async handle => {
+    if (!handle) return;
+    syncDirectory = handle;
+    const permission = await handle.queryPermission({ mode: "readwrite" });
+    syncInfo.textContent = "Saved sync folder: " + handle.name +
+      (permission === "granted" ? ". Ready." : ". Click Choose folder to grant access again.");
+  }).catch(() => {});
 }
