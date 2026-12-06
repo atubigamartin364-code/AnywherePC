@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a1020">
-<meta name="description" content="AnywherePC — monitor your devices from anywhere.">
-<title>AnywherePC | Device Command Center</title>
+<meta name="theme-color" content="#081321">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="AnywherePC by DWSE Technologies — your devices, one place. Secure device visibility and control.">
+<title>AnywherePC | DWSE Technologies</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
 <style>
@@ -66,17 +67,50 @@ main{max-width:1440px}
 @media(max-width:1000px){#apcFeatureCenters{grid-template-columns:repeat(2,minmax(0,1fr))!important}#dashboard .layout{grid-template-columns:1fr}}
 @media(max-width:680px){#apcDashboardNav{top:64px;overflow-x:auto;flex-wrap:nowrap}#apcDashboardNav a{white-space:nowrap}#dashboard .topline{padding:18px}#dashboard .topline .actions{width:100%}#dashboard .topline .actions button{flex:1}#dashboard .stats{gap:9px}#dashboard .stat{padding:14px;min-height:98px}#dashboard .stat .num{font-size:24px}#apcFeatureCenters{grid-template-columns:1fr!important}#dashboard .panel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations{padding:17px;border-radius:16px}}
 
+
+/* DWSE Technologies: brand system + performance-first responsive rules */
+:root{--bg:#071321;--panel:#101f32;--panel2:#172a40;--line:#2b425d;--mint:#55e0b2;--blue:#82b9f4;--text:#eff6ff;--muted:#a5b6cb}
+body{background:radial-gradient(ellipse at 12% -12%,#163650 0,transparent 38%),var(--bg)}
+.brand .logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#55e0b2,#82b9f4);box-shadow:0 5px 16px #55e0b222;font-size:25px;font-weight:950}
+.brand small{font-size:9px;letter-spacing:.09em;color:#9fb6ce}
+button,a,input,select,textarea{touch-action:manipulation}
+button,.field input,#apcFilesPanel input,#apcStreamPanel input{min-height:44px}
+#apcDashboardNav{background:#091626}
+#apcDashboardNav a{min-height:40px}
+#dashboard .panel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations,#apcFeatureCenters .fc{content-visibility:auto;contain-intrinsic-size:auto 280px}
+#dashboard .panel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations{box-shadow:0 8px 22px #0002}
+#dashboard .device{transition:border-color .15s,background .15s}
+#dashboard .device:hover{transform:none}
+@media(max-width:680px){
+ body{font-size:14px}
+ header{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+ main{padding-left:14px;padding-right:14px}
+ .brand{gap:9px;min-width:0}
+ .brand .logo{width:38px;height:38px;flex:0 0 38px}
+ .brand h1{font-size:16px}
+ .brand small{font-size:8px;letter-spacing:.045em}
+ .header-actions{gap:6px}
+ .header-actions button{min-height:40px;padding:8px 10px}
+ #dashboard .topline{gap:12px}
+ #dashboard .topline .actions button{min-height:44px}
+ #dashboard .device button{margin-top:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media(hover:none){#dashboard .device:hover{background:var(--panel2);transform:none}}
+
 </style>
 </head>
 <body>
 <header>
- <div class="brand"><div class="logo">A</div><div><h1>AnywherePC</h1><small>YOUR DEVICES. ONE PLACE.</small></div></div>
+ <div class="brand"><div class="logo" aria-label="DWSE brand mark">D</div><div><h1>AnywherePC</h1><small>DWSE TECHNOLOGIES · YOUR DEVICES. ONE PLACE.</small></div></div>
  <div class="header-actions"><span id="authState" class="muted" style="font-size:12px">Secure device monitoring</span><button id="headerLogin" class="secondary">Sign in</button><button id="logout" class="secondary hidden">Sign out</button></div>
 </header>
 <main>
 <section id="landing">
  <div class="hero">
-  <div><div class="eyebrow">Device visibility, wherever you are</div><h2>Know your devices.<br><span>From anywhere.</span></h2><p>Monitor your registered Android phones and Windows computers from one secure command center. Check device status, battery, processor, memory, storage and network telemetry.</p><div class="hero-actions"><button id="getStarted">Get started</button><button id="heroSignIn" class="ghost">I already have an account</button></div><p class="fine">Owner-approved device commands, cloud files and cross-device continuity tools. Sensitive actions require on-device approval.</p></div>
+  <div><div class="eyebrow">DWSE TECHNOLOGIES / DEVICE INTELLIGENCE</div><h2>Know your devices.<br><span>From anywhere.</span></h2><p>Monitor your registered Android phones and Windows computers from one secure command center. Check device status, battery, processor, memory, storage and network telemetry.</p><div class="hero-actions"><button id="getStarted">Get started</button><button id="heroSignIn" class="ghost">I already have an account</button></div><p class="fine">Owner-approved device commands, cloud files and cross-device continuity tools. Sensitive actions require on-device approval.</p></div>
   <div class="preview"><div class="preview-top"><b>Device overview</b><span class="muted" style="font-size:11px"><i class="live-dot"></i>LIVE VIEW</span></div><div class="preview-grid"><div class="preview-card"><small>Registered devices</small><strong>—</strong></div><div class="preview-card"><small>Online</small><strong style="color:var(--mint)">—</strong></div><div class="preview-card"><small>Platforms</small><strong>Android</strong></div><div class="preview-card"><small>Also supports</small><strong>Windows</strong></div></div><div class="notice" style="margin-top:12px">Sign in to view devices linked to your account. Dashboard data refreshes automatically.</div></div>
  </div>
  <div class="features"><div class="feature"><div class="eyebrow">01 / Visibility</div><b>One device dashboard</b><p>See registered devices, online status and last heartbeat in one place.</p></div><div class="feature"><div class="eyebrow">02 / Telemetry</div><b>Useful system metrics</b><p>Review battery, CPU, RAM, storage, network and uptime when reported by the agent.</p></div><div class="feature"><div class="eyebrow">03 / Account security</div><b>Your devices, your account</b><p>Sign in securely. Device records are requested within the signed-in account's permissions.</p></div></div>
@@ -97,6 +131,6 @@ main{max-width:1440px}
  <div class="layout"><section class="panel"><div class="panelhead"><h3>Your devices</h3><span class="muted" id="deviceCount">0 devices</span></div><div id="deviceList" class="device-list"><div class="empty">Loading devices…</div></div></section><section><div class="panel"><div class="panelhead"><h3 id="detailTitle">Device details</h3><span id="detailStatus" class="pill unknown">Waiting</span></div><div id="detailMeta" class="muted" style="font-size:12px;margin-bottom:14px">Select a device to inspect telemetry.</div><div id="metrics" class="metrics"><div class="empty" style="grid-column:1/-1">No device selected.</div></div><div style="margin-top:14px" class="notice" id="heartbeat">Heartbeat details will appear here.</div></div><div class="panel"><h3 style="margin:0 0 10px">Platform readiness</h3><div class="notice">Android and Windows agents can report to the same Supabase device table. A Windows agent must be installed and its device record registered before it appears here. Owner-approved ring and screen-lock commands are available on compatible agents. Android wipe requests require confirmation on the target phone.</div></div></section></div><div id="pageError" class="error"></div>
 </section>
 </main>
-<footer>AnywherePC · DWSE Technologies · Secure account-scoped telemetry · <a href="./manual.html" style="color:var(--mint)">User & Owner Manual</a></footer>
+<footer><strong>DWSE TECHNOLOGIES</strong> · AnywherePC · Secure account-scoped telemetry · <a href="./manual.html" style="color:var(--mint)">User & Owner Manual</a></footer>
 <script type="module" src="./src/main.js"></script>
 </body></html>
