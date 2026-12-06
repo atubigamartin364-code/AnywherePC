@@ -21,7 +21,7 @@ public class DeviceAdminActionActivity extends Activity {
    .setMessage("The account owner requested erasure of this device. This can permanently delete personal data. Only continue if you personally authorize erasing this device.")
    .setCancelable(false)
    .setNegativeButton("Keep my data", (d,w) -> {
-    acknowledge("failed");
+    new Thread(() -> acknowledge("failed"), "AnywherePC-Wipe-Declined").start();
     Toast.makeText(this,"Wipe request declined. Your data remains on this device.",Toast.LENGTH_LONG).show();
     finish();
    })
@@ -32,7 +32,7 @@ public class DeviceAdminActionActivity extends Activity {
   ComponentName receiver = new ComponentName(this, AnywherePCAdminReceiver.class);
   DevicePolicyManager dpm = (DevicePolicyManager)getSystemService(DEVICE_POLICY_SERVICE);
   if (dpm == null || !dpm.isAdminActive(receiver)) {
-   acknowledge("failed");
+   new Thread(() -> acknowledge("failed"), "AnywherePC-Wipe-NotEnabled").start();
    new AlertDialog.Builder(this).setTitle("Device administration required")
     .setMessage("Enable AnywherePC device administration in the app first. No data has been erased. The owner must send a new request after setup.")
     .setPositiveButton("OK",(d,w)->finish()).show();
