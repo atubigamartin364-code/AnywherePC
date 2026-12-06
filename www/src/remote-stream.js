@@ -24,7 +24,7 @@ export function initRemoteStreaming(client) {
       style="display:block;width:100%;margin-top:15px;background:#111;border-radius:10px"></video>
     <p id="apcStreamStatus" role="status">Not connected.</p>
   `;
-  document.body.appendChild(panel);
+  (document.getElementById("dashboard") || document.body).appendChild(panel);
 
   const $ = id => panel.querySelector("#" + id);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
