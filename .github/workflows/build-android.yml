@@ -8,7 +8,7 @@ on:
       - anywherepc-integrated-upgrade
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: anywherepc-android-${{ github.ref }}
@@ -43,8 +43,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Audit npm dependencies for high and critical vulnerabilities
-        run: npm audit --audit-level=high
+      - name: Apply non-breaking npm security fixes
+        run: |
+          npm audit fix
+          npm audit --audit-level=high
+
+      - name: Save dependency security fixes
+        run: |
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: remediate npm security findings [skip ci]"
+            git push
+          fi
 
       - name: Check JavaScript syntax
         run: node --check www/src/main.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js && node --check www/src/cloud-storage.js && node --check browser-extension/popup.js
