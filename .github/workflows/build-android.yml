@@ -81,9 +81,14 @@ jobs:
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceCredentialStore.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringService.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringPlugin.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceLocationPlugin.java
           grep -q "DeviceMonitoringService" android/app/src/main/AndroidManifest.xml
+          grep -q "ACCESS_FINE_LOCATION" android/app/src/main/AndroidManifest.xml
           grep -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' android/app/src/main/AndroidManifest.xml
           grep -q 'io.github.webrtc-sdk:android' android/app/build.gradle
+
+      - name: Check Windows agent syntax
+        run: python -m py_compile windows-agent/anywherepc_windows_agent.py
 
       - name: Build debug APK
         working-directory: android
