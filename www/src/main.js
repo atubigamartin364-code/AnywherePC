@@ -472,8 +472,8 @@ function ensureFeatureCenters() {
   const out=status("fcLocationStatus");out.textContent="Requesting browser location permission...";
   try{const user=await userNow();if(!navigator.geolocation)throw new Error("Geolocation is not supported here.");
    const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
-   const row={device_id:devices[0]?.id||null,user_id:user.id,latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy_m:pos.coords.accuracy,captured_at:new Date(pos.timestamp).toISOString()};
-   if(!row.device_id)throw new Error("Register a device first to associate this location.");
+   const row={device_id:selectedId||null,user_id:user.id,latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy_m:pos.coords.accuracy,captured_at:new Date(pos.timestamp).toISOString()};
+   if(!row.device_id)throw new Error("Select a registered device first.");
    const {error}=await client.from("device_locations").insert(row);if(error)throw error;
    out.textContent="Location shared successfully.";await loadLatest();
   }catch(e){out.textContent=e.message;}
