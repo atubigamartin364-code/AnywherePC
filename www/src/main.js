@@ -1,5 +1,3 @@
-import { initRemoteFiles } from "./remote-files.js";
-import { initRemoteStreaming } from "./remote-stream.js";
 import { createClient } from "@supabase/supabase-js";
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +59,36 @@ function selectDevice(id) {
  $("heartbeat").textContent = `Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "No heartbeat received"}. Status uses a 2-minute freshness window.`;
  document.querySelectorAll(".device").forEach(el => el.classList.toggle("selected", String(el.dataset.id) === String(id)));
 }
+async function generateDeviceToken(id) {
+  const button = document.querySelector(`[data-token-device="${id}"]`);
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Generating...";
+  }
+
+  try {
+    const { data, error } = await client.functions.invoke(
+      "device-agent-token",
+      { body: { device_id: id } }
+    );
+
+    if (error) throw error;
+    if (!data?.device_token) throw new Error(data?.error || "Token was not returned.");
+
+    window.prompt(
+      "Copy and securely save this device token. It will not be shown again:",
+      data.device_token
+    );
+  } catch (e) {
+    alert("Token generation failed: " + errorText(e));
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Generate device token";
+    }
+  }
+}
+
 function renderList() {
  $("totalDevices").textContent = devices.length;
  const online = devices.filter(isOnline).length;
@@ -72,9 +100,15 @@ function renderList() {
  }
  $("deviceList").innerHTML = devices.map(row => {
   const on = isOnline(row);
-  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div></article>`;
+  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div><button type="button" data-token-device="${esc(row.id)}">Generate device token</button></article>`;
  }).join("");
  document.querySelectorAll(".device").forEach(el => el.addEventListener("click", () => selectDevice(el.dataset.id)));
+  document.querySelectorAll("[data-token-device]").forEach(button =>
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      generateDeviceToken(button.dataset.tokenDevice);
+    })
+  );
  if (!devices.some(r => String(r.id) === String(selectedId))) selectDevice(devices[0].id); else selectDevice(selectedId);
 }
 async function loadDevices() {
@@ -90,7 +124,100 @@ async function loadDevices() {
  finally { $("refresh").disabled = false; }
 }
 
+
+function ensureAccessPanelStyles() {
+  if (document.getElementById("apcAccessStyles")) return;
+  const style = document.createElement("style");
+  style.id = "apcAccessStyles";
+  style.textContent = `
+    #anywherepcPairing,#anywherepcInvitations {
+      box-sizing:border-box!important;
+      max-width:850px!important;
+      margin:24px auto!important;
+      padding:26px!important;
+      color:#f8fafc!important;
+      background:linear-gradient(145deg,#111827,#1e293b)!important;
+      border:1px solid #334155!important;
+      border-radius:18px!important;
+      box-shadow:0 12px 32px rgba(15,23,42,.18)!important;
+    }
+    #anywherepcPairing h2,#anywherepcInvitations h2,
+    #anywherepcInvitations h3 {
+      color:#60a5fa!important;
+      font-weight:750!important;
+      margin:0 0 14px!important;
+    }
+    #anywherepcPairing p,#anywherepcInvitations p {
+      color:#cbd5e1!important;
+      line-height:1.6!important;
+    }
+    #anywherepcPairing label {
+      display:block!important;
+      color:#e2e8f0!important;
+      margin-top:16px!important;
+      font-weight:600!important;
+    }
+    #anywherepcPairing input,#anywherepcPairing select,
+    #anywherepcInvitations input {
+      box-sizing:border-box!important;
+      width:100%!important;
+      padding:14px!important;
+      margin:9px 0 15px!important;
+      color:#f8fafc!important;
+      background:#0f172a!important;
+      border:1px solid #475569!important;
+      border-radius:10px!important;
+      font-size:15px!important;
+    }
+    #anywherepcPairing button,#anywherepcInvitations button {
+      padding:12px 19px!important;
+      margin:7px 7px 7px 0!important;
+      border:0!important;
+      border-radius:10px!important;
+      background:#2563eb!important;
+      color:white!important;
+      font-weight:700!important;
+      cursor:pointer!important;
+      transition:background .2s,transform .2s!important;
+    }
+    #anywherepcPairing button:hover,#anywherepcInvitations button:hover {
+      background:#1d4ed8!important;
+      transform:translateY(-1px)!important;
+    }
+    #anywherepcInvitations #apcIncoming > div {
+      padding:17px!important;
+      margin:13px 0!important;
+      background:#0f172a!important;
+      border:1px solid #475569!important;
+      border-radius:13px!important;
+    }
+    #anywherepcInvitations #apcIncoming button:first-of-type {
+      background:#16a34a!important;
+    }
+    #anywherepcInvitations #apcIncoming button:last-of-type {
+      background:#dc2626!important;
+    }
+    #anywherepcPairing hr,#anywherepcInvitations hr {
+      border:0!important;
+      border-top:1px solid #475569!important;
+      margin:22px 0!important;
+    }
+    #anywherepcPairing button:disabled,#anywherepcInvitations button:disabled {
+      opacity:.55!important;
+      cursor:wait!important;
+    }
+    @media(max-width:600px) {
+      #anywherepcPairing,#anywherepcInvitations {
+        margin:16px 10px!important;
+        padding:19px!important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 function ensurePairingPanel() {
+  ensureAccessPanelStyles();
   if (document.getElementById("anywherepcPairing")) return;
 
   const panel = document.createElement("section");
@@ -180,26 +307,166 @@ function ensurePairingPanel() {
   };
 }
 
-function startDashboard() {
-  initRemoteFiles(client);
-  initRemoteStreaming(client);
+
+function ensureInvitationPanel() {
+  ensureAccessPanelStyles();
+  if (document.getElementById("anywherepcInvitations")) return;
+
+  const panel = document.createElement("section");
+  panel.id = "anywherepcInvitations";
+  panel.style.cssText = "margin:24px auto;padding:20px;max-width:850px;border:1px solid #8885;border-radius:14px;background:var(--card-bg,#fff);color:inherit";
+  panel.innerHTML = `
+    <h2>Share Device</h2>
+    <p>Invite another registered AnywherePC user by email.</p>
+    <input id="apcInviteEmail" type="email" placeholder="Recipient's registered email"
+      style="display:block;width:100%;padding:12px;margin:8px 0">
+    <button id="apcSendInvite" type="button">Send Invitation</button>
+    <p id="apcInviteStatus" role="status"></p>
+    <hr>
+    <h3>Incoming Invitations</h3>
+    <div id="apcIncoming">Loading invitations...</div>
+  `;
+  document.body.appendChild(panel);
+
+  const status = panel.querySelector("#apcInviteStatus");
+  const incoming = panel.querySelector("#apcIncoming");
+
+  panel.querySelector("#apcSendInvite").onclick = async () => {
+    const button = panel.querySelector("#apcSendInvite");
+    button.disabled = true;
+    try {
+      const email = panel.querySelector("#apcInviteEmail").value.trim();
+      const device = document.getElementById("apcDevice");
+      if (!device || !device.value) throw new Error("Select your registered device in Secure Device Pairing first.");
+      if (!email) throw new Error("Enter the recipient's registered email.");
+
+      const { data, error } = await client.rpc("anywherepc_send_invitation", {
+        p_device_id: device.value,
+        p_recipient_email: email
+      });
+      if (error) throw error;
+
+      status.textContent = "Invitation sent successfully. Invitation ID: " + data;
+      panel.querySelector("#apcInviteEmail").value = "";
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  async function loadInvitations() {
+    try {
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await client
+        .from("device_invitations")
+        .select("id,device_name,created_at")
+        .eq("recipient_id", user.id)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      incoming.innerHTML = "";
+
+      if (!data || !data.length) {
+        incoming.textContent = "No incoming invitations.";
+        return;
+      }
+
+      data.forEach(invite => {
+        const row = document.createElement("div");
+        row.style.cssText = "padding:12px;margin:10px 0;border:1px solid #8885;border-radius:10px";
+        const title = document.createElement("strong");
+        title.textContent = invite.device_name || "Shared device";
+        const date = document.createElement("p");
+        date.textContent = new Date(invite.created_at).toLocaleString();
+        const approve = document.createElement("button");
+        approve.textContent = "Approve";
+        const decline = document.createElement("button");
+        decline.textContent = "Decline";
+        decline.style.marginLeft = "8px";
+        const result = document.createElement("p");
+
+        async function respond(decision) {
+          approve.disabled = decline.disabled = true;
+          result.textContent = "Processing...";
+          try {
+            const { data: requestId, error } = await client.rpc(
+              "anywherepc_respond_invitation",
+              { p_invitation_id: invite.id, p_decision: decision }
+            );
+            if (error) throw error;
+
+            if (decision === "accepted" && requestId) {
+              const { data: sessionId, error: sessionError } = await client.rpc(
+                "anywherepc_start_session",
+                { p_request_id: requestId }
+              );
+              if (sessionError) throw sessionError;
+              result.textContent = "Approved. Session created: " + sessionId;
+            } else {
+              result.textContent = "Invitation declined.";
+            }
+            await loadInvitations();
+          } catch (e) {
+            result.textContent = e.message;
+            approve.disabled = decline.disabled = false;
+          }
+        }
+
+        approve.onclick = () => respond("accepted");
+        decline.onclick = () => respond("declined");
+        row.append(title, date, approve, decline, result);
+        incoming.appendChild(row);
+      });
+    } catch (e) {
+      incoming.textContent = "Could not load invitations: " + e.message;
+    }
+  }
+
+  loadInvitations();
+  setInterval(loadInvitations, 15000);
+}
+
+
+let dashboardModulesPromise = null;
+
+async function startDashboard() {
   ensurePairingPanel();
- show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
- loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
+  ensureInvitationPanel();
+  show("dashboard");
+  $("logout").classList.remove("hidden");
+  $("headerLogin").classList.add("hidden");
+
+  loadDevices();
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(loadDevices, 15000);
+
+  try {
+    if (!dashboardModulesPromise) {
+      dashboardModulesPromise = Promise.all([
+        import("./remote-files.js"),
+        import("./cloud-storage.js"),
+        import("./remote-stream.js")
+      ]).then(([files, cloud, streaming]) => {
+        files.initRemoteFiles(client);
+        cloud.initCloudStorage(client);
+        streaming.initRemoteStreaming(client);
+      });
+    }
+    await dashboardModulesPromise;
+  } catch (e) {
+    dashboardModulesPromise = null;
+    setError("pageError", "Could not load dashboard features: " + errorText(e));
+  }
 }
 function stopRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = null; }
-function saveClient() {
- const url = $("projectUrl").value.trim().replace(/\/+$/,""), key = $("publicKey").value.trim();
- if (!/^https:\/\/.+\.supabase\.co$/.test(url)) throw new Error("Enter your Supabase project URL.");
- if (!key.startsWith("sb_publishable_") && !key.startsWith("eyJ")) throw new Error("Enter a Publishable key or legacy anon public key. Never use a Secret key.");
- localStorage.setItem("anywherepc_url",url); localStorage.setItem("anywherepc_key",key);
- client = createClient(url,key); $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
- $("publicKey").value = ""; setError("authError","Connection saved. You can now sign in or create an account.");
-}
 async function signIn() {
  setError("authError",""); $("loginBtn").disabled = true;
  try {
-  if (!client) throw new Error("Save your Supabase connection first.");
+  if (!client) throw new Error("Authentication is not configured.");
   const {error} = await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
   if (error) throw error; startDashboard();
  } catch(e) { setError("authError",errorText(e)); }
@@ -208,7 +475,7 @@ async function signIn() {
 async function signUp() {
  setError("authError",""); $("signupBtn").disabled = true;
  try {
-  if (!client) throw new Error("Save your Supabase connection first.");
+  if (!client) throw new Error("Authentication is not configured.");
   const {data,error} = await client.auth.signUp({email:$("email").value.trim(),password:$("password").value});
   if (error) throw error;
   setError("authError",data.session ? "Account created. You can now sign in." : "Account created. Check your email for a confirmation link, then return here to sign in.");
@@ -216,37 +483,57 @@ async function signUp() {
  } catch(e) { setError("authError",errorText(e)); }
  finally { $("signupBtn").disabled = false; }
 }
+
+async function googleSignIn() {
+  try {
+    if (!client) throw new Error("Authentication is not configured.");
+    const { error } = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: location.origin + location.pathname }
+    });
+    if (error) throw error;
+  } catch(e) {
+    setError("authError", errorText(e));
+  }
+}
 $("getStarted").onclick = $("headerLogin").onclick = $("heroSignIn").onclick = () => { show("auth"); setAuthMode("login"); };
 $("backHome").onclick = () => show("landing");
-$("saveConfig").onclick = () => { try { saveClient(); } catch(e) { setError("authError",errorText(e)); } };
-$("loginBtn").onclick = signIn; $("signupBtn").onclick = signUp;
+
+$("googleBtn").onclick = googleSignIn; $("loginBtn").onclick = signIn; $("signupBtn").onclick = signUp;
 $("forgotBtn").onclick = async () => {
  try {
-  if (!client) throw new Error("Save your connection first.");
+  if (!client) throw new Error("Authentication is not configured.");
   const email = $("email").value.trim(); if (!email) throw new Error("Enter your email address first.");
   const {error} = await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
   if (error) throw error; setError("authError","Password reset instructions have been sent if the account exists.");
  } catch(e) { setError("authError",errorText(e)); }
 };
 $("refresh").onclick = loadDevices;
-$("settings").onclick = async () => {
- stopRefresh(); if (client) await client.auth.signOut();
- $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("auth");
- $("accountFields").classList.add("hidden"); $("configActions").classList.remove("hidden");
- $("publicKey").value = ""; setError("authError","Update the connection settings if needed.");
-};
+$("settings").onclick = async () => { stopRefresh(); if (client) await client.auth.signOut(); show("auth"); setError("authError","Signed out. Sign in again."); };
 $("logout").onclick = async () => {
  stopRefresh(); if (client) await client.auth.signOut();
  $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("landing");
  $("authState").textContent = "Secure device monitoring";
 };
 (async function init(){
- const url = localStorage.getItem("anywherepc_url"), key = localStorage.getItem("anywherepc_key");
- if (url && key) {
-  $("projectUrl").value = url; client = createClient(url,key);
-  $("accountFields").classList.remove("hidden"); $("configActions").classList.add("hidden");
-  const {data:{session}} = await client.auth.getSession();
-  if (session) { startDashboard(); return; }
- }
- show("landing");
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    show("auth");
+    setError("authError","Authentication configuration is missing.");
+    return;
+  }
+  client = createClient(url, key);
+  show("landing");
+  try {
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Session check timed out")), 5000)
+    );
+    const {data:{session}} = await Promise.race([
+      client.auth.getSession(), timeout
+    ]);
+    if (session) { startDashboard(); return; }
+  } catch (e) {
+    console.warn("Session check delayed; showing landing page.", e);
+  }
 })();

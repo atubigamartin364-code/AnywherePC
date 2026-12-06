@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AnywherePC</string>
+    <string name="title_activity_main">AnywherePC</string>
+    <string name="package_name">com.dwsetechnologies.anywherepc</string>
+    <string name="custom_url_scheme">com.dwsetechnologies.anywherepc</string>
+</resources>

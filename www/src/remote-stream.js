@@ -1,3 +1,7 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+const NativeScreenCapture = registerPlugin("ScreenCapture");
+
 export function initRemoteStreaming(client) {
   if (document.getElementById("apcStreamPanel")) return;
 
@@ -11,6 +15,8 @@ export function initRemoteStreaming(client) {
       style="width:100%;padding:12px;margin:8px 0">
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="apcShare">Share my screen</button>
+      <button id="apcAndroidCapture" type="button" hidden>Start Android capture</button>
+      <button id="apcAndroidStop" type="button" hidden>Stop Android capture</button>
       <button id="apcView">View shared screen</button>
       <button id="apcStop">End connection</button>
     </div>
@@ -21,13 +27,22 @@ export function initRemoteStreaming(client) {
   document.body.appendChild(panel);
 
   const $ = id => panel.querySelector("#" + id);
+  const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+  $("apcAndroidCapture").hidden = !isNativeAndroid;
+  $("apcAndroidStop").hidden = !isNativeAndroid;
   let pc = null;
   let timer = null;
   let localStream = null;
   let sessionId = "";
   let userId = "";
+  let lastMessageAt = "";
+  let lastMessageId = "";
+  let polling = false;
   const seen = new Set();
   const pendingCandidates = [];
+  let pendingNativeOffer = null;
+  let nativeOfferStarted = false;
+  const pendingNativeIce = [];
 
   function status(message) {
     $("apcStreamStatus").textContent = message;
@@ -43,6 +58,27 @@ export function initRemoteStreaming(client) {
     if (error) throw error;
   }
 
+  async function flushNativeIce() {
+    while (pendingNativeIce.length) {
+      const candidate = pendingNativeIce.shift();
+      await NativeScreenCapture.addRemoteIce(candidate);
+    }
+  }
+
+  async function connectNativeOffer(offerPayload) {
+    if (!isNativeAndroid || nativeOfferStarted || !offerPayload?.sdp) return;
+    nativeOfferStarted = true;
+    try {
+      const nativeAnswer = await NativeScreenCapture.connectToOffer({ sdp: offerPayload.sdp });
+      await send("answer", nativeAnswer);
+      await flushNativeIce();
+      status("Android WebRTC answer sent. Establishing the screen connection...");
+    } catch (e) {
+      nativeOfferStarted = false;
+      status("Android WebRTC negotiation failed: " + e.message);
+    }
+  }
+
   async function setup() {
     sessionId = $("apcSessionId").value.trim();
     if (!sessionId) throw new Error("Enter an active session ID.");
@@ -54,7 +90,7 @@ export function initRemoteStreaming(client) {
     userId = user.id;
 
     const { data, error } = await client.from("remote_access_sessions")
-      .select("id,status,owner_id,requester_id")
+      .select("id,status,owner_id,requester_id,created_at")
       .eq("id", sessionId)
       .single();
 
@@ -65,6 +101,10 @@ export function initRemoteStreaming(client) {
 
     seen.clear();
     pendingCandidates.length = 0;
+    // Start at session creation so a viewer joining after the offer was sent
+    // can still receive that offer. The session is unique, so older rows are safe.
+    lastMessageAt = data.created_at;
+    lastMessageId = "";
 
     const iceServers = [
       { urls: "stun:stun.l.google.com:19302" }
@@ -100,30 +140,48 @@ export function initRemoteStreaming(client) {
     };
 
     timer = setInterval(receiveMessages, 1200);
+    receiveMessages();
   }
 
   async function receiveMessages() {
-    if (!pc) return;
+    if (!pc || polling) return;
+    polling = true;
     try {
+      // Fetch only new signalling rows. The previous implementation repeatedly
+      // fetched the oldest 100 rows, which could permanently hide later ICE data.
       const { data, error } = await client.from("remote_signaling_messages")
-        .select("id,sender_id,message_type,payload")
+        .select("id,sender_id,message_type,payload,created_at")
         .eq("session_id", sessionId)
+        .or(`created_at.gt.${lastMessageAt},and(created_at.eq.${lastMessageAt},id.gt.${lastMessageId || "00000000-0000-0000-0000-000000000000"})`)
         .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .limit(100);
 
       if (error) throw error;
 
       for (const message of data || []) {
+        lastMessageAt = message.created_at;
+        lastMessageId = message.id;
         if (seen.has(message.id)) continue;
         seen.add(message.id);
         if (message.sender_id === userId) continue;
 
         if (message.message_type === "offer") {
+          if (isNativeAndroid) {
+            const captureState = await NativeScreenCapture.getStatus();
+            if (captureState.state !== "capturing-local") {
+              pendingNativeOffer = message.payload;
+              status("Screen-sharing offer received. Approve Android screen capture to connect.");
+              continue;
+            }
+            await connectNativeOffer(message.payload);
+            continue;
+          }
           if (pc.signalingState !== "stable") continue;
           await pc.setRemoteDescription(message.payload);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          await send("answer", answer);
+          await send("answer", pc.localDescription.toJSON());
           while (pendingCandidates.length) {
             await pc.addIceCandidate(pendingCandidates.shift());
           }
@@ -137,19 +195,87 @@ export function initRemoteStreaming(client) {
             status("Answer received. Connecting...");
           }
         } else if (message.message_type === "ice") {
-          if (pc.remoteDescription) {
+          if (isNativeAndroid) {
+            const nativeIce = {
+              candidate: message.payload.candidate,
+              sdpMid: message.payload.sdpMid,
+              sdpMLineIndex: message.payload.sdpMLineIndex
+            };
+            const captureState = await NativeScreenCapture.getStatus();
+            if (captureState.state === "capturing-local" && nativeOfferStarted)
+              await NativeScreenCapture.addRemoteIce(nativeIce);
+            else pendingNativeIce.push(nativeIce);
+          } else if (pc.remoteDescription) {
             await pc.addIceCandidate(message.payload);
           } else {
             pendingCandidates.push(message.payload);
           }
         } else if (message.message_type === "bye") {
+          if (isNativeAndroid) NativeScreenCapture.stop().catch(() => {});
           stop("The other participant ended the connection.");
         }
       }
     } catch (e) {
       status("Signaling error: " + e.message);
+    } finally {
+      polling = false;
     }
   }
+
+  // Android WebView cannot rely on getDisplayMedia. Use the native
+  // MediaProjection permission flow and report its real local state. This
+  // does not pretend that a remote WebRTC transport is already connected.
+  $("apcAndroidCapture").onclick = async () => {
+    const button = $("apcAndroidCapture");
+    button.disabled = true;
+    try {
+      status("Checking approved session and requesting Android screen-capture permission...");
+      await setup();
+      const result = await NativeScreenCapture.requestPermission();
+      if (!result?.granted) {
+        status("Android screen capture was not approved.");
+        return;
+      }
+      status("Android capture service starting. Waiting for the approved remote session...");
+      let attempts = 0;
+      const checkCapture = async () => {
+        try {
+          const state = await NativeScreenCapture.getStatus();
+          if (state.state === "capturing-local") {
+            status("Android screen capture is active. Waiting for the remote viewer's offer...");
+            if (pendingNativeOffer) {
+              const offer = pendingNativeOffer;
+              pendingNativeOffer = null;
+              await connectNativeOffer(offer);
+            }
+            return;
+          }
+          if (state.state === "error") {
+            status("Android capture error: " + (state.error || "Unknown error"));
+            return;
+          }
+          if (state.state === "stopped-by-system") {
+            status("Android stopped screen capture: " + (state.error || "Permission ended."));
+            return;
+          }
+          if (++attempts < 8) setTimeout(checkCapture, 750);
+          else status(`Android capture state: ${state.state}.`);
+        } catch (e) { status("Could not read Android capture status: " + e.message); }
+      };
+      setTimeout(checkCapture, 500);
+    } catch (e) {
+      status("Android capture failed: " + e.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  $("apcAndroidStop").onclick = async () => {
+    try {
+      await NativeScreenCapture.stop();
+      status("Android screen capture stopped.");
+    } catch (e) { status("Could not stop Android capture: " + e.message); }
+  };
 
   $("apcShare").onclick = async () => {
     try {
@@ -171,7 +297,7 @@ export function initRemoteStreaming(client) {
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await send("offer", offer);
+      await send("offer", pc.localDescription.toJSON());
       status("Screen shared. Waiting for the other participant...");
     } catch (e) {
       stop("Could not start sharing: " + e.message);
@@ -182,7 +308,13 @@ export function initRemoteStreaming(client) {
     try {
       status("Joining approved session...");
       await setup();
-      status("Connected to signaling. Waiting for the screen owner...");
+      // A viewer must offer a receive-only video transceiver so a native
+      // Windows/Android sender can negotiate its outgoing screen track.
+      pc.addTransceiver("video", { direction: "recvonly" });
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await send("offer", pc.localDescription.toJSON());
+      status("Viewer offer sent. Waiting for the device owner's approval...");
     } catch (e) {
       stop("Could not join: " + e.message);
     }
@@ -192,8 +324,17 @@ export function initRemoteStreaming(client) {
     if (timer) clearInterval(timer);
     timer = null;
 
+    polling = false;
+    seen.clear();
+    pendingCandidates.length = 0;
+    pendingNativeOffer = null;
+    nativeOfferStarted = false;
+    pendingNativeIce.length = 0;
+    lastMessageAt = "";
+    lastMessageId = "";
     if (pc) {
       pc.onicecandidate = null;
+      pc.ontrack = null;
       pc.close();
     }
     pc = null;
@@ -208,6 +349,7 @@ export function initRemoteStreaming(client) {
     if (pc && sessionId && userId) {
       try { await send("bye", {}); } catch {}
     }
+    if (isNativeAndroid) NativeScreenCapture.stop().catch(() => {});
     stop();
   };
 }

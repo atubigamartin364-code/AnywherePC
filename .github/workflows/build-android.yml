@@ -25,10 +25,12 @@ jobs:
         run: |
           mkdir -p /tmp/anywherepc-native
           cp android/app/src/main/AndroidManifest.xml /tmp/anywherepc-native/
+          cp -a android/app/src/main/res /tmp/anywherepc-native/
           cp android/app/src/main/java/com/dwsetechnologies/anywherepc/*.java /tmp/anywherepc-native/
           rm -rf android
           npx cap add android
           cp /tmp/anywherepc-native/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp -a /tmp/anywherepc-native/res android/app/src/main/
           cp /tmp/anywherepc-native/*.java android/app/src/main/java/com/dwsetechnologies/anywherepc/
       - name: Sync Capacitor
         run: npx cap sync android

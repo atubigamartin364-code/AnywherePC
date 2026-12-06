@@ -11,18 +11,16 @@ h2{margin-top:0}p{color:#bdc9d9}
 input,select,button{width:100%;box-sizing:border-box;padding:13px;margin:8px 0;border-radius:8px;border:1px solid #526176;font-size:15px}
 input,select{background:#101827;color:white}button{background:#2878ee;color:white;border:0;font-weight:bold}
 #result{overflow-wrap:anywhere;background:#101827;padding:12px;border-radius:8px}
-small{color:#bdc9d9}
+small{color:#bdc9d9}a{color:#78adff}#form{display:none}
 </style>
 </head>
 <body>
 <main>
 <h2>AnywherePC</h2>
-<p>Register an Android phone or Windows computer.</p>
+<p>Register an Android phone or Windows computer to your account.</p>
+<div id="authMessage">Checking your account...</div>
+<p id="loginLink" hidden><a href="./index.html">Sign in to AnywherePC</a>, then return here.</p>
 <form id="form">
-<input id="url" type="url" placeholder="Supabase project URL" required>
-<input id="key" type="password" placeholder="Supabase anon / publishable key" required>
-<input id="email" type="email" placeholder="Account email" required>
-<input id="password" type="password" placeholder="Account password" required>
 <input id="name" placeholder="Device name" required>
 <select id="type">
 <option value="Android">Android</option>
@@ -36,7 +34,8 @@ small{color:#bdc9d9}
 <p id="deviceId"></p>
 <small>Keep this UUID. Enter it when starting your monitoring agent.</small>
 </div>
+<p><a href="./index.html">Back to AnywherePC</a></p>
 </main>
-<script type="module" src="/src/register.js"></script>
+<script type="module" src="./src/register.js"></script>
 </body>
 </html>
