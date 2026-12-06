@@ -434,10 +434,73 @@ function ensureInvitationPanel() {
 }
 
 
+
+function ensureFeatureCenters() {
+ if (document.getElementById("apcFeatureCenters")) return;
+ const root=document.createElement("section"); root.id="apcFeatureCenters";
+ root.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:24px 0";
+ root.innerHTML=`
+ <style>#apcFeatureCenters .fc{background:var(--panel,#111d31);border:1px solid var(--line,#293c59);border-radius:15px;padding:16px;min-width:0}#apcFeatureCenters h3{margin:0 0 8px}#apcFeatureCenters p{color:var(--muted);font-size:12px;line-height:1.5}#apcFeatureCenters input,#apcFeatureCenters textarea,#apcFeatureCenters select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:8px;border:1px solid var(--line);background:#091426;color:var(--text)}#apcFeatureCenters button{margin:5px 4px 5px 0}#apcFeatureCenters .fcstatus{font-size:12px;white-space:pre-wrap}</style>
+ <section class="fc"><h3>📍 Location Center</h3><p>Share this signed-in browser/device's location with your account after granting location permission. This does not remotely locate another device.</p><button id="fcLocation">Share my current location</button><div id="fcLocationStatus" class="fcstatus"></div><div id="fcLocationHistory"></div></section>
+ <section class="fc"><h3>🛡️ Security Center</h3><p>Review security events and record a lost-device alert. No silent lock, wipe, or guaranteed tracking.</p><select id="fcSecurityDevice"></select><button id="fcLost">Mark as lost</button><div id="fcSecurityStatus" class="fcstatus"></div><div id="fcSecurityEvents"></div></section>
+ <section class="fc"><h3>⚙️ Command Queue</h3><p>Queue supported requests for an agent. Execution requires a compatible online agent; these controls do not claim remote execution.</p><select id="fcCommandDevice"></select><select id="fcCommandType"><option value="refresh_status">Refresh status</option><option value="ring">Ring / alert</option></select><button id="fcQueue">Queue command</button><div id="fcCommandStatus" class="fcstatus"></div></section>
+ <section class="fc"><h3>☁️ Sync Center</h3><p>Save personal notes and links in your AnywherePC account.</p><input id="fcSyncTitle" placeholder="Title"><textarea id="fcSyncContent" rows="2" placeholder="Note or link"></textarea><button id="fcSyncSave">Save item</button><div id="fcSyncItems"></div></section>
+ <section class="fc"><h3>📋 Universal Clipboard</h3><p>Account-synced text snippets. Paste or copy manually; clipboard is not silently read from other devices.</p><textarea id="fcClipText" rows="2" placeholder="Text to sync"></textarea><button id="fcClipSave">Save clipboard text</button><div id="fcClipItems"></div></section>
+ <section class="fc"><h3>↔️ Continue Anywhere</h3><p>Save a link or text handoff and open it on another signed-in device.</p><input id="fcHandoffTitle" placeholder="Handoff title"><textarea id="fcHandoffContent" rows="2" placeholder="Paste a URL or text"></textarea><button id="fcHandoffSave">Save handoff</button><div id="fcHandoffItems"></div></section>`;
+ const dashboard=document.getElementById("dashboard"); (dashboard||document.querySelector("main")).appendChild(root);
+ const status=id=>root.querySelector("#"+id);
+ const escHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const userNow=async()=>{const {data:{user},error}=await client.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in again.");return user;};
+ const fillDevices=()=>{for(const id of ["fcSecurityDevice","fcCommandDevice"]){const el=status(id);el.innerHTML="";devices.forEach(d=>el.add(new Option(d.device_name||d.id,d.id)));if(!devices.length)el.add(new Option("Register a device first",""));}};
+ const loadLatest=async()=>{
+  const user=await userNow();
+  const [loc,events,notes,clips,handoffs]=await Promise.all([
+   client.from("device_locations").select("latitude,longitude,accuracy_m,captured_at").eq("user_id",user.id).order("captured_at",{ascending:false}).limit(5),
+   client.from("device_security_events").select("event_type,severity,created_at,details").eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
+   client.from("device_sync_items").select("id,title,content,updated_at").eq("user_id",user.id).order("updated_at",{ascending:false}).limit(5),
+   client.from("device_clipboard_events").select("content,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
+   client.from("device_handoffs").select("id,title,content,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(5)
+  ]);
+  for(const x of [loc,events,notes,clips,handoffs])if(x.error)throw x.error;
+  status("fcLocationHistory").innerHTML=(loc.data||[]).map(x=>'<p>'+escHtml(new Date(x.captured_at).toLocaleString())+' · '+Number(x.latitude).toFixed(5)+', '+Number(x.longitude).toFixed(5)+' · ±'+escHtml(x.accuracy_m)+'m</p>').join("")||"<p>No shared locations yet.</p>";
+  status("fcSecurityEvents").innerHTML=(events.data||[]).map(x=>'<p>'+escHtml(x.severity)+" · "+escHtml(x.event_type)+" · "+escHtml(new Date(x.created_at).toLocaleString())+"</p>").join("")||"<p>No security events.</p>";
+  status("fcSyncItems").innerHTML=(notes.data||[]).map(x=>'<p><b>'+escHtml(x.title)+'</b>: '+escHtml((x.content||"").slice(0,100))+'</p>').join("")||"<p>No saved items.</p>";
+  status("fcClipItems").innerHTML=(clips.data||[]).map(x=>'<p>'+escHtml(x.content.slice(0,120))+'</p>').join("")||"<p>No clipboard snippets.</p>";
+  status("fcHandoffItems").innerHTML=(handoffs.data||[]).map(x=>'<p><b>'+escHtml(x.title)+'</b>: '+escHtml((x.content||"").slice(0,100))+'</p>').join("")||"<p>No handoffs.</p>";
+ };
+ status("fcLocation").onclick=async()=>{
+  const out=status("fcLocationStatus");out.textContent="Requesting browser location permission...";
+  try{const user=await userNow();if(!navigator.geolocation)throw new Error("Geolocation is not supported here.");
+   const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
+   const row={device_id:devices[0]?.id||null,user_id:user.id,latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy_m:pos.coords.accuracy,captured_at:new Date(pos.timestamp).toISOString()};
+   if(!row.device_id)throw new Error("Register a device first to associate this location.");
+   const {error}=await client.from("device_locations").insert(row);if(error)throw error;
+   out.textContent="Location shared successfully.";await loadLatest();
+  }catch(e){out.textContent=e.message;}
+ };
+ status("fcLost").onclick=async()=>{
+  const out=status("fcSecurityStatus");try{const user=await userNow(),id=status("fcSecurityDevice").value;if(!id)throw new Error("Select a device.");
+   const {error}=await client.from("device_security_events").insert({user_id:user.id,device_id:id,event_type:"lost_device_reported",severity:"warning",details:{reported_at:new Date().toISOString(),source:"account_owner"}});
+   if(error)throw error;out.textContent="Lost-device alert recorded. This does not remotely lock or wipe the device.";await loadLatest();
+  }catch(e){out.textContent=e.message;}
+ };
+ status("fcQueue").onclick=async()=>{
+  const out=status("fcCommandStatus");try{const user=await userNow(),id=status("fcCommandDevice").value;if(!id)throw new Error("Select a device.");
+   const {error}=await client.from("device_commands").insert({user_id:user.id,device_id:id,command_type:status("fcCommandType").value,payload:{requested_by:"owner"}});
+   if(error)throw error;out.textContent="Command queued. A compatible agent is still required to execute it.";
+  }catch(e){out.textContent=e.message;}
+ };
+ status("fcSyncSave").onclick=async()=>{try{const user=await userNow(),title=status("fcSyncTitle").value.trim(),content=status("fcSyncContent").value.trim();if(!title||!content)throw new Error("Enter a title and content.");const {error}=await client.from("device_sync_items").insert({user_id:user.id,title,content,item_type:/^https?:\/\//i.test(content)?"link":"note"});if(error)throw error;status("fcSyncTitle").value="";status("fcSyncContent").value="";await loadLatest();}catch(e){status("fcSyncItems").textContent=e.message;}};
+ status("fcClipSave").onclick=async()=>{try{const user=await userNow(),content=status("fcClipText").value;if(!content.trim())throw new Error("Enter text.");const {error}=await client.from("device_clipboard_events").insert({user_id:user.id,content});if(error)throw error;status("fcClipText").value="";await loadLatest();}catch(e){status("fcClipItems").textContent=e.message;}};
+ status("fcHandoffSave").onclick=async()=>{try{const user=await userNow(),title=status("fcHandoffTitle").value.trim(),content=status("fcHandoffContent").value.trim();if(!title||!content)throw new Error("Enter a title and URL or text.");const {error}=await client.from("device_handoffs").insert({user_id:user.id,title,content,handoff_type:/^https?:\/\//i.test(content)?"url":"text",expires_at:new Date(Date.now()+7*86400000).toISOString()});if(error)throw error;status("fcHandoffTitle").value="";status("fcHandoffContent").value="";await loadLatest();}catch(e){status("fcHandoffItems").textContent=e.message;}};
+ fillDevices();loadLatest().catch(e=>status("fcLocationStatus").textContent="Feature data unavailable: "+e.message);
+}
+
 function startDashboard() {
   initRemoteFiles(client);
   initCloudStorage(client);
   initRemoteStreaming(client);
+  ensureFeatureCenters();
   ensurePairingPanel();
   ensureInvitationPanel();
  show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
