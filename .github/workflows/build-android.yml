@@ -47,6 +47,9 @@ jobs:
         run: node --check www/src/main.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js
 
       - name: Build web application
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
 
       - name: Preserve native Android integration
