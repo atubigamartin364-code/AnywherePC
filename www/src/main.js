@@ -2,6 +2,8 @@ import { initRemoteFiles } from "./remote-files.js";
 import { initCloudStorage } from "./cloud-storage.js";
 import { initRemoteStreaming } from "./remote-stream.js";
 import { createClient } from "@supabase/supabase-js";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+const NativeLocation = registerPlugin("DeviceLocation");
 
 const $ = (id) => document.getElementById(id);
 let client = null, devices = [], selectedId = null, refreshTimer = null;
@@ -469,8 +471,15 @@ function ensureFeatureCenters() {
   status("fcHandoffItems").innerHTML=(handoffs.data||[]).map(x=>'<p><b>'+escHtml(x.title)+'</b>: '+escHtml((x.content||"").slice(0,100))+'</p>').join("")||"<p>No handoffs.</p>";
  };
  status("fcLocation").onclick=async()=>{
-  const out=status("fcLocationStatus");out.textContent="Requesting browser location permission...";
-  try{const user=await userNow();if(!navigator.geolocation)throw new Error("Geolocation is not supported here.");
+  const out=status("fcLocationStatus");out.textContent="Requesting location permission...";
+  try{
+   if(!selectedId)throw new Error("Select a registered device first.");
+   if(Capacitor.isNativePlatform()){
+    const location=await NativeLocation.shareCurrentLocation({deviceId:selectedId});
+    out.textContent="Location shared successfully. Accuracy: "+(location.accuracy>=0?Math.round(location.accuracy)+" m":"not reported")+".";
+    await loadLatest();return;
+   }
+   const user=await userNow();if(!navigator.geolocation)throw new Error("Geolocation is not supported here.");
    const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
    const row={device_id:selectedId||null,user_id:user.id,latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy_m:pos.coords.accuracy,captured_at:new Date(pos.timestamp).toISOString()};
    if(!row.device_id)throw new Error("Select a registered device first.");
