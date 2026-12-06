@@ -173,6 +173,16 @@ public class DeviceMonitoringService extends Service {
                         ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_ALARM, 85);
                         tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 3500);
                         handler.postDelayed(tone::release, 4000);
+                    } else if ("lock_screen".equals(type)) {
+                        android.app.admin.DevicePolicyManager dpm =
+                            (android.app.admin.DevicePolicyManager)getSystemService(DEVICE_POLICY_SERVICE);
+                        android.content.ComponentName admin =
+                            new android.content.ComponentName(this, AnywherePCAdminReceiver.class);
+                        if (dpm == null || !dpm.isAdminActive(admin)) status = "failed";
+                        else dpm.lockNow();
+                    } else if ("wipe_request".equals(type)) {
+                        showWipeRequestNotification();
+                        // A human must confirm on the target device; never wipe in background.
                     } else if (!"refresh_status".equals(type)) {
                         status = "failed";
                     }
@@ -187,6 +197,24 @@ public class DeviceMonitoringService extends Service {
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private void showWipeRequestNotification() {
+        Intent confirm = new Intent(this, DeviceAdminActionActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int immutable = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
+        PendingIntent action = PendingIntent.getActivity(this, 2105, confirm,
+            PendingIntent.FLAG_UPDATE_CURRENT | immutable);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+            ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        Notification notification = builder
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("AnywherePC: erase request needs your approval")
+            .setContentText("Nothing will be erased unless you confirm on this device.")
+            .setContentIntent(action).setAutoCancel(true)
+            .addAction(android.R.drawable.ic_lock_lock, "Review request", action)
+            .build();
+        getSystemService(NotificationManager.class).notify(2104, notification);
     }
 
     private void completeCommand(JSONObject credentials, String commandId, String status) {
