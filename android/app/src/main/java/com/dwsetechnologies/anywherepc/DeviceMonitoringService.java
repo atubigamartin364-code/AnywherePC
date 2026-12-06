@@ -37,6 +37,7 @@ public class DeviceMonitoringService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && "STOP".equals(intent.getAction())) {
+            DeviceCredentialStore.setMonitoringEnabled(this, false);
             stopMonitoring();
             stopSelf();
             return START_NOT_STICKY;
@@ -75,7 +76,7 @@ public class DeviceMonitoringService extends Service {
             Log.e(TAG, "Unable to start monitoring", e);
             stopSelf();
         }
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     private Notification notification() {
@@ -91,7 +92,7 @@ public class DeviceMonitoringService extends Service {
             ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle("AnywherePC monitoring is active")
-            .setContentText("Device telemetry is being sent securely.")
+            .setContentText("Background monitoring active. Termux is not required.")
             .setContentIntent(content).setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Stop monitoring", stopAction)
             .build();
