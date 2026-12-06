@@ -40,12 +40,10 @@ jobs:
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Apply non-breaking npm security fixes
+      - name: Resolve dependency overrides and install
         run: |
-          npm audit fix
+          npm install --package-lock-only --ignore-scripts
+          npm ci
           npm audit --audit-level=high
 
       - name: Save dependency security fixes
