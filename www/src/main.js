@@ -4,6 +4,7 @@ import { initRemoteStreaming } from "./remote-stream.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const NativeLocation = registerPlugin("DeviceLocation");
+const NativeDeviceAdmin = registerPlugin("DeviceAdmin");
 
 const $ = (id) => document.getElementById(id);
 let client = null, devices = [], selectedId = null, refreshTimer = null;
@@ -444,8 +445,8 @@ function ensureFeatureCenters() {
  root.innerHTML=`
  <style>#apcFeatureCenters .fc{background:var(--panel,#111d31);border:1px solid var(--line,#293c59);border-radius:15px;padding:16px;min-width:0}#apcFeatureCenters h3{margin:0 0 8px}#apcFeatureCenters p{color:var(--muted);font-size:12px;line-height:1.5}#apcFeatureCenters input,#apcFeatureCenters textarea,#apcFeatureCenters select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:8px;border:1px solid var(--line);background:#091426;color:var(--text)}#apcFeatureCenters button{margin:5px 4px 5px 0}#apcFeatureCenters .fcstatus{font-size:12px;white-space:pre-wrap}</style>
  <section class="fc"><h3>📍 Location Center</h3><p>Share this signed-in browser/device's location with your account after granting location permission. This does not remotely locate another device.</p><button id="fcLocation">Share my current location</button><div id="fcLocationStatus" class="fcstatus"></div><div id="fcLocationHistory"></div></section>
- <section class="fc"><h3>🛡️ Security Center</h3><p>Review security events and record a lost-device alert. No silent lock, wipe, or guaranteed tracking.</p><select id="fcSecurityDevice"></select><button id="fcLost">Mark as lost</button><div id="fcSecurityStatus" class="fcstatus"></div><div id="fcSecurityEvents"></div></section>
- <section class="fc"><h3>⚙️ Command Queue</h3><p>Queue refresh, ring, or Windows screen-lock requests. Locking is supported only by the updated Windows agent; Android lock is not enabled.</p><select id="fcCommandDevice"></select><select id="fcCommandType"><option value="refresh_status">Refresh status</option><option value="ring">Ring / alert</option><option value="lock_screen">Lock Windows screen</option></select><button id="fcQueue">Queue command</button><div id="fcCommandStatus" class="fcstatus"></div></section>
+ <section class="fc"><h3>🛡️ Security Center</h3><p>Enable Android device administration on the phone itself. Remote wipe requests always require a second, explicit confirmation on that phone.</p><select id="fcSecurityDevice"></select><button id="fcAdminEnable">Enable Android device controls</button><button id="fcLost">Mark as lost</button><div id="fcSecurityStatus" class="fcstatus"></div><div id="fcSecurityEvents"></div></section>
+ <section class="fc"><h3>⚙️ Command Queue</h3><p>Queue refresh, ring, or Windows screen-lock requests. Locking is supported only by the updated Windows agent; Android lock is not enabled.</p><select id="fcCommandDevice"></select><select id="fcCommandType"><option value="refresh_status">Refresh status</option><option value="ring">Ring / alert</option><option value="lock_screen">Lock screen (Android / Windows)</option><option value="wipe_request">Request device wipe (on-device confirmation)</option></select><button id="fcQueue">Queue command</button><div id="fcCommandStatus" class="fcstatus"></div></section>
  <section class="fc"><h3>☁️ Sync Center</h3><p>Save personal notes and links in your AnywherePC account.</p><input id="fcSyncTitle" placeholder="Title"><textarea id="fcSyncContent" rows="2" placeholder="Note or link"></textarea><button id="fcSyncSave">Save item</button><div id="fcSyncItems"></div></section>
  <section class="fc"><h3>📋 Universal Clipboard</h3><p>Account-synced text snippets. Paste or copy manually; clipboard is not silently read from other devices.</p><textarea id="fcClipText" rows="2" placeholder="Text to sync"></textarea><button id="fcClipSave">Save clipboard text</button><div id="fcClipItems"></div></section>
  <section class="fc"><h3>↔️ Continue Anywhere</h3><p>Save a link or text handoff and open it on another signed-in device.</p><input id="fcHandoffTitle" placeholder="Handoff title"><textarea id="fcHandoffContent" rows="2" placeholder="Paste a URL or text"></textarea><button id="fcHandoffSave">Save handoff</button><div id="fcHandoffItems"></div></section>`;
@@ -487,6 +488,7 @@ function ensureFeatureCenters() {
    out.textContent="Location shared successfully.";await loadLatest();
   }catch(e){out.textContent=e.message;}
  };
+ status("fcAdminEnable").onclick=async()=>{const out=status("fcSecurityStatus");try{if(!Capacitor.isNativePlatform())throw new Error("Open AnywherePC on the Android phone to enable device controls.");await NativeDeviceAdmin.requestAdminAccess();out.textContent="Android device administration request opened. Review and approve it on this phone; locking and wipe requests stay disabled until Android confirms activation.";}catch(e){out.textContent=e.message;}};
  status("fcLost").onclick=async()=>{
   const out=status("fcSecurityStatus");try{const user=await userNow(),id=status("fcSecurityDevice").value;if(!id)throw new Error("Select a device.");
    const {error}=await client.from("device_security_events").insert({user_id:user.id,device_id:id,event_type:"lost_device_reported",severity:"warning",details:{reported_at:new Date().toISOString(),source:"account_owner"}});
@@ -496,7 +498,7 @@ function ensureFeatureCenters() {
  status("fcQueue").onclick=async()=>{
   const out=status("fcCommandStatus");try{const user=await userNow(),id=status("fcCommandDevice").value;if(!id)throw new Error("Select a device.");
    const {error}=await client.from("device_commands").insert({user_id:user.id,device_id:id,command_type:status("fcCommandType").value,payload:{requested_by:"owner"}});
-   if(error)throw error;out.textContent="Command queued. A compatible agent is still required to execute it.";
+   if(error)throw error;out.textContent=status("fcCommandType").value==="wipe_request"?"Wipe request queued. Android will show a warning and require the person holding that phone to confirm. Windows wipe is not supported.":"Command queued. A compatible online agent with the required device permissions is needed to execute it.";
   }catch(e){out.textContent=e.message;}
  };
  status("fcSyncSave").onclick=async()=>{try{const user=await userNow(),title=status("fcSyncTitle").value.trim(),content=status("fcSyncContent").value.trim();if(!title||!content)throw new Error("Enter a title and content.");const {error}=await client.from("device_sync_items").insert({user_id:user.id,title,content,item_type:/^https?:\/\//i.test(content)?"link":"note"});if(error)throw error;status("fcSyncTitle").value="";status("fcSyncContent").value="";await loadLatest();}catch(e){status("fcSyncItems").textContent=e.message;}};
