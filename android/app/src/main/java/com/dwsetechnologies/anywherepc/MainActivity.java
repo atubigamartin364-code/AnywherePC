@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenCapturePlugin.class);
         registerPlugin(DeviceMonitoringPlugin.class);
+        registerPlugin(DeviceLocationPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
