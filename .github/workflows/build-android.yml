@@ -44,7 +44,7 @@ jobs:
         run: npm ci
 
       - name: Check JavaScript syntax
-        run: node --check www/src/main.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js
+        run: node --check www/src/main.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js && node --check www/src/cloud-storage.js && node --check browser-extension/popup.js
 
       - name: Build web application
         env:
@@ -82,6 +82,11 @@ jobs:
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringService.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringPlugin.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceLocationPlugin.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceAdminPlugin.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/AnywherePCAdminReceiver.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceAdminActionActivity.java
+          test -f android/app/src/main/res/xml/anywherepc_device_admin.xml
+          grep -q "AnywherePCAdminReceiver" android/app/src/main/AndroidManifest.xml
           grep -q "DeviceMonitoringService" android/app/src/main/AndroidManifest.xml
           grep -q "ACCESS_FINE_LOCATION" android/app/src/main/AndroidManifest.xml
           grep -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' android/app/src/main/AndroidManifest.xml
