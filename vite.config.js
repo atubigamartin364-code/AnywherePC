@@ -11,7 +11,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(process.cwd(), "www/index.html"),
-        register: resolve(process.cwd(), "www/register.html")
+        register: resolve(process.cwd(), "www/register.html"),
+        manual: resolve(process.cwd(), "www/manual.html")
       }
     }
   }
