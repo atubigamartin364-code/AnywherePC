@@ -1,35 +1,59 @@
-ANYWHEREPC — WEBSITE + ANDROID APP PROJECT
+ANYWHEREPC — CONSOLIDATED INTEGRATION CANDIDATE
 
-WHAT THIS PACKAGE CONTAINS
-- www/index.html: responsive AnywherePC homepage, login/create-account interface and device dashboard
-- www/src/main.js: Supabase authentication and device telemetry dashboard logic
-- Capacitor configuration for a native Android application
-- GitHub Actions workflow to build a debug APK in the cloud
-- GitHub Actions workflow to publish the website using GitHub Pages
+PROJECT
+- Web dashboard: www/
+- Supabase authentication, device telemetry, pairing and remote-session UI.
+- Heartbeat agents: windows-agent/ and the separate Android/Termux agent.
+- Android Capacitor wrapper and owner-approved MediaProjection capture.
+- Windows monitoring agent and experimental WebRTC screen sender.
 
-IMPORTANT SECURITY
-- The Supabase project URL is prefilled.
-- You must enter your Supabase Publishable key (or legacy anon public key) in the app.
-- Never use a Supabase Secret key or service_role key in a browser or APK.
-- Keep Row Level Security enabled.
-- This app is monitoring only; it does not provide remote control.
+IMPORTANT: THIS IS A TEST CANDIDATE, NOT A VERIFIED PRODUCTION RELEASE
+The Android native WebRTC sender and Windows WebRTC sender are experimental.
+The project has not completed end-to-end testing between physical devices.
+The Android build must pass in GitHub Actions before an APK is distributed.
+WebRTC connectivity across different networks may require a properly configured
+TURN relay. Do not put long-lived TURN credentials in browser code.
 
-TERMUX QUICK START
-1. Extract this ZIP into ~/anywherepc-app
-2. cd ~/anywherepc-app
-3. npm install
-4. npm run dev
-5. Open the local Vite address shown by Termux in Chrome.
+OWNER CONSENT AND SECURITY
+- Android screen capture requires the Android system MediaProjection consent dialog.
+- A persistent foreground notification remains visible and provides Stop sharing.
+- Windows screen capture requires local console approval for each session.
+- No stealth capture, unattended access, or remote keyboard/mouse injection is
+  included in this candidate.
+- Remote sessions must be approved by the device owner.
+- Keep Supabase Row Level Security enabled. Use only the publishable/anon key
+  in the web client. Never put service_role or secret keys in the APK or website.
 
-ANDROID APK / WEBSITE ONLINE
-The included GitHub Actions workflows build the APK and deploy the website after the project is uploaded to a GitHub repository. The APK workflow generates the Android wrapper in GitHub's cloud runner, so Android SDK installation on the phone is not required.
+BUILD THE ANDROID APK
+1. Push this project to the GitHub branch anywherepc-integrated-upgrade.
+2. Open the repository Actions tab.
+3. Select “Build AnywherePC Android APK”.
+4. Select “Run workflow” and choose anywherepc-integrated-upgrade, or push a
+   commit to that branch to trigger the workflow automatically.
+5. Wait for the workflow to finish successfully.
+6. Open the successful run and download the artifact named AnywherePC-Android-APK.
 
-SUPABASE REQUIREMENTS
-- Authentication enabled.
-- Existing public device_records table with user_id and telemetry columns.
-- RLS policies must restrict records to the authenticated owner.
-- Account registration may require email confirmation depending on your Supabase Auth settings.
+The workflow installs Node.js, Java and Android SDK in GitHub's cloud runner,
+builds the website, regenerates the Capacitor Android wrapper, restores the
+custom native capture classes and manifest, then runs Gradle assembleDebug.
+A successful build confirms compilation only; it does not prove live streaming.
 
-KNOWN SCOPE
-- Device registration workflow is not added here because the exact device_records schema and INSERT policy have not yet been inspected.
-- Existing monitoring agents and Edge Function are not modified by this package.
+TESTING CHECKLIST
+1. Install the APK on the Android device and sign in.
+2. Pair the device and confirm its heartbeat/telemetry still updates.
+3. Create and approve a remote session from the owner account.
+4. Tap Start Android capture and approve the Android system prompt.
+5. From a second signed-in device, join that exact active session and view.
+6. Confirm live video, stop sharing, revoke/stop the session, and confirm the
+   Android foreground service stops.
+7. Separately test the Windows sender on a Windows computer with local approval.
+8. Test file transfer, session rejection, and session termination.
+
+KNOWN LIMITATIONS
+- Native Android WebRTC signaling/transport is experimental and has not been
+  compiled or tested on a physical Android device in this environment.
+- Android's current native sender uses public STUN only. Some networks need TURN.
+- Windows streaming requires its optional dependencies from
+  windows-agent/requirements-screen.txt and has not been end-to-end tested.
+- Remote input/control is not implemented.
+- Keep the existing heartbeat agent intact; it is independent of screen capture.

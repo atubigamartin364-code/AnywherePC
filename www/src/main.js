@@ -1,3 +1,6 @@
+import { initRemoteFiles } from "./remote-files.js";
+import { initCloudStorage } from "./cloud-storage.js";
+import { initRemoteStreaming } from "./remote-stream.js";
 import { createClient } from "@supabase/supabase-js";
 
 const $ = (id) => document.getElementById(id);
@@ -431,36 +434,14 @@ function ensureInvitationPanel() {
 }
 
 
-let dashboardModulesPromise = null;
-
-async function startDashboard() {
+function startDashboard() {
+  initRemoteFiles(client);
+  initCloudStorage(client);
+  initRemoteStreaming(client);
   ensurePairingPanel();
   ensureInvitationPanel();
-  show("dashboard");
-  $("logout").classList.remove("hidden");
-  $("headerLogin").classList.add("hidden");
-
-  loadDevices();
-  if (refreshTimer) clearInterval(refreshTimer);
-  refreshTimer = setInterval(loadDevices, 15000);
-
-  try {
-    if (!dashboardModulesPromise) {
-      dashboardModulesPromise = Promise.all([
-        import("./remote-files.js"),
-        import("./cloud-storage.js"),
-        import("./remote-stream.js")
-      ]).then(([files, cloud, streaming]) => {
-        files.initRemoteFiles(client);
-        cloud.initCloudStorage(client);
-        streaming.initRemoteStreaming(client);
-      });
-    }
-    await dashboardModulesPromise;
-  } catch (e) {
-    dashboardModulesPromise = null;
-    setError("pageError", "Could not load dashboard features: " + errorText(e));
-  }
+ show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
+ loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
 }
 function stopRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = null; }
 async function signIn() {
@@ -524,16 +505,7 @@ $("logout").onclick = async () => {
     return;
   }
   client = createClient(url, key);
+  const {data:{session}} = await client.auth.getSession();
+  if (session) { startDashboard(); return; }
   show("landing");
-  try {
-    const timeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("Session check timed out")), 5000)
-    );
-    const {data:{session}} = await Promise.race([
-      client.auth.getSession(), timeout
-    ]);
-    if (session) { startDashboard(); return; }
-  } catch (e) {
-    console.warn("Session check delayed; showing landing page.", e);
-  }
 })();
