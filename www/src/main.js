@@ -245,7 +245,7 @@ function ensurePairingPanel() {
     <button id="apcClaim" type="button">Request device access</button>
     <p id="apcPairStatus" role="status" style="overflow-wrap:anywhere"></p>
   `;
-  document.body.appendChild(panel);
+  (document.getElementById("dashboard") || document.body).appendChild(panel);
 
   const status = panel.querySelector("#apcPairStatus");
   const select = panel.querySelector("#apcDevice");
@@ -441,7 +441,7 @@ function ensureInvitationPanel() {
 function ensureFeatureCenters() {
  if (document.getElementById("apcFeatureCenters")) return;
  const root=document.createElement("section"); root.id="apcFeatureCenters";
- root.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:24px 0";
+ root.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0";
  root.innerHTML=`
  <style>#apcFeatureCenters .fc{background:var(--panel,#111d31);border:1px solid var(--line,#293c59);border-radius:15px;padding:16px;min-width:0}#apcFeatureCenters h3{margin:0 0 8px}#apcFeatureCenters p{color:var(--muted);font-size:12px;line-height:1.5}#apcFeatureCenters input,#apcFeatureCenters textarea,#apcFeatureCenters select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:8px;border:1px solid var(--line);background:#091426;color:var(--text)}#apcFeatureCenters button{margin:5px 4px 5px 0}#apcFeatureCenters .fcstatus{font-size:12px;white-space:pre-wrap}</style>
  <section class="fc"><h3>📍 Location Center</h3><p>Share this signed-in browser/device's location with your account after granting location permission. This does not remotely locate another device.</p><button id="fcLocation">Share my current location</button><div id="fcLocationStatus" class="fcstatus"></div><div id="fcLocationHistory"></div></section>
@@ -510,6 +510,17 @@ function ensureFeatureCenters() {
  window.apcRefreshFeatureDeviceSelects=fillDevices;fillDevices();loadLatest().catch(e=>status("fcLocationStatus").textContent="Feature data unavailable: "+e.message);
 }
 
+function ensureDashboardNavigation() {
+  const dashboard = document.getElementById("dashboard");
+  if (!dashboard || document.getElementById("apcDashboardNav")) return;
+  const nav = document.createElement("nav");
+  nav.id = "apcDashboardNav";
+  nav.setAttribute("aria-label", "Dashboard sections");
+  nav.innerHTML = `<a href="#apcOverview">▦ Overview</a><a href="#apcFeatureCenters">⚙ Tools</a><a href="#apcCloudPanel">☁ Cloud files</a><a href="#apcFilesPanel">⇄ File transfer</a><a href="#apcStreamPanel">▣ Screen sharing</a><a href="#anywherepcPairing">♧ Device access</a>`;
+  const stats = dashboard.querySelector(".stats");
+  if (stats) { stats.id = "apcOverview"; stats.before(nav); }
+}
+
 function startDashboard() {
   initRemoteFiles(client);
   initCloudStorage(client);
@@ -517,6 +528,7 @@ function startDashboard() {
   ensureFeatureCenters();
   ensurePairingPanel();
   ensureInvitationPanel();
+ ensureDashboardNavigation();
  show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
  loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
 }
