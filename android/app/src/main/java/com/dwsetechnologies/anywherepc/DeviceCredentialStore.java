@@ -64,6 +64,7 @@ final class DeviceCredentialStore {
         edit.putString("device_token", encrypt(token));
         edit.putString("supabase_url", encrypt(url));
         edit.putString("anon_key", encrypt(anonKey));
+        edit.putBoolean("monitoring_enabled", true);
         if (!edit.commit()) throw new IllegalStateException("Could not save encrypted device credentials.");
     }
 
@@ -77,6 +78,16 @@ final class DeviceCredentialStore {
         result.put("supabase_url", decrypt(prefs.getString("supabase_url", "")));
         result.put("anon_key", decrypt(prefs.getString("anon_key", "")));
         return result;
+    }
+
+    static boolean isMonitoringEnabled(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("monitoring_enabled", false);
+    }
+
+    static void setMonitoringEnabled(Context context, boolean enabled) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("monitoring_enabled", enabled).apply();
     }
 
     static void clear(Context context) {
