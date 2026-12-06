@@ -121,7 +121,7 @@ async function loadDevices() {
   if (userError) throw userError; if (!user) throw new Error("Your session has expired. Please sign in again.");
   const {data,error} = await client.from("device_records").select("*").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
   if (error) throw error;
-  devices = data || []; renderList(); if (typeof fillDevices === "function") fillDevices(); $("lastSync").textContent = new Date().toLocaleTimeString();
+  devices = data || []; renderList(); if (window.apcRefreshFeatureDeviceSelects) window.apcRefreshFeatureDeviceSelects(); $("lastSync").textContent = new Date().toLocaleTimeString();
   $("authState").textContent = "Connected"; $("authState").style.color = "var(--mint)";
  } catch (e) { setError("pageError",errorText(e)); $("authState").textContent = "Update failed"; }
  finally { $("refresh").disabled = false; }
@@ -493,7 +493,7 @@ function ensureFeatureCenters() {
  status("fcSyncSave").onclick=async()=>{try{const user=await userNow(),title=status("fcSyncTitle").value.trim(),content=status("fcSyncContent").value.trim();if(!title||!content)throw new Error("Enter a title and content.");const {error}=await client.from("device_sync_items").insert({user_id:user.id,title,content,item_type:/^https?:\/\//i.test(content)?"link":"note"});if(error)throw error;status("fcSyncTitle").value="";status("fcSyncContent").value="";await loadLatest();}catch(e){status("fcSyncItems").textContent=e.message;}};
  status("fcClipSave").onclick=async()=>{try{const user=await userNow(),content=status("fcClipText").value;if(!content.trim())throw new Error("Enter text.");const {error}=await client.from("device_clipboard_events").insert({user_id:user.id,content});if(error)throw error;status("fcClipText").value="";await loadLatest();}catch(e){status("fcClipItems").textContent=e.message;}};
  status("fcHandoffSave").onclick=async()=>{try{const user=await userNow(),title=status("fcHandoffTitle").value.trim(),content=status("fcHandoffContent").value.trim();if(!title||!content)throw new Error("Enter a title and URL or text.");const {error}=await client.from("device_handoffs").insert({user_id:user.id,title,content,handoff_type:/^https?:\/\//i.test(content)?"url":"text",expires_at:new Date(Date.now()+7*86400000).toISOString()});if(error)throw error;status("fcHandoffTitle").value="";status("fcHandoffContent").value="";await loadLatest();}catch(e){status("fcHandoffItems").textContent=e.message;}};
- fillDevices();loadLatest().catch(e=>status("fcLocationStatus").textContent="Feature data unavailable: "+e.message);
+ window.apcRefreshFeatureDeviceSelects=fillDevices;fillDevices();loadLatest().catch(e=>status("fcLocationStatus").textContent="Feature data unavailable: "+e.message);
 }
 
 function startDashboard() {
