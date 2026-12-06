@@ -169,6 +169,7 @@ public class DeviceMonitoringService extends Service {
                 String id = command.optString("id", "");
                 String type = command.optString("command_type", "");
                 String status = "completed";
+                boolean deferAck = false;
                 try {
                     if ("ring".equals(type)) {
                         ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_ALARM, 85);
@@ -182,7 +183,8 @@ public class DeviceMonitoringService extends Service {
                         if (dpm == null || !dpm.isAdminActive(admin)) status = "failed";
                         else dpm.lockNow();
                     } else if ("wipe_request".equals(type)) {
-                        showWipeRequestNotification();
+                        showWipeRequestNotification(id);
+                        deferAck = true;
                         // A human must confirm on the target device; never wipe in background.
                     } else if (!"refresh_status".equals(type)) {
                         status = "failed";
@@ -191,7 +193,8 @@ public class DeviceMonitoringService extends Service {
                     status = "failed";
                     Log.w(TAG, "Command execution failed: " + type, commandError);
                 }
-                completeCommand(credentials, id, status);
+                if (deferAck) completeCommand(credentials, id, "awaiting_confirmation");
+                else completeCommand(credentials, id, status);
             }
         } catch (Exception e) {
             Log.w(TAG, "Command polling unavailable; telemetry continues.", e);
@@ -200,8 +203,9 @@ public class DeviceMonitoringService extends Service {
         }
     }
 
-    private void showWipeRequestNotification() {
+    private void showWipeRequestNotification(String commandId) {
         Intent confirm = new Intent(this, DeviceAdminActionActivity.class)
+            .putExtra("command_id", commandId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int immutable = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
         PendingIntent action = PendingIntent.getActivity(this, 2105, confirm,
