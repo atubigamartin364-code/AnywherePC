@@ -15,7 +15,7 @@ export function initRemoteFiles(client) {
     <p id="apcFileStatus" role="status">Waiting.</p>
     <div id="apcFileList"></div>
   `;
-  document.body.appendChild(panel);
+  (document.getElementById("dashboard") || document.body).appendChild(panel);
 
   const $ = id => panel.querySelector("#" + id);
   const bucket = "anywherepc-transfers";
