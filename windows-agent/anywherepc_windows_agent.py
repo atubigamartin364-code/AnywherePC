@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AnywherePC Windows heartbeat agent. Monitoring only."""
+"""AnywherePC Windows heartbeat agent with owner-approved ring and screen-lock commands."""
 
 import getpass
 import json
