@@ -57,3 +57,16 @@ KNOWN LIMITATIONS
   windows-agent/requirements-screen.txt and has not been end-to-end tested.
 - Remote input/control is not implemented.
 - Keep the existing heartbeat agent intact; it is independent of screen capture.
+
+MANUALS AND BRAND
+- Public product manual: https://<your-published-site>/manual.html (User Manual and Owner/Admin Manual).
+- The public site and registration page retain the AnywherePC navy / mint background and responsive layout.
+- Publisher brand: DWSE Technologies. Android application ID: com.dwsetechnologies.anywherepc.
+
+RELEASE GATES — DO NOT SKIP
+- Current workflow builds a DEBUG APK only. A Google Play production release needs a signed Android App Bundle (AAB), privately managed upload key, store listing, privacy policy, Data safety declarations, content/rating declarations, identity verification and Google review.
+- Payment processing and subscriptions are NOT enabled in this candidate. No customer should be charged until a merchant account, server-side payment verification, Google Play Billing integration and owner-only admin controls have been implemented and tested.
+- The owner premium exemption and subscription on/off switch are product requirements, not yet verified as enforced by server-side authorization.
+- Review Supabase security advisors before launch. Current findings include public-schema SECURITY DEFINER RPC exposure, mutable function search_path, and leaked-password protection disabled. Review each function's authorization checks before changing grants.
+- Device monitoring is independent of the owner's phone at the cloud-service level, but each monitored device still needs power, network and its local agent/foreground service. A device that stops reporting must show OFFLINE.
+- See www/manual.html for current user and owner/admin instructions and known limitations.
