@@ -1,0 +1,205 @@
+package com.dwsetechnologies.anywherepc;
+
+import android.app.*;
+import android.content.*;
+import android.net.*;
+import android.os.*;
+import android.system.OsConstants;
+import android.util.Log;
+import java.io.*;
+import java.net.*;
+import org.json.JSONObject;
+
+/** User-started, visible device telemetry service. Screen capture remains separate. */
+public class DeviceMonitoringService extends Service {
+    private static final String TAG = "AnywherePCMonitor";
+    private static final String CHANNEL = "anywherepc_monitoring";
+    private static final int NOTIFICATION_ID = 2101;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private volatile boolean running = false;
+    private volatile boolean sending = false;
+    private static volatile String state = "stopped";
+    private Runnable ticker;
+
+    public static String getState() { return state; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL, "AnywherePC device monitoring", NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("Visible status for user-started device monitoring.");
+            getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        }
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "STOP".equals(intent.getAction())) {
+            stopMonitoring();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        try {
+            if (intent != null && intent.hasExtra("device_id")) {
+                DeviceCredentialStore.save(this,
+                    intent.getStringExtra("device_id"),
+                    intent.getStringExtra("device_token"),
+                    intent.getStringExtra("supabase_url"),
+                    intent.getStringExtra("anon_key"));
+            }
+            JSONObject credentials = DeviceCredentialStore.load(this);
+            if (credentials == null) throw new IllegalStateException("Device credentials are not configured.");
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIFICATION_ID, notification(),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(NOTIFICATION_ID, notification());
+            }
+            if (!running) {
+                running = true;
+                state = "running";
+                ticker = new Runnable() {
+                    @Override public void run() {
+                        if (!running) return;
+                        sendHeartbeat();
+                        handler.postDelayed(this, 60_000L);
+                    }
+                };
+                handler.post(ticker);
+            }
+        } catch (Exception e) {
+            state = "error: " + e.getMessage();
+            Log.e(TAG, "Unable to start monitoring", e);
+            stopSelf();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private Notification notification() {
+        Intent open = new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int immutable = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
+        PendingIntent content = PendingIntent.getActivity(this, 2102, open,
+            PendingIntent.FLAG_UPDATE_CURRENT | immutable);
+        Intent stop = new Intent(this, DeviceMonitoringService.class).setAction("STOP");
+        PendingIntent stopAction = PendingIntent.getService(this, 2103, stop,
+            PendingIntent.FLAG_UPDATE_CURRENT | immutable);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+            ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("AnywherePC monitoring is active")
+            .setContentText("Device telemetry is being sent securely.")
+            .setContentIntent(content).setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause, "Stop monitoring", stopAction)
+            .build();
+    }
+
+    private void sendHeartbeat() {
+        if (sending) return;
+        sending = true;
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                JSONObject credentials = DeviceCredentialStore.load(this);
+                if (credentials == null) throw new IllegalStateException("Encrypted credentials missing.");
+                String base = credentials.getString("supabase_url").replaceAll("/+$", "");
+                JSONObject payload = collectTelemetry();
+                payload.put("device_id", credentials.getString("device_id"));
+                URL endpoint = new URL(base + "/functions/v1/device-heartbeat");
+                connection = (HttpURLConnection) endpoint.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(20000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                connection.setRequestProperty("apikey", credentials.getString("anon_key"));
+                connection.setRequestProperty("Authorization", "Bearer " + credentials.getString("device_token"));
+                byte[] body = payload.toString().getBytes("UTF-8");
+                connection.setFixedLengthStreamingMode(body.length);
+                try (OutputStream out = connection.getOutputStream()) { out.write(body); }
+                int code = connection.getResponseCode();
+                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                String response = readAll(stream);
+                if (code < 200 || code >= 300) throw new IOException("Heartbeat HTTP " + code + ": " + response);
+                state = "running";
+            } catch (Exception e) {
+                state = "retrying";
+                Log.w(TAG, "Heartbeat failed; will retry on next interval.", e);
+            } finally {
+                if (connection != null) connection.disconnect();
+                sending = false;
+            }
+        }, "AnywherePC-Heartbeat").start();
+    }
+
+    private JSONObject collectTelemetry() throws Exception {
+        JSONObject data = new JSONObject();
+        Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery != null) {
+            int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            data.put("battery_level", level >= 0 && scale > 0 ? Math.round(level * 100f / scale) : JSONObject.NULL);
+            int statusValue = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            data.put("charging_status", statusValue == BatteryManager.BATTERY_STATUS_CHARGING ||
+                statusValue == BatteryManager.BATTERY_STATUS_FULL ? "charging" : "not_charging");
+            int temp = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
+            data.put("battery_temperature", temp >= 0 ? temp / 10.0 : JSONObject.NULL);
+            int health = battery.getIntExtra(BatteryManager.EXTRA_HEALTH, -1);
+            data.put("battery_health", health == BatteryManager.BATTERY_HEALTH_GOOD ? "good" :
+                health == BatteryManager.BATTERY_HEALTH_OVERHEAT ? "overheat" : "not_reported");
+        }
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
+        long totalRam = memory.totalMem / 1048576L;
+        long availableRam = memory.availMem / 1048576L;
+        data.put("total_ram_mb", totalRam);
+        data.put("available_ram_mb", availableRam);
+        data.put("used_ram_mb", Math.max(0, totalRam - availableRam));
+        StatFs disk = new StatFs(Environment.getDataDirectory().getAbsolutePath());
+        long total = disk.getTotalBytes() / 1048576L;
+        long free = disk.getAvailableBytes() / 1048576L;
+        data.put("storage_total_mb", total);
+        data.put("storage_free_mb", free);
+        data.put("storage_used_mb", Math.max(0, total - free));
+        data.put("cpu_model", Build.HARDWARE);
+        data.put("cpu_usage_percent", JSONObject.NULL);
+        data.put("uptime_seconds", SystemClock.elapsedRealtime() / 1000L);
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        Network network = cm == null ? null : cm.getActiveNetwork();
+        NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+        boolean connected = caps != null;
+        data.put("network_connected", connected);
+        data.put("network_type", caps == null ? "disconnected" :
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "wifi" :
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "cellular" :
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? "ethernet" : "other");
+        data.put("local_ip", JSONObject.NULL);
+        data.put("metrics_updated_at", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
+            .format(new java.util.Date()));
+        return data;
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        if (in == null) return "";
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, "UTF-8"))) {
+            StringBuilder out = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) out.append(line);
+            return out.toString();
+        }
+    }
+
+    private void stopMonitoring() {
+        running = false;
+        if (ticker != null) handler.removeCallbacks(ticker);
+        state = "stopped";
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
+        else stopForeground(true);
+    }
+
+    @Override public void onDestroy() {
+        stopMonitoring();
+        super.onDestroy();
+    }
+    @Override public IBinder onBind(Intent intent) { return null; }
+}

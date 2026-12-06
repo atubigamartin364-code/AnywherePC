@@ -1,0 +1,90 @@
+package com.dwsetechnologies.anywherepc;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.nio.ByteBuffer;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONObject;
+
+/** Stores device credentials encrypted with an Android Keystore AES-GCM key. */
+final class DeviceCredentialStore {
+    private static final String PREFS = "anywherepc_device_credentials";
+    private static final String ALIAS = "anywherepc_device_credentials_v1";
+
+    private DeviceCredentialStore() {}
+
+    private static SecretKey key() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (store.containsAlias(ALIAS)) {
+            return ((KeyStore.SecretKeyEntry) store.getEntry(ALIAS, null)).getSecretKey();
+        }
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build());
+        return generator.generateKey();
+    }
+
+    private static String encrypt(String value) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, key());
+        byte[] encrypted = cipher.doFinal(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        ByteBuffer buffer = ByteBuffer.allocate(cipher.getIV().length + encrypted.length);
+        buffer.put(cipher.getIV());
+        buffer.put(encrypted);
+        return Base64.encodeToString(buffer.array(), Base64.NO_WRAP);
+    }
+
+    private static String decrypt(String value) throws Exception {
+        byte[] bytes = Base64.decode(value, Base64.NO_WRAP);
+        ByteBuffer buffer = ByteBuffer.wrap(bytes);
+        byte[] iv = new byte[12];
+        buffer.get(iv);
+        byte[] encrypted = new byte[buffer.remaining()];
+        buffer.get(encrypted);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
+        return new String(cipher.doFinal(encrypted), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    static void save(Context context, String deviceId, String token, String url, String anonKey) throws Exception {
+        SharedPreferences.Editor edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        edit.putString("device_id", encrypt(deviceId));
+        edit.putString("device_token", encrypt(token));
+        edit.putString("supabase_url", encrypt(url));
+        edit.putString("anon_key", encrypt(anonKey));
+        if (!edit.commit()) throw new IllegalStateException("Could not save encrypted device credentials.");
+    }
+
+    static JSONObject load(Context context) throws Exception {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String id = prefs.getString("device_id", null);
+        if (id == null) return null;
+        JSONObject result = new JSONObject();
+        result.put("device_id", decrypt(id));
+        result.put("device_token", decrypt(prefs.getString("device_token", "")));
+        result.put("supabase_url", decrypt(prefs.getString("supabase_url", "")));
+        result.put("anon_key", decrypt(prefs.getString("anon_key", "")));
+        return result;
+    }
+
+    static void clear(Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        try {
+            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            store.deleteEntry(ALIAS);
+        } catch (Exception ignored) {}
+    }
+}

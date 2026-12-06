@@ -1,4 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+const NativeMonitoring = registerPlugin("DeviceMonitoring");
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -82,6 +85,25 @@ async function initRegistration() {
         throw new Error(
           tokenData?.error || "Device token was not generated."
         );
+      }
+
+      // Native Android keeps its device token encrypted in Android Keystore.
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        try {
+          await NativeMonitoring.startMonitoring({
+            deviceId: id,
+            deviceToken: tokenData.device_token,
+            supabaseUrl: url,
+            anonKey: key
+          });
+          deviceIdOutput.textContent = id;
+          result.hidden = false;
+          message.textContent = "Device registered. Secure background monitoring has started. Use the AnywherePC notification to stop it.";
+          form.reset();
+          return;
+        } catch (nativeError) {
+          message.textContent = "Device registered, but automatic monitoring could not start: " + nativeError.message + ". Your token is shown below for manual setup.";
+        }
       }
 
       deviceIdOutput.textContent = id;

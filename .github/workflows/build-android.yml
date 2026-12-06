@@ -78,6 +78,10 @@ jobs:
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/ScreenCapturePlugin.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/ScreenCaptureService.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/AndroidWebRtcCapture.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceCredentialStore.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringService.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringPlugin.java
+          grep -q "DeviceMonitoringService" android/app/src/main/AndroidManifest.xml
           grep -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' android/app/src/main/AndroidManifest.xml
           grep -q 'io.github.webrtc-sdk:android' android/app/build.gradle
 
