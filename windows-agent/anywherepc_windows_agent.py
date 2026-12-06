@@ -77,6 +77,38 @@ def telemetry():
     }
 
 
+
+def poll_commands():
+    headers = {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + DEVICE_TOKEN,
+        'Content-Type': 'application/json'
+    }
+    endpoint = SUPABASE_URL + '/functions/v1/device-command-poll'
+    result = request_json(endpoint, 'POST', headers, {'device_id': DEVICE_ID})
+    for command in result.get('commands', []):
+        command_id = command.get('id')
+        kind = command.get('command_type')
+        status = 'completed'
+        try:
+            if kind == 'ring':
+                import winsound
+                winsound.Beep(1200, 3500)
+            elif kind != 'refresh_status':
+                status = 'failed'
+        except Exception as exc:
+            print('Command execution failed:', exc)
+            status = 'failed'
+        if command_id:
+            request_json(endpoint, 'POST', headers, {
+                'device_id': DEVICE_ID,
+                'action': 'complete',
+                'command_id': command_id,
+                'status': status
+            })
+            print('Owner command:', kind, status)
+
+
 def main():
     global SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN
 
@@ -116,6 +148,8 @@ def main():
                 },
                 body
             )
+
+            poll_commands()
 
             print(
                 f"Heartbeat successful | "
