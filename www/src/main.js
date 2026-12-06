@@ -497,7 +497,10 @@ function ensureFeatureCenters() {
  };
  status("fcQueue").onclick=async()=>{
   const out=status("fcCommandStatus");try{const user=await userNow(),id=status("fcCommandDevice").value;if(!id)throw new Error("Select a device.");
-   const {error}=await client.from("device_commands").insert({user_id:user.id,device_id:id,command_type:status("fcCommandType").value,payload:{requested_by:"owner"}});
+   const commandType=status("fcCommandType").value;
+   const target=devices.find(d=>String(d.id)===String(id));
+   if(commandType==="wipe_request" && platform(target)!=="Android")throw new Error("Remote wipe requests are supported only for Android devices. Windows wipe is not available.");
+   const {error}=await client.from("device_commands").insert({user_id:user.id,device_id:id,command_type:commandType,payload:{requested_by:"owner"}});
    if(error)throw error;out.textContent=status("fcCommandType").value==="wipe_request"?"Wipe request queued. Android will show a warning and require the person holding that phone to confirm. Windows wipe is not supported.":"Command queued. A compatible online agent with the required device permissions is needed to execute it.";
   }catch(e){out.textContent=e.message;}
  };
