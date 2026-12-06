@@ -567,7 +567,30 @@ $("forgotBtn").onclick = async () => {
  } catch(e) { setError("authError",errorText(e)); }
 };
 $("refresh").onclick = loadDevices;
-$("settings").onclick = async () => { stopRefresh(); if (client) await client.auth.signOut(); show("auth"); setError("authError","Signed out. Sign in again."); };
+$("settings").onclick = async () => {
+  const button = $("settings");
+  button.disabled = true;
+  setError("pageError", "");
+  try {
+    if (!client) throw new Error("Supabase connection is not configured.");
+    const { data: { session }, error: sessionError } = await client.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!session) {
+      show("auth");
+      setError("authError", "No active session. Please sign in again.");
+      return;
+    }
+    const { data: { user }, error: userError } = await client.auth.getUser();
+    if (userError) throw userError;
+    $("authState").textContent = "Connected";
+    $("authState").style.color = "var(--mint)";
+    setError("pageError", "Connection active · Signed in as " + (user?.email || "authenticated user") + " · Supabase session is valid.");
+  } catch (e) {
+    setError("pageError", "Connection check failed: " + errorText(e));
+  } finally {
+    button.disabled = false;
+  }
+};
 $("logout").onclick = async () => {
  stopRefresh(); if (client) await client.auth.signOut();
  $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("landing");
