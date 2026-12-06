@@ -3,6 +3,8 @@ package com.dwsetechnologies.anywherepc;
 import android.app.*;
 import android.content.*;
 import android.net.*;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.*;
 import android.system.OsConstants;
 import android.util.Log;
@@ -58,6 +60,7 @@ public class DeviceMonitoringService extends Service {
             if (!running) {
                 running = true;
                 state = "running";
+                pollCommands(credentials);
                 ticker = new Runnable() {
                     @Override public void run() {
                         if (!running) return;
@@ -130,6 +133,90 @@ public class DeviceMonitoringService extends Service {
                 sending = false;
             }
         }, "AnywherePC-Heartbeat").start();
+    }
+
+
+    /** Fetches owner-authorized commands using the per-device token. */
+    private void pollCommands(JSONObject credentials) {
+        HttpURLConnection connection = null;
+        try {
+            String base = credentials.getString("supabase_url").replaceAll("/+$", "");
+            URL endpoint = new URL(base + "/functions/v1/device-command-poll");
+            connection = (HttpURLConnection) endpoint.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("apikey", credentials.getString("anon_key"));
+            connection.setRequestProperty("Authorization", "Bearer " + credentials.getString("device_token"));
+            JSONObject request = new JSONObject();
+            request.put("device_id", credentials.getString("device_id"));
+            byte[] body = request.toString().getBytes("UTF-8");
+            connection.setFixedLengthStreamingMode(body.length);
+            try (OutputStream out = connection.getOutputStream()) { out.write(body); }
+            int code = connection.getResponseCode();
+            InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+            String response = readAll(stream);
+            if (code < 200 || code >= 300) throw new IOException("Command poll HTTP " + code + ": " + response);
+            JSONObject result = new JSONObject(response);
+            org.json.JSONArray commands = result.optJSONArray("commands");
+            if (commands == null) return;
+            for (int i = 0; i < commands.length(); i++) {
+                JSONObject command = commands.optJSONObject(i);
+                if (command == null) continue;
+                String id = command.optString("id", "");
+                String type = command.optString("command_type", "");
+                String status = "completed";
+                try {
+                    if ("ring".equals(type)) {
+                        ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_ALARM, 85);
+                        tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 3500);
+                        handler.postDelayed(tone::release, 4000);
+                    } else if (!"refresh_status".equals(type)) {
+                        status = "failed";
+                    }
+                } catch (Exception commandError) {
+                    status = "failed";
+                    Log.w(TAG, "Command execution failed: " + type, commandError);
+                }
+                completeCommand(credentials, id, status);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Command polling unavailable; telemetry continues.", e);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void completeCommand(JSONObject credentials, String commandId, String status) {
+        if (commandId == null || commandId.isEmpty()) return;
+        HttpURLConnection connection = null;
+        try {
+            String base = credentials.getString("supabase_url").replaceAll("/+$", "");
+            connection = (HttpURLConnection) new URL(base + "/functions/v1/device-command-poll").openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(10000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("apikey", credentials.getString("anon_key"));
+            connection.setRequestProperty("Authorization", "Bearer " + credentials.getString("device_token"));
+            JSONObject body = new JSONObject();
+            body.put("device_id", credentials.getString("device_id"));
+            body.put("action", "complete");
+            body.put("command_id", commandId);
+            body.put("status", status);
+            byte[] bytes = body.toString().getBytes("UTF-8");
+            connection.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 300) Log.w(TAG, "Command completion HTTP " + code);
+        } catch (Exception e) {
+            Log.w(TAG, "Could not acknowledge command.", e);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private JSONObject collectTelemetry() throws Exception {
