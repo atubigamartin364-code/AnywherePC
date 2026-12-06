@@ -94,6 +94,12 @@ def poll_commands():
             if kind == 'ring':
                 import winsound
                 winsound.Beep(1200, 3500)
+            elif kind == 'lock_screen':
+                if os.name != 'nt':
+                    raise RuntimeError('Screen locking is supported only on Windows.')
+                import ctypes
+                if not ctypes.windll.user32.LockWorkStation():
+                    raise RuntimeError('Windows refused the lock request.')
             elif kind != 'refresh_status':
                 status = 'failed'
         except Exception as exc:
