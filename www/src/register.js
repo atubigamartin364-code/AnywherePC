@@ -98,7 +98,7 @@ async function initRegistration() {
           });
           deviceIdOutput.textContent = id;
           result.hidden = false;
-          message.textContent = "Device registered. Secure background monitoring has started. Use the AnywherePC notification to stop it.";
+          message.textContent = "Device registered. AnywherePC background monitoring is active. You can close Termux; keep AnywherePC monitoring enabled and do not force-stop the app. Use its notification to stop monitoring.";
           form.reset();
           return;
         } catch (nativeError) {
