@@ -60,12 +60,11 @@ public class DeviceMonitoringService extends Service {
             if (!running) {
                 running = true;
                 state = "running";
-                pollCommands(credentials);
                 ticker = new Runnable() {
                     @Override public void run() {
                         if (!running) return;
                         sendHeartbeat();
-                        pollCommands(credentials);
+                        new Thread(() -> pollCommands(credentials), "AnywherePC-CommandPoll").start();
                         handler.postDelayed(this, 60_000L);
                     }
                 };
