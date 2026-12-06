@@ -65,6 +65,7 @@ public class DeviceMonitoringService extends Service {
                     @Override public void run() {
                         if (!running) return;
                         sendHeartbeat();
+                        pollCommands(credentials);
                         handler.postDelayed(this, 60_000L);
                     }
                 };
