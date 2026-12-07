@@ -437,3 +437,12 @@ main{width:min(1480px,calc(100% - 36px))!important;max-width:1480px!important}
 #dashboard .device-actions button:focus-visible,#apcSideMenu a:focus-visible{outline:3px solid #75c9ff;outline-offset:2px}
 #apcSideMenu{padding-bottom:max(28px,env(safe-area-inset-bottom))}
 @media(max-width:640px){#dashboard{min-height:calc(100dvh - 76px);gap:11px!important}#dashboard>.stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}#dashboard .device-actions button{flex:1 1 100%}}
+
+/* Dark glass styling for Activity Centre and its recent-activity timeline */
+#apcActivityCentre{background:linear-gradient(150deg,#12314e,#0e2741)!important;color:#edf6ff!important;border:1px solid #274d6d!important;box-shadow:var(--shadow)!important}
+#apcActivityCentre h2,#apcActivityCentre h3,#apcActivityCentre b{color:#f0f7ff!important}
+#apcActivityCentre p,#apcActivityCentre .ac-muted,#apcActivityCentre small{color:#a8bfd5!important}
+#apcActivityCentre .ac-group,#apcActivityCentre .ac-event{background:#0b223a!important;border:1px solid #254a69!important;color:#edf6ff!important}
+#apcActivityCentre .ac-choice{border-color:#254a69!important}
+#apcActivityCentre select{background:#081f36!important;color:#f0f7ff!important;border:1px solid #315878!important}
+#apcActivityCentre hr{border-color:#294d6c!important}
