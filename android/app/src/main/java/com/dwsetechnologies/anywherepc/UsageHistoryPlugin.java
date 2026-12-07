@@ -10,6 +10,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Process;
+import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
@@ -87,7 +88,7 @@ public class UsageHistoryPlugin extends Plugin {
             usageEvents.getNextEvent(event);
             int type=event.getEventType();
             String kind=null;
-            if(type==UsageEvents.Event.MOVE_TO_FOREGROUND || (BuildCompat.isAtLeastQ() && type==UsageEvents.Event.ACTIVITY_RESUMED)) kind="app_opened";
+            if(type==UsageEvents.Event.MOVE_TO_FOREGROUND || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type==UsageEvents.Event.ACTIVITY_RESUMED)) kind="app_opened";
             else if(type==UsageEvents.Event.MOVE_TO_BACKGROUND || (BuildCompat.isAtLeastQ() && type==UsageEvents.Event.ACTIVITY_PAUSED)) kind="app_closed";
             if(kind==null)continue;
             String pkg=event.getPackageName();
