@@ -113,6 +113,11 @@ public class DeviceRecoveryService extends Service {
   }
   private void saveLocation(Location l){
     try{
+      long age=Math.abs(System.currentTimeMillis()-l.getTime());
+      if(age>600000L || !l.hasAccuracy() || l.getAccuracy()>5000f){
+        Log.i(TAG,"Ignoring stale or imprecise recovery location; enable Precise location and GPS.");
+        return;
+      }
       lastLocation=l;
       if(!locationEnabled)return;
       JSONObject item=new JSONObject();item.put("device_id",deviceId);item.put("latitude",l.getLatitude());item.put("longitude",l.getLongitude());
@@ -269,7 +274,7 @@ public class DeviceRecoveryService extends Service {
       InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();
       StringBuilder response=new StringBuilder();
       if(in!=null){try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){String line;while((line=reader.readLine())!=null)response.append(line);}}
-      if(code==400||code==401||code==403||code==404)return true;
+      if(code==400)return true; // Invalid payload cannot become valid by retrying.\n      if(code==401||code==403||code==404)return false; // Keep queued reports through auth or endpoint failures.
       if(code<200||code>=300)return false;
       if("encounter".equals(body.optString("action"))){
         try{JSONObject parsed=new JSONObject(response.toString());if(parsed.has("matched")&&!parsed.optBoolean("matched"))return true;}catch(Exception ignored){}
