@@ -422,6 +422,44 @@ button{color:#fff}
 #dashboard #anywherepcPairing h2,#dashboard #anywherepcInvitations h2,#dashboard #apcStudyCenter h2,#dashboard #apcEduVault h2,#dashboard #apcCloudPanel h2,#dashboard #apcFilesPanel h2,#dashboard #apcStreamPanel h2{color:#f1f8ff!important}
 #dashboard #anywherepcPairing input,#dashboard #anywherepcPairing select,#dashboard #anywherepcInvitations input,#dashboard #apcStudyCenter input,#dashboard #apcStudyCenter select,#dashboard #apcEduVault input,#dashboard #apcEduVault select,#dashboard #apcEduVault textarea,#dashboard #apcCloudPanel input,#dashboard #apcFilesPanel input{background:#061d34!important;color:#f2f8ff!important;border-color:#39729b!important}
 #dashboard #anywherepcPairing label,#dashboard #anywherepcInvitations label,#dashboard #apcStudyCenter label,#dashboard #apcEduVault label{color:#d9edff!important}
+
+/* AnywherePC compact app-shell home and device actions */
+.apc-view-hidden{display:none!important}
+#dashboard{min-height:calc(100dvh - 90px);gap:14px!important}
+#dashboard .device-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#dashboard .device-actions button{flex:1 1 160px;min-height:42px}
+#dashboard .device-actions .device-delete{flex:0 0 auto;background:linear-gradient(145deg,#8e2638,#5d1b2b)!important;border:1px solid #bd5264!important;color:#fff!important}
+#dashboard .device-actions button:focus-visible,#apcSideMenu a:focus-visible{outline:3px solid #75c9ff;outline-offset:2px}
+#apcSideMenu{padding-bottom:max(28px,env(safe-area-inset-bottom))}
+@media(max-width:640px){#dashboard{min-height:calc(100dvh - 76px);gap:11px!important}#dashboard>.stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}#dashboard .device-actions button{flex:1 1 100%}}
+
+/* Dark glass styling for Activity Centre and its recent-activity timeline */
+#apcActivityCentre{background:linear-gradient(150deg,#12314e,#0e2741)!important;color:#edf6ff!important;border:1px solid #274d6d!important;box-shadow:var(--shadow)!important}
+#apcActivityCentre h2,#apcActivityCentre h3,#apcActivityCentre b{color:#f0f7ff!important}
+#apcActivityCentre p,#apcActivityCentre .ac-muted,#apcActivityCentre small{color:#a8bfd5!important}
+#apcActivityCentre .ac-group,#apcActivityCentre .ac-event{background:#0b223a!important;border:1px solid #254a69!important;color:#edf6ff!important}
+#apcActivityCentre .ac-choice{border-color:#254a69!important}
+#apcActivityCentre select{background:#081f36!important;color:#f0f7ff!important;border:1px solid #315878!important}
+#apcActivityCentre hr{border-color:#294d6c!important}
+
+/* AnywherePC sapphire surfaces: eliminate legacy white feature panels and inputs. */
+#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations,#dashboard #apcStudyCenter,#dashboard #apcEduVault,#dashboard #apcCloudPanel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #apcActivityCentre,#dashboard #apcAITSupport{background:linear-gradient(145deg,#103e68,#092846)!important;color:#eaf5ff!important;border:1px solid #285579!important;box-shadow:0 12px 30px #00172b66!important}
+#dashboard #anywherepcPairing h2,#dashboard #anywherepcInvitations h2,#dashboard #apcStudyCenter h2,#dashboard #apcEduVault h2,#dashboard #apcCloudPanel h2,#dashboard #apcFilesPanel h2,#dashboard #apcStreamPanel h2{color:#f1f8ff!important}
+#dashboard #anywherepcPairing input,#dashboard #anywherepcPairing select,#dashboard #anywherepcInvitations input,#dashboard #apcStudyCenter input,#dashboard #apcStudyCenter select,#dashboard #apcEduVault input,#dashboard #apcEduVault select,#dashboard #apcEduVault textarea,#dashboard #apcCloudPanel input,#dashboard #apcFilesPanel input{background:#061d34!important;color:#f2f8ff!important;border-color:#39729b!important}
+#dashboard #anywherepcPairing label,#dashboard #anywherepcInvitations label,#dashboard #apcStudyCenter label,#dashboard #apcEduVault label{color:#d9edff!important}
+
+/* Compact live command-centre overview and case/alert cards. */
+#dashboard .stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important}
+#dashboard .stat{min-height:96px!important;padding:15px 17px!important}
+#dashboard .apc-dashboard-list{display:grid;gap:8px}
+#dashboard .apc-mini-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid #315f89}
+#dashboard .apc-mini-row:first-child{border-top:0}
+#dashboard .apc-mini-row b{display:block;font-size:13px;color:#f0f7ff}
+#dashboard .apc-mini-row small{display:block;margin-top:4px;font-size:11px;line-height:1.45;color:#b3cce2}
+#dashboard .apc-mini-row .pill{font-size:10px}
+#dashboard #apcOpenSupport{margin-top:12px}
+#dashboard .topline .pill{vertical-align:middle}
+@media(max-width:640px){#dashboard .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}#dashboard .stat{min-height:88px!important;padding:12px!important}#dashboard .apc-mini-row{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -448,9 +486,9 @@ button{color:#fff}
  <div id="authError" class="error"></div><p class="fine">Your account is protected by secure authentication.</p>
 </section>
 <section id="dashboard" class="hidden">
- <div class="topline"><div><div class="eyebrow">Your account</div><h2>Device command center</h2><div class="muted">Monitor your registered Android phones and Windows computers.</div></div><div class="actions"><button type="button" onclick="window.location.href='./register.html'">Register device</button><button id="refresh">Refresh data</button><button id="settings" class="secondary" type="button">Settings</button></div></div>
- <section class="stats"><div class="stat"><div class="label">Registered devices</div><div class="num" id="totalDevices">—</div><div class="hint">Linked to your account</div></div><div class="stat"><div class="label">Online</div><div class="num" id="onlineDevices">—</div><div class="hint">Heartbeat within 2 minutes</div></div><div class="stat"><div class="label">Offline</div><div class="num" id="offlineDevices">—</div><div class="hint">No recent heartbeat</div></div><div class="stat"><div class="label">Last sync</div><div class="num" id="lastSync" style="font-size:18px">—</div><div class="hint">Dashboard refresh time</div></div></section>
- <div class="layout"><section class="panel"><div class="panelhead"><h3>Your devices</h3><span class="muted" id="deviceCount">0 devices</span></div><div id="deviceList" class="device-list"><div class="empty">Loading devices…</div></div></section><section><div class="panel"><div class="panelhead"><h3 id="detailTitle">Device details</h3><span id="detailStatus" class="pill unknown">Waiting</span></div><div id="detailMeta" class="muted" style="font-size:12px;margin-bottom:14px">Select a device to inspect telemetry.</div><div id="metrics" class="metrics"><div class="empty" style="grid-column:1/-1">No device selected.</div></div><div style="margin-top:14px" class="notice" id="heartbeat">Heartbeat details will appear here.</div></div><div class="panel"><h3 style="margin:0 0 10px">Platform readiness</h3><div class="notice">Android and Windows agents can report to the same Supabase device table. A Windows agent must be installed and its device record registered before it appears here. Owner-approved ring and screen-lock commands are available on compatible agents. Android wipe requests require confirmation on the target phone.</div></div></section></div><div id="pageError" class="error"></div>
+ <div class="topline"><div><div class="eyebrow">Your account</div><h2>Device command center</h2><div class="muted">Monitor your Android phones and Windows computers. Workspace health: <span id="workspaceHealth" class="pill unknown">Checking</span> · Updated <span id="lastSync">—</span></div></div><div class="actions"><button type="button" onclick="window.location.href='./register.html'">Register device</button><button id="apcOpenAI" class="secondary" type="button">AI IT Assistant</button><button id="refresh">Refresh data</button><button id="settings" class="secondary" type="button">Settings</button></div></div>
+ <section class="stats"><div class="stat"><div class="label">Registered devices</div><div class="num" id="totalDevices">—</div><div class="hint">Linked to your account</div></div><div class="stat"><div class="label">Online devices</div><div class="num" id="onlineDevices">—</div><div class="hint">Heartbeat within 2 minutes</div></div><div class="stat"><div class="label">Offline devices</div><div class="num" id="offlineDevices">—</div><div class="hint">No recent heartbeat</div></div><div class="stat"><div class="label">Currently reporting</div><div class="num" id="reportingDevices">—</div><div class="hint">Heartbeat within 5 minutes</div></div><div class="stat"><div class="label">Attention required</div><div class="num" id="attentionDevices">—</div><div class="hint">Offline devices and security alerts</div></div><div class="stat"><div class="label">Open support cases</div><div class="num" id="supportOpenCount">—</div><div class="hint">Open or in progress</div></div></section>
+ <div class="layout"><section class="panel"><div class="panelhead"><h3>Your devices</h3><span class="muted" id="deviceCount">0 devices</span></div><div id="deviceList" class="device-list"><div class="empty">Loading devices…</div></div></section><section><div class="panel"><div class="panelhead"><h3 id="detailTitle">Device details</h3><span id="detailStatus" class="pill unknown">Waiting</span></div><div id="detailMeta" class="muted" style="font-size:12px;margin-bottom:14px">Select a device to inspect telemetry.</div><div id="metrics" class="metrics"><div class="empty" style="grid-column:1/-1">No device selected.</div></div><div style="margin-top:14px" class="notice" id="heartbeat">Heartbeat details will appear here.</div></div><div class="panel"><div class="panelhead"><h3>Recent alerts & important events</h3><span class="muted" id="alertCount">—</span></div><div id="apcRecentAlerts" class="apc-dashboard-list"><div class="empty">Loading recent alerts…</div></div></div><div class="panel"><div class="panelhead"><h3>Support requests & cases</h3><span class="muted" id="apcSupportSummary">Loading…</span></div><div id="apcSupportPreview" class="apc-dashboard-list"><div class="empty">Loading support cases…</div></div><button id="apcOpenSupport" class="secondary" type="button">Open support centre</button></div><div class="panel"><h3 style="margin:0 0 10px">Platform readiness</h3><div class="notice">Android and Windows agents share the same secure device registry. Monitoring requires a running agent and a fresh heartbeat. Sensitive commands, location sharing and screen capture require explicit device-owner approval.</div></div></section></div><div id="pageError" class="error"></div>
 </section>
 </main>
 <footer>
@@ -466,27 +504,3 @@ button{color:#fff}
 </footer>
 <script type="module" src="./src/main.js"></script>
 </body></html>
-/* AnywherePC compact app-shell home and device actions */
-.apc-view-hidden{display:none!important}
-#dashboard{min-height:calc(100dvh - 90px);gap:14px!important}
-#dashboard .device-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#dashboard .device-actions button{flex:1 1 160px;min-height:42px}
-#dashboard .device-actions .device-delete{flex:0 0 auto;background:linear-gradient(145deg,#8e2638,#5d1b2b)!important;border:1px solid #bd5264!important;color:#fff!important}
-#dashboard .device-actions button:focus-visible,#apcSideMenu a:focus-visible{outline:3px solid #75c9ff;outline-offset:2px}
-#apcSideMenu{padding-bottom:max(28px,env(safe-area-inset-bottom))}
-@media(max-width:640px){#dashboard{min-height:calc(100dvh - 76px);gap:11px!important}#dashboard>.stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}#dashboard .device-actions button{flex:1 1 100%}}
-
-/* Dark glass styling for Activity Centre and its recent-activity timeline */
-#apcActivityCentre{background:linear-gradient(150deg,#12314e,#0e2741)!important;color:#edf6ff!important;border:1px solid #274d6d!important;box-shadow:var(--shadow)!important}
-#apcActivityCentre h2,#apcActivityCentre h3,#apcActivityCentre b{color:#f0f7ff!important}
-#apcActivityCentre p,#apcActivityCentre .ac-muted,#apcActivityCentre small{color:#a8bfd5!important}
-#apcActivityCentre .ac-group,#apcActivityCentre .ac-event{background:#0b223a!important;border:1px solid #254a69!important;color:#edf6ff!important}
-#apcActivityCentre .ac-choice{border-color:#254a69!important}
-#apcActivityCentre select{background:#081f36!important;color:#f0f7ff!important;border:1px solid #315878!important}
-#apcActivityCentre hr{border-color:#294d6c!important}
-
-/* AnywherePC sapphire surfaces: eliminate legacy white feature panels and inputs. */
-#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations,#dashboard #apcStudyCenter,#dashboard #apcEduVault,#dashboard #apcCloudPanel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #apcActivityCentre,#dashboard #apcAITSupport{background:linear-gradient(145deg,#103e68,#092846)!important;color:#eaf5ff!important;border:1px solid #285579!important;box-shadow:0 12px 30px #00172b66!important}
-#dashboard #anywherepcPairing h2,#dashboard #anywherepcInvitations h2,#dashboard #apcStudyCenter h2,#dashboard #apcEduVault h2,#dashboard #apcCloudPanel h2,#dashboard #apcFilesPanel h2,#dashboard #apcStreamPanel h2{color:#f1f8ff!important}
-#dashboard #anywherepcPairing input,#dashboard #anywherepcPairing select,#dashboard #anywherepcInvitations input,#dashboard #apcStudyCenter input,#dashboard #apcStudyCenter select,#dashboard #apcEduVault input,#dashboard #apcEduVault select,#dashboard #apcEduVault textarea,#dashboard #apcCloudPanel input,#dashboard #apcFilesPanel input{background:#061d34!important;color:#f2f8ff!important;border-color:#39729b!important}
-#dashboard #anywherepcPairing label,#dashboard #anywherepcInvitations label,#dashboard #apcStudyCenter label,#dashboard #apcEduVault label{color:#d9edff!important}
