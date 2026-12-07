@@ -205,7 +205,7 @@ export function initActivityCentre(client) {
           if(item.metadata?.consent!==true) return;
           const apps=Array.isArray(item.metadata?.apps)?item.metadata.apps:[];
           const detail=apps.slice(0,6).map(app=>esc(app.app||"Application")+" · "+fmtDuration(app.foreground_ms)).join("<br>");
-          rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · consented summary</div><div class="ac-muted">${detail||"No application detail saved."}</div></div><span class="ac-badge">Windows summary</span></div>`});
+          rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · consented summary</div><div class="ac-muted">${detail||"No application detail saved."}</div></div><span class="ac-badge">${esc(item.metadata?.source==="android_usage_stats"?"Android usage summary":"Windows activity summary")}</span></div>`});
         }else if(result.kind==="handoffs"){
           rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Saved handoff")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${esc(item.handoff_type||"handoff")} · ${esc(item.status||"saved")}</div></div><span class="ac-badge">Continue Anywhere</span></div>`});
         }else if(result.kind==="locations"){
