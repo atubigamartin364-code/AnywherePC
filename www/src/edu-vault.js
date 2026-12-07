@@ -132,7 +132,7 @@ export function initEduVault(client) {
     if(row.source_url){const a=document.createElement("a");a.href=row.source_url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent="Open source";a.style.textDecoration="none";actions.appendChild(a);}
     card.append(title,info,desc,actions);return card;
   }
-  const normaliseSearch = value => String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  const normaliseSearch = value => String(value||"").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu,"").replace(/[^a-z0-9]+/g," ").trim();
   const editDistance = (a,b) => {if(Math.abs(a.length-b.length)>2)return 99;let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const cur=[i];for(let j=1;j<=b.length;j++)cur[j]=Math.min(cur[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur;}return prev[b.length];};
   function resourceRelevance(row, queryTerms){
     const values=[row.title,row.institution,row.country,row.institution_type,row.subject,row.course_code,row.programme,row.level,row.academic_year,row.semester,row.exam_type,row.resource_type,row.description].filter(Boolean);
@@ -184,15 +184,18 @@ export function initEduVault(client) {
   status("evReset").onclick=()=>{["evSearch","evInstitution","evProgramme","evYear"].forEach(id=>status(id).value="");status("evCountry").value="";status("evType").value="";searchArchive();};
 
   function formatTutorText(value){
-    const inline=s=>esc(s).replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    const lines=String(value||"").split(/\\r?\\n/);let out="",paragraph=[];
+    const inline=s=>esc(s).replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>").replace(/\\x60([^\\x60]+)\\x60/g,"<code>$1</code>").replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    const lines=String(value||"").split(/\\r?\\n/);let out="",paragraph=[],listType="";
     const flush=()=>{if(paragraph.length){out+="<p>"+paragraph.map(inline).join("<br>")+"</p>";paragraph=[];}};
-    for(const line of lines){const t=line.trim();if(!t){flush();continue;}const heading=t.match(/^(#{1,3})\\s+(.+)/);const bullet=t.match(/^[-•*]\\s+(.+)/);const numbered=t.match(/^\\d+[.)]\\s+(.+)/);
-      if(heading){flush();const level=Math.min(4,heading[1].length+1);out+="<h"+level+">"+inline(heading[2])+"</h"+level+">";}
-      else if(bullet||numbered){flush();const tag=numbered?"ol":"ul";if(!out.endsWith("</"+tag+">"))out+="<"+tag+">";out+="<li>"+inline((bullet||numbered)[1])+"</li>";}
-      else{if(out.endsWith("</ul>")||out.endsWith("</ol>")){}paragraph.push(t);}
+    const closeList=()=>{if(listType){out+="</"+listType+">";listType="";}};
+    for(const line of lines){
+      const t=line.trim();if(!t){flush();closeList();continue;}
+      const heading=t.match(/^(#{1,3})\\s+(.+)/),bullet=t.match(/^[-•*]\\s+(.+)/),numbered=t.match(/^\\d+[.)]\\s+(.+)/);
+      if(heading){flush();closeList();const level=Math.min(4,heading[1].length+1);out+="<h"+level+">"+inline(heading[2])+"</h"+level+">";}
+      else if(bullet||numbered){flush();const tag=numbered?"ol":"ul";if(listType!==tag){closeList();listType=tag;out+="<"+tag+">";}out+="<li>"+inline((bullet||numbered)[1])+"</li>";}
+      else{closeList();paragraph.push(t);}
     }
-    flush();return out||"<p>"+inline(value)+"</p>";
+    flush();closeList();return out||"<p>"+inline(value)+"</p>";
   }
   function addChat(role,text){
     const item=document.createElement("div");item.className="ev-msg "+role;
@@ -286,7 +289,7 @@ export function initEduVault(client) {
       const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
-      const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\\n\\n### Sources\\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Answer received · web sources checked.":"Answer received.";
+      const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Answer received · web sources checked.":"Answer received.";
     }catch(e){status("evTutorStatus").textContent=e.message;addChat("assistant","I couldn't reach the AI tutor just now. "+e.message);}
     finally{button.disabled=false;}
   };
