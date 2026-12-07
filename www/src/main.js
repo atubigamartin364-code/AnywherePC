@@ -490,7 +490,7 @@ function ensureFeatureCenters() {
    client.from("device_sync_items").select("id,title,content,updated_at").eq("user_id",user.id).order("updated_at",{ascending:false}).limit(5),
    client.from("device_clipboard_events").select("content,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
    client.from("device_handoffs").select("id,title,content,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(5),
-   client.from("device_ble_encounters").select("id,detected_at,rssi,scanner_latitude,scanner_longitude,location_accuracy_m").eq("observed_owner_id",user.id).order("detected_at",{ascending:false}).limit(10)
+   client.from("device_ble_encounters").select("id,detected_at,rssi,scanner_latitude,scanner_longitude,location_accuracy_m,source").eq("observed_owner_id",user.id).order("detected_at",{ascending:false}).limit(10)
   ]);
   for(const x of [loc,events,notes,clips,handoffs,ble])if(x.error)throw x.error;
   status("fcLocationHistory").innerHTML=(loc.data||[]).map(x=>'<p>'+escHtml(new Date(x.captured_at).toLocaleString())+' · '+escHtml(x.source==="offline-queued-android-location"?"Delayed offline GPS report":"GPS/network location")+' · ±'+escHtml(x.accuracy_m??"unknown")+' m · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(x.latitude+","+x.longitude)+'">Open map</a></p>').join("")||"<p>No shared locations yet.</p>";
