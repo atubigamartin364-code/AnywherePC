@@ -35,6 +35,8 @@ public class DeviceRecoveryService extends Service {
   private String anon;
   private boolean locationEnabled;
   private boolean bleEnabled;
+  private boolean encounterLocationEnabled;
+  private Location lastLocation;
   private boolean running;
   private String beaconHash="";
   private final java.util.Map<String,Long> seenBeacons=new java.util.HashMap<>();
@@ -58,14 +60,15 @@ public class DeviceRecoveryService extends Service {
       base=creds.getString("supabase_url").replaceAll("/+$","");anon=creds.getString("anon_key");
       locationEnabled=intent!=null&&intent.getBooleanExtra("location_enabled",false);
       bleEnabled=intent!=null&&intent.getBooleanExtra("ble_enabled",false);
+      encounterLocationEnabled=intent!=null&&intent.getBooleanExtra("encounter_location_enabled",false);
       if(!locationEnabled&&!bleEnabled)throw new IllegalArgumentException("Choose location sharing or Bluetooth recovery.");
       if(Build.VERSION.SDK_INT>=29) startForeground(NOTIFY_ID,notification(),
-        locationEnabled?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        (locationEnabled||encounterLocationEnabled)?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
       else startForeground(NOTIFY_ID,notification());
       running=true;
-      if(locationEnabled){try{startLocation();}catch(Exception locationError){locationEnabled=false;Log.w(TAG,"Location recovery unavailable; Bluetooth may continue.",locationError);}}
+      if(locationEnabled||encounterLocationEnabled){try{startLocation();}catch(Exception locationError){locationEnabled=false;encounterLocationEnabled=false;Log.w(TAG,"Location recovery unavailable; Bluetooth may continue.",locationError);}}
       if(bleEnabled){try{startBle();}catch(Exception bleError){bleEnabled=false;Log.w(TAG,"Bluetooth recovery unavailable; location may continue.",bleError);}}
-      if(!locationEnabled&&!bleEnabled){stopRecovery();stopSelf();return START_NOT_STICKY;}
+      if(!locationEnabled&&!encounterLocationEnabled&&!bleEnabled){stopRecovery();stopSelf();return START_NOT_STICKY;}
       if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFY_ID,notification(),
         locationEnabled?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
       NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
@@ -101,6 +104,8 @@ public class DeviceRecoveryService extends Service {
   }
   private void saveLocation(Location l){
     try{
+      lastLocation=l;
+      if(!locationEnabled)return;
       JSONObject item=new JSONObject();item.put("device_id",deviceId);item.put("latitude",l.getLatitude());item.put("longitude",l.getLongitude());
       item.put("accuracy_m",l.hasAccuracy()?l.getAccuracy():JSONObject.NULL);java.text.SimpleDateFormat stamp=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US);stamp.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));item.put("captured_at",stamp.format(new java.util.Date(l.getTime())));
       SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
@@ -133,7 +138,9 @@ public class DeviceRecoveryService extends Service {
         seenBeacons.put(observed,now);
         if(seenBeacons.size()>500)seenBeacons.clear();
         JSONObject body=new JSONObject();
-        try{body.put("action","encounter");body.put("device_id",deviceId);body.put("beacon_hash",observed);body.put("rssi",result.getRssi());body.put("detected_at",utcStamp(now));}
+        try{body.put("action","encounter");body.put("device_id",deviceId);body.put("beacon_hash",observed);body.put("rssi",result.getRssi());body.put("detected_at",utcStamp(now));
+          if(encounterLocationEnabled&&lastLocation!=null){body.put("latitude",lastLocation.getLatitude());body.put("longitude",lastLocation.getLongitude());body.put("accuracy_m",lastLocation.hasAccuracy()?lastLocation.getAccuracy():JSONObject.NULL);}
+        }
         catch(Exception ignored){return;}
         queueBleOperation(body);
       }
