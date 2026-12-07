@@ -3,6 +3,7 @@ package com.dwsetechnologies.anywherepc;
 import android.app.AppOpsManager;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
+import android.app.usage.UsageEvents;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -57,20 +58,65 @@ public class UsageHistoryPlugin extends Plugin {
         for(Iterator<Map.Entry<String,long[]>> it=entries.iterator();it.hasNext();){
             if(it.next().getValue()[0]<60000L)it.remove();
         }
-        Collections.sort(entries,new Comparator<Map.Entry<String,long[]>>(){
-            @Override public int compare(Map.Entry<String,long[]> a,Map.Entry<String,long[]> b){
-                return Long.compare(b.getValue()[0],a.getValue()[0]);
-            }
-        });
+        Collections.sort(entries,(a,b)->Long.compare(b.getValue()[0],a.getValue()[0]));
         JSArray apps=new JSArray();
         for(int i=0;i<Math.min(40,entries.size());i++){
             Map.Entry<String,long[]> e=entries.get(i);
-            String label=e.getKey();
-            try{ApplicationInfo info=pm.getApplicationInfo(e.getKey(),0);label=pm.getApplicationLabel(info).toString();}catch(Exception ignored){}
+            String label=appLabel(pm,e.getKey());
             JSObject app=new JSObject();app.put("app",label);app.put("package",e.getKey());
             app.put("foreground_ms",e.getValue()[0]);app.put("last_used_at",e.getValue()[1]);apps.put(app);
         }
         JSObject result=new JSObject();result.put("days",days);result.put("period_start",start);
         result.put("period_end",end);result.put("apps",apps);call.resolve(result);
+    }
+
+    /** Recent foreground/background transitions. Requires the owner to grant Android Usage Access. */
+    @PluginMethod public void getEvents(PluginCall call) {
+        if(!hasUsageAccess()){call.reject("Grant Usage Access in Android Settings first.");return;}
+        int hours=call.getInt("hours",24);
+        if(hours<1)hours=1;if(hours>72)hours=72;
+        long end=System.currentTimeMillis(),start=end-hours*3600000L;
+        UsageStatsManager manager=(UsageStatsManager)getContext().getSystemService(Context.USAGE_STATS_SERVICE);
+        UsageEvents usageEvents=manager.queryEvents(start,end);
+        JSArray rows=new JSArray();
+        if(usageEvents==null){JSObject out=new JSObject();out.put("events",rows);out.put("period_start",start);out.put("period_end",end);call.resolve(out);return;}
+        PackageManager pm=getContext().getPackageManager();
+        UsageEvents.Event event=new UsageEvents.Event();
+        int count=0;
+        while(usageEvents.hasNextEvent()&&count<1000){
+            usageEvents.getNextEvent(event);
+            int type=event.getEventType();
+            String kind=null;
+            if(type==UsageEvents.Event.MOVE_TO_FOREGROUND || (BuildCompat.isAtLeastQ() && type==UsageEvents.Event.ACTIVITY_RESUMED)) kind="app_opened";
+            else if(type==UsageEvents.Event.MOVE_TO_BACKGROUND || (BuildCompat.isAtLeastQ() && type==UsageEvents.Event.ACTIVITY_PAUSED)) kind="app_closed";
+            if(kind==null)continue;
+            String pkg=event.getPackageName();
+            if(pkg==null||pkg.equals(getContext().getPackageName()))continue;
+            JSObject row=new JSObject();
+            row.put("event_type",kind);
+            row.put("package",pkg);
+            row.put("app",appLabel(pm,pkg));
+            row.put("timestamp",event.getTimeStamp());
+            rows.put(row);count++;
+        }
+        JSObject out=new JSObject();out.put("events",rows);out.put("period_start",start);out.put("period_end",end);call.resolve(out);
+    }
+
+    /** Reopen an installed app; restoring its internal screen/state remains app-dependent. */
+    @PluginMethod public void launchApp(PluginCall call) {
+        String packageName=call.getString("packageName");
+        if(packageName==null||packageName.trim().isEmpty()){call.reject("Application package is required.");return;}
+        try{
+            Intent launch=getContext().getPackageManager().getLaunchIntentForPackage(packageName);
+            if(launch==null){call.reject("This application cannot be launched from AnywherePC.");return;}
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(launch);
+            JSObject out=new JSObject();out.put("opened",true);call.resolve(out);
+        }catch(Exception e){call.reject("Could not reopen this application.",e);}
+    }
+
+    private String appLabel(PackageManager pm,String packageName){
+        try{ApplicationInfo info=pm.getApplicationInfo(packageName,0);return pm.getApplicationLabel(info).toString();}
+        catch(Exception ignored){return packageName;}
     }
 }
