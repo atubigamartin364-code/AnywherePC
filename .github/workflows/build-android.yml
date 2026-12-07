@@ -44,8 +44,23 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Check JavaScript syntax
-        run: node --check www/src/main.js && node --check www/src/activity-centre.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js && node --check www/src/cloud-storage.js && node --check browser-extension/popup.js
+      - name: Check all JavaScript syntax
+        run: find www/src browser-extension -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Check all Windows agent Python sources
+        run: python -m compileall -q windows-agent
+
+      - name: Set up Deno for Edge Function checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check all Supabase Edge Functions
+        run: |
+          for function in supabase/functions/*/index.ts; do
+            echo "Checking $function"
+            deno check "$function"
+          done
 
       - name: Build web application
         env:
