@@ -118,16 +118,17 @@ export function initActivityCentre(client) {
     else await renderTimeline();
   };
   const syncAndroidUsage=async(user,id)=>{
-    const permission=await NativeUsageHistory.permissionStatus();
-    el("acPermission").textContent=permission.granted?"Android Usage Access granted":"Android Usage Access not granted";
-    if(!permission.granted){el("acTimeline").innerHTML='<div class="ac-muted">Tap “Grant / check Usage Access”, enable AnywherePC, return and refresh.</div>';return;}
     const {data:prefs,error:pErr}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
     if(pErr)throw pErr;
     const enabled=new Set((prefs||[]).filter(x=>x.enabled).map(x=>x.category));
     if(!enabled.has("app_usage")&&!enabled.has("screen_time")){
+      el("acPermission").textContent="Usage Access is not needed while App Timeline and Screen Time are OFF.";
       el("acUsageSummary").innerHTML="";
-      el("acTimeline").innerHTML='<div class="ac-muted">App Timeline and Screen Time are currently OFF for this device.</div>';return;
+      return;
     }
+    const permission=await NativeUsageHistory.permissionStatus();
+    el("acPermission").textContent=permission.granted?"Android Usage Access granted":"Android Usage Access not granted";
+    if(!permission.granted){el("acTimeline").innerHTML='<div class="ac-muted">Tap “Grant / check Usage Access”, enable AnywherePC, return and refresh.</div>';return;}
     const summary=enabled.has("screen_time")?await NativeUsageHistory.getSummary({days:1}):{apps:[]};
     const topApps=(summary.apps||[]).slice(0,8);
     el("acUsageSummary").innerHTML=topApps.length?'<h4 style="margin:8px 0">Today’s screen time</h4>'+topApps.map(app=>`<div class="ac-event"><b>${esc(app.app)}</b><span class="ac-muted">${fmtDuration(app.foreground_ms)}</span></div>`).join(""):"";
