@@ -5,6 +5,8 @@ import android.content.*;
 import android.net.*;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.media.RingtoneManager;
+import android.media.AudioAttributes;
 import android.os.*;
 import android.system.OsConstants;
 import android.util.Log;
@@ -17,12 +19,14 @@ public class DeviceMonitoringService extends Service {
     private static final String TAG = "AnywherePCMonitor";
     private static final String CHANNEL = "anywherepc_monitoring";
     private static final String ALERT_CHANNEL = "anywherepc_alerts";
+    private static final String RING_CHANNEL = "anywherepc_ring_alerts_v2";
     private static final int NOTIFICATION_ID = 2101;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private volatile boolean running = false;
     private volatile boolean sending = false;
     private static volatile String state = "stopped";
     private Runnable ticker;
+    private Runnable commandTicker;
     private ConnectivityManager.NetworkCallback networkCallback;
 
     public static String getState() { return state; }
@@ -38,6 +42,15 @@ public class DeviceMonitoringService extends Service {
             alerts.setDescription("Important owner-approved device security and action alerts.");
             alerts.enableVibration(true);
             getSystemService(NotificationManager.class).createNotificationChannel(alerts);
+            NotificationChannel ring = new NotificationChannel(
+                RING_CHANNEL, "AnywherePC find-my-device alerts", NotificationManager.IMPORTANCE_HIGH);
+            ring.setDescription("Audible and vibrating alerts when you request your own phone to ring.");
+            ring.enableVibration(true);
+            ring.setVibrationPattern(new long[]{0, 500, 250, 500, 250, 700});
+            ring.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            getSystemService(NotificationManager.class).createNotificationChannel(ring);
         }
     }
 
@@ -72,11 +85,18 @@ public class DeviceMonitoringService extends Service {
                     @Override public void run() {
                         if (!running) return;
                         sendHeartbeat();
-                        new Thread(() -> pollCommands(credentials), "AnywherePC-CommandPoll").start();
                         handler.postDelayed(this, 60_000L);
                     }
                 };
                 handler.post(ticker);
+                commandTicker = new Runnable() {
+                    @Override public void run() {
+                        if (!running) return;
+                        new Thread(() -> pollCommands(credentials), "AnywherePC-CommandPoll").start();
+                        handler.postDelayed(this, 15_000L);
+                    }
+                };
+                handler.post(commandTicker);
             }
         } catch (Exception e) {
             state = "error: " + e.getMessage();
@@ -197,7 +217,7 @@ public class DeviceMonitoringService extends Service {
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("apikey", credentials.getString("anon_key"));
-            connection.setRequestProperty("Authorization", "Bearer " + credentials.getString("device_token"));
+            connection.setRequestProperty("x-device-token", credentials.getString("device_token"));
             JSONObject request = new JSONObject();
             request.put("device_id", credentials.getString("device_id"));
             byte[] body = request.toString().getBytes("UTF-8");
@@ -219,9 +239,10 @@ public class DeviceMonitoringService extends Service {
                 boolean deferAck = false;
                 try {
                     if ("ring".equals(type)) {
-                        ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_ALARM, 85);
-                        tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 3500);
-                        handler.postDelayed(tone::release, 4000);
+                        showRingAlertNotification();
+                        ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_ALARM, 90);
+                        tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 5000);
+                        handler.postDelayed(tone::release, 5500);
                     } else if ("lock_screen".equals(type)) {
                         android.app.admin.DevicePolicyManager dpm =
                             (android.app.admin.DevicePolicyManager)getSystemService(DEVICE_POLICY_SERVICE);
@@ -248,6 +269,24 @@ public class DeviceMonitoringService extends Service {
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+
+    private void showRingAlertNotification() {
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+            ? new Notification.Builder(this, RING_CHANNEL) : new Notification.Builder(this);
+        Notification notification = builder
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("AnywherePC: find your phone")
+            .setContentText("Your account requested this phone to ring.")
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setPriority(Notification.PRIORITY_MAX)
+            .setVibrate(new long[]{0, 500, 250, 500, 250, 700})
+            .setAutoCancel(true)
+            .build();
+        getSystemService(NotificationManager.class).notify(2106, notification);
+        handler.postDelayed(() ->
+            getSystemService(NotificationManager.class).cancel(2106), 15000L);
     }
 
     private void showWipeRequestNotification(String commandId) {
@@ -281,7 +320,7 @@ public class DeviceMonitoringService extends Service {
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("apikey", credentials.getString("anon_key"));
-            connection.setRequestProperty("Authorization", "Bearer " + credentials.getString("device_token"));
+            connection.setRequestProperty("x-device-token", credentials.getString("device_token"));
             JSONObject body = new JSONObject();
             body.put("device_id", credentials.getString("device_id"));
             body.put("action", "complete");
@@ -359,6 +398,7 @@ public class DeviceMonitoringService extends Service {
     private void stopMonitoring() {
         running = false;
         if (ticker != null) handler.removeCallbacks(ticker);
+        if (commandTicker != null) handler.removeCallbacks(commandTicker);
         state = "stopped";
         unregisterConnectivity();
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
