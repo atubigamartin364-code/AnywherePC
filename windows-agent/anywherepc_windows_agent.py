@@ -7,7 +7,9 @@ import os
 import platform
 import socket
 import time
+import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 import urllib.request
 import urllib.error
 import keyring
@@ -266,32 +268,64 @@ def sync_activity_summary(state):
     return True
 
 
+def valid_supabase_url(value):
+    value = (value or '').strip().rstrip('/')
+    try:
+        parsed = urlsplit(value)
+        return parsed.scheme == 'https' and bool(parsed.netloc) and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
+def valid_supabase_key(value):
+    value = (value or '').strip()
+    # Supabase publishable keys use sb_publishable_; legacy anon keys are JWTs.
+    return value.startswith('sb_publishable_') or value.startswith('eyJ')
+
+
+def valid_device_uuid(value):
+    try:
+        uuid.UUID(str(value).strip())
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
 def main():
     global SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN
 
     root, _, _ = activity_storage()
     config_path = root / 'agent_config.json'
     try:
-        config = json.loads(config_path.read_text(encoding='utf-8'))
+        # utf-8-sig also reads files saved by Windows PowerShell 5.1 (UTF-8 BOM).
+        config = json.loads(config_path.read_text(encoding='utf-8-sig'))
+        if not isinstance(config, dict):
+            config = {}
     except (OSError, ValueError):
         config = {}
 
-    SUPABASE_URL = SUPABASE_URL or config.get('supabase_url') or input(
-        'Supabase project URL: '
-    ).strip().rstrip('/')
-    SUPABASE_KEY = SUPABASE_KEY or config.get('supabase_anon_key') or getpass.getpass(
-        'Supabase public/anon key: '
-    ).strip()
-    DEVICE_ID = DEVICE_ID or config.get('device_id') or input(
-        'Registered Windows device UUID: '
-    ).strip()
+    SUPABASE_URL = (SUPABASE_URL or config.get('supabase_url') or '').strip().rstrip('/')
+    while not valid_supabase_url(SUPABASE_URL):
+        print('The saved Supabase URL is missing or invalid. Enter the project URL only.')
+        SUPABASE_URL = input('Supabase project URL: ').strip().rstrip('/')
+
+    SUPABASE_KEY = (SUPABASE_KEY or config.get('supabase_anon_key') or '').strip()
+    while not valid_supabase_key(SUPABASE_KEY):
+        print('The saved key is missing or invalid. Use the sb_publishable_ key or legacy anon JWT.')
+        SUPABASE_KEY = getpass.getpass('Supabase public/anon key: ').strip()
+
+    DEVICE_ID = (DEVICE_ID or config.get('device_id') or '').strip()
+    while not valid_device_uuid(DEVICE_ID):
+        print('The saved device ID is missing or invalid. Enter the UUID shown in the dashboard.')
+        DEVICE_ID = input('Registered Windows device UUID: ').strip()
+    DEVICE_ID = str(uuid.UUID(DEVICE_ID))
 
     DEVICE_TOKEN = DEVICE_TOKEN or keyring.get_password(
         'DWSE Technologies AnywherePC', DEVICE_ID
     ) or getpass.getpass('Device token (stored in Windows Credential Manager): ').strip()
 
-    if not all((SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN)):
-        raise SystemExit('All four settings are required.')
+    if not DEVICE_TOKEN:
+        raise SystemExit('A device token is required.')
 
     config_path.write_text(json.dumps({
         'supabase_url': SUPABASE_URL,
