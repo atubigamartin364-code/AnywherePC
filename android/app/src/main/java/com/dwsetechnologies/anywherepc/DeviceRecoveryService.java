@@ -58,8 +58,9 @@ public class DeviceRecoveryService extends Service {
       locationEnabled=intent!=null&&intent.getBooleanExtra("location_enabled",false);
       bleEnabled=intent!=null&&intent.getBooleanExtra("ble_enabled",false);
       if(!locationEnabled&&!bleEnabled)throw new IllegalArgumentException("Choose location sharing or Bluetooth recovery.");
-      startForeground(NOTIFY_ID,notification(),Build.VERSION.SDK_INT>=29?
-        (locationEnabled?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE):0);
+      if(Build.VERSION.SDK_INT>=29) startForeground(NOTIFY_ID,notification(),
+        locationEnabled?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+      else startForeground(NOTIFY_ID,notification());
       running=true;
       if(locationEnabled)startLocation();
       if(bleEnabled)startBle();
@@ -95,7 +96,7 @@ public class DeviceRecoveryService extends Service {
   private void saveLocation(Location l){
     try{
       JSONObject item=new JSONObject();item.put("device_id",deviceId);item.put("latitude",l.getLatitude());item.put("longitude",l.getLongitude());
-      item.put("accuracy_m",l.hasAccuracy()?l.getAccuracy():JSONObject.NULL);item.put("captured_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).format(new java.util.Date(l.getTime())));
+      item.put("accuracy_m",l.hasAccuracy()?l.getAccuracy():JSONObject.NULL);java.text.SimpleDateFormat stamp=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US);stamp.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));item.put("captured_at",stamp.format(new java.util.Date(l.getTime())));
       SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
       JSONArray q=new JSONArray(p.getString("locations","[]"));q.put(item);
       while(q.length()>100)q.remove(0);
