@@ -2,6 +2,8 @@ name: AnywherePC Cloud Availability Monitor
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, anywherepc-integrated-upgrade]
   schedule:
     - cron: "*/5 * * * *"
 
