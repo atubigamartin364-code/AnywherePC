@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
 
     if (geminiKey) {
       provider = "Google Gemini";
-      model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+      model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash";
       response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
         method: "POST",
         headers: {
@@ -184,8 +184,8 @@ Deno.serve(async (req: Request) => {
             : "");
 
     if (!answer.trim()) {
-      console.error("OpenAI returned no text", JSON.stringify({ status: payload?.status || null }));
-      return reply({ error: "OpenAI returned an empty answer. Please try again." }, 502);
+      console.error("AI tutor returned no text", JSON.stringify({ provider, model, status: payload?.status || null }));
+      return reply({ error: provider + " returned an empty answer. Please try again." }, 502);
     }
 
     return reply({ answer: answer.trim(), model, provider, sources: sources.slice(0, 10), search_used: sources.length > 0 });
