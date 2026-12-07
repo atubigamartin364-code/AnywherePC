@@ -21,7 +21,7 @@ export function initEduVault(client) {
   #apcEduVault .ev-panel{border:1px solid var(--line);border-radius:15px;background:#0e1b2d;padding:17px;margin-top:12px}
   #apcEduVault input,#apcEduVault select,#apcEduVault textarea{width:100%;min-height:44px;padding:11px 13px;margin:5px 0 11px;border-radius:10px;border:1px solid #344966;background:#091626;color:var(--text);font:inherit}
   #apcEduVault textarea{min-height:92px;resize:vertical}
-  #apcEduVault label{display:block;font-size:12px;color:var(--muted);font-weight:700}
+  #apcEduVault label{display:block;font-size:12px;color:var(--muted);font-weight:700}\n  #apcEduVault input[type=checkbox]{width:auto;min-height:0}
   #apcEduVault .ev-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   #apcEduVault .ev-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
   #apcEduVault .ev-card{border:1px solid var(--line);border-radius:13px;background:#14243a;padding:15px;min-width:0}
@@ -49,7 +49,7 @@ export function initEduVault(client) {
     <section class="ev-panel" data-panel="archive">
       <div class="ev-grid">
         <label>Search papers, subjects or institutions<input id="evSearch" placeholder="e.g. TaTU BTech IT programming 2025/2026"></label>
-        <label>Country<select id="evCountry"><option value="">All countries</option><option>Ghana</option><option>Nigeria</option><option>South Africa</option><option>Kenya</option><option>Other</option></select></label>
+        <label>Country<input id="evCountry" placeholder="Any country"></label>
         <label>Resource type<select id="evType"><option value="">All resources</option><option value="past_question">Past questions</option><option value="lecture_note">Lecture notes</option><option value="textbook">Textbooks</option><option value="revision_guide">Revision guides</option><option value="syllabus">Syllabuses</option><option value="other">Other</option></select></label>
         <label>Institution<input id="evInstitution" placeholder="University / school / exam board"></label>
         <label>Programme / class<input id="evProgramme" placeholder="BTech IT, SHS, JHS..."></label>
@@ -135,7 +135,7 @@ export function initEduVault(client) {
       await userNow();
       let q=client.from("edu_resources").select("id,title,institution,country,programme,level,course_code,subject,academic_year,semester,exam_type,resource_type,description,source_url,storage_path,mime_type,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(100);
       const country=status("evCountry").value, type=status("evType").value, inst=status("evInstitution").value.trim(), prog=status("evProgramme").value.trim(), year=status("evYear").value.trim(), term=status("evSearch").value.trim();
-      if(country)q=q.eq("country",country);if(type)q=q.eq("resource_type",type);
+      if(country)q=q.ilike("country","%"+country+"%");if(type)q=q.eq("resource_type",type);
       if(inst)q=q.ilike("institution","%"+inst+"%");
       if(prog)q=q.ilike("programme","%"+prog+"%");
       if(year)q=q.ilike("academic_year","%"+year+"%");
