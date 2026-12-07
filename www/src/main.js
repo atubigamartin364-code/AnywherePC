@@ -725,8 +725,7 @@ function showDashboardFeature(targetId){
  const error=dashboard.querySelector(":scope > #pageError");
  [topline,stats,layout,error].filter(Boolean).forEach(el=>el.classList.add("apc-view-hidden"));
  if(targetId==="apcOverview"){
-  [topline,stats,error].filter(Boolean).forEach(el=>el.classList.remove("apc-view-hidden"));
-  stats?.classList.remove("apc-view-hidden");
+  [topline,stats,layout,error].filter(Boolean).forEach(el=>el.classList.remove("apc-view-hidden"));
   return;
  }
  if(targetId==="deviceList"){
