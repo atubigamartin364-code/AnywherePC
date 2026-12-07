@@ -95,7 +95,7 @@ public class DeviceRecoveryService extends Service {
   private void saveLocation(Location l){
     try{
       JSONObject item=new JSONObject();item.put("device_id",deviceId);item.put("latitude",l.getLatitude());item.put("longitude",l.getLongitude());
-      item.put("accuracy_m",l.hasAccuracy()?l.getAccuracy():JSONObject.NULL);item.put("captured_at",new Date(l.getTime()).toISOString());
+      item.put("accuracy_m",l.hasAccuracy()?l.getAccuracy():JSONObject.NULL);item.put("captured_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).format(new java.util.Date(l.getTime())));
       SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
       JSONArray q=new JSONArray(p.getString("locations","[]"));q.put(item);
       while(q.length()>100)q.remove(0);
