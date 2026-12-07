@@ -304,8 +304,12 @@ def main():
         raise SystemExit('Could not securely save the device token in Windows Credential Manager: ' + str(exc))
 
     print('AnywherePC Windows device-token authentication enabled.')
-    activity_enabled = activity_consent()
-    print('Activity History:', 'ON (foreground process names only)' if activity_enabled else 'OFF')
+    legacy_win7 = os.name == 'nt' and platform.release() == '7'
+    activity_enabled = False if legacy_win7 else activity_consent()
+    if legacy_win7:
+        print('Windows 7 compatibility mode: Activity History and desktop notifications are disabled.')
+    else:
+        print('Activity History:', 'ON (foreground process names only)' if activity_enabled else 'OFF')
     print('Monitoring, reminders and optional Activity History started. Press Ctrl+C to stop.')
 
     last_activity_sync = time.time()
@@ -326,7 +330,8 @@ def main():
             )
 
             poll_commands()
-            poll_study_reminders()
+            if not legacy_win7:
+                poll_study_reminders()
             if activity_enabled:
                 sample_now = time.monotonic()
                 elapsed_seconds = max(1, int(sample_now - last_activity_sample))
