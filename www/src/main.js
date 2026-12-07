@@ -649,6 +649,8 @@ function ensureDashboardNavigation() {
 
     document.body.append(menu);
     menu.querySelector("#apcMenuClose").onclick=closeAnywherePCMenu;
+    const screenShareLink=menu.querySelector('a[href="#apcStreamPanel"]');
+    if(screenShareLink && (isNativeAndroid || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent))) screenShareLink.hidden=true;
     menu.querySelector("#apcMenuSettings").onclick=()=>{closeAnywherePCMenu();openAnywherePCSettings()};
     menu.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{const targetId=(a.getAttribute("href")||"").slice(1);setTimeout(()=>showDashboardFeature(targetId),0);closeAnywherePCMenu()}));
     const toggle=document.createElement("button");toggle.id="apcMenuToggle";toggle.type="button";toggle.setAttribute("aria-label","Open feature menu");toggle.textContent="☰";toggle.onclick=openAnywherePCMenu;document.body.append(toggle);
