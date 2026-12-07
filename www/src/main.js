@@ -583,7 +583,7 @@ function ensureDashboardNavigation() {
       '<div class="menu-caption">Learning & remote access</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
     const searchPanel=document.getElementById("apcGlobalSearch");
-    if(searchPanel){searchPanel.classList.add("apc-menu-search");menu.append(searchPanel);}
+    if(searchPanel){searchPanel.classList.add("apc-menu-search");menu.insertBefore(searchPanel,menu.children[1]||null);}
 
     document.body.append(menu);
     menu.querySelector("#apcMenuClose").onclick=closeAnywherePCMenu;
