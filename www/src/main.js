@@ -583,7 +583,7 @@ function ensureDashboardNavigation() {
     document.body.append(menu);
     menu.querySelector("#apcMenuClose").onclick=closeAnywherePCMenu;
     menu.querySelector("#apcMenuSettings").onclick=()=>{closeAnywherePCMenu();openAnywherePCSettings()};
-    menu.querySelectorAll("a").forEach(a=>a.addEventListener("click",closeAnywherePCMenu));
+    menu.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{const targetId=(a.getAttribute("href")||"").slice(1);setTimeout(()=>showDashboardFeature(targetId),0);closeAnywherePCMenu()}));
     const toggle=document.createElement("button");toggle.id="apcMenuToggle";toggle.type="button";toggle.setAttribute("aria-label","Open feature menu");toggle.textContent="☰";toggle.onclick=openAnywherePCMenu;document.body.append(toggle);
   }
   if(!document.getElementById("apcAppSettings")){
@@ -597,6 +597,7 @@ function ensureDashboardNavigation() {
   const stats=dashboard.querySelector(".stats");if(stats){stats.id="apcOverview";}
   const settings=$("settings");if(settings)settings.onclick=openAnywherePCSettings;
 }
+function showDashboardFeature(targetId){const dashboard=document.getElementById("dashboard");if(!dashboard)return;const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel"];roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));dashboard.querySelectorAll(":scope > .topline,:scope > #apcGlobalSearch,:scope > .stats,:scope > .layout,:scope > #pageError").forEach(el=>el.classList.remove("apc-view-hidden"));let target=document.getElementById(targetId);if(target){let root=target;while(root.parentElement&&root.parentElement!==dashboard)root=root.parentElement;if(root===dashboard)root=target;root.classList.remove("apc-view-hidden");root.classList.add("apc-feature-view");target.scrollIntoView({behavior:"smooth",block:"start"});}}
 function openAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.add("open");document.getElementById("apcMenuShade")?.classList.add("open");}
 function closeAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.remove("open");document.getElementById("apcMenuShade")?.classList.remove("open");}
 
@@ -610,8 +611,9 @@ async function resumeSavedNativeMonitoring() {
 }
 
 function startDashboard() {
-  // Render the authenticated shell first; optional feature errors must not block login.
+  // First authenticated view is the command centre; secondary tools stay behind the side menu.
   show("dashboard");
+  ["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));
   $("logout").classList.remove("hidden");
   $("headerLogin").classList.add("hidden");
 
