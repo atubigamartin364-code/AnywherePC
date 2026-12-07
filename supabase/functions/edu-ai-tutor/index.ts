@@ -48,6 +48,18 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "This conversation is too long. Start a new conversation." }, 413);
     }
 
+    const promptChars = clean.reduce((n: number, m: any) => n + m.content.length, 0);
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count, error: usageReadError } = await supabase
+      .from("edu_ai_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", since);
+    if (usageReadError) throw usageReadError;
+    if ((count || 0) >= 30) return reply({ error: "You've reached the current limit of 30 AI tutor requests per 24 hours. Try again later." }, 429);
+    const { error: usageWriteError } = await supabase.from("edu_ai_usage").insert({ user_id: user.id, prompt_chars: promptChars });
+    if (usageWriteError) throw usageWriteError;
+
     const model = Deno.env.get("EDU_AI_MODEL") || "gpt-6.2-astra";
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
