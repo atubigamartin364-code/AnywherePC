@@ -57,7 +57,7 @@ jobs:
           fi
 
       - name: Check JavaScript syntax
-        run: node --check www/src/main.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js && node --check www/src/cloud-storage.js && node --check browser-extension/popup.js
+        run: node --check www/src/main.js && node --check www/src/activity-centre.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js && node --check www/src/cloud-storage.js && node --check browser-extension/popup.js
 
       - name: Build web application
         env:
@@ -95,6 +95,9 @@ jobs:
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringService.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringPlugin.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceLocationPlugin.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceRecoveryPlugin.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceRecoveryService.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/UsageHistoryPlugin.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceAdminPlugin.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/AnywherePCAdminReceiver.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceAdminActionActivity.java
@@ -102,6 +105,7 @@ jobs:
           grep -q "AnywherePCAdminReceiver" android/app/src/main/AndroidManifest.xml
           grep -q "DeviceMonitoringService" android/app/src/main/AndroidManifest.xml
           grep -q "ACCESS_FINE_LOCATION" android/app/src/main/AndroidManifest.xml
+          grep -q "DeviceRecoveryService" android/app/src/main/AndroidManifest.xml
           grep -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' android/app/src/main/AndroidManifest.xml
           grep -q 'io.github.webrtc-sdk:android' android/app/build.gradle
 
