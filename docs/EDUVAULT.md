@@ -9,19 +9,19 @@ EduVault is the shared education module inside AnywherePC. It is delivered by th
 - Authenticated submissions of permitted PDFs, Word documents, PowerPoint files, JPGs, PNGs, or HTTPS source links (30 MB maximum for uploads).
 - New submissions are private and start with status `pending`. They do not appear in the shared archive until an authorised reviewer approves them.
 - Private Supabase Storage bucket `edu-vault`; resource files are not anonymously accessible.
-- Authenticated Edge Function `edu-ai-tutor` uses the OpenAI Responses API. It checks the caller's Supabase user session and never exposes the AI API key to the browser.
+- Authenticated Edge Function `edu-ai-tutor` supports Google Gemini (preferred when configured) and the OpenAI Responses API. It checks the caller's Supabase user session and never exposes provider API keys to the browser.
 - AI tutor instructions explicitly distinguish generated practice from genuine historical examination papers.
 
 ## Required AI secret
 
-The Edge Function is deployed, but live AI answers require an OpenAI API key stored as a Supabase Edge Function secret:
+The Edge Function is deployed, but live AI answers require a provider key stored as a Supabase Edge Function secret. The intended no-paid-API setup is Google AI Studio Gemini:
 
 1. Open the Supabase project dashboard.
 2. Go to Edge Functions / Secrets.
-3. Add `OPENAI_API_KEY` with the server-side API key.
-4. Optionally add `EDU_AI_MODEL` to override the default model (`gpt-6.2-astra`).
+3. Add `GEMINI_API_KEY` with a Google AI Studio API key.
+4. The default model is `gemini-3.5-flash`. Optionally set `GEMINI_MODEL` to another model available to that key. If using OpenAI instead, add `OPENAI_API_KEY` and optionally set `EDU_AI_MODEL`.
 
-Never put this key in Vite environment variables, GitHub source, Android assets, or browser code. The AI tutor returns a clear configuration message until the secret exists.
+Never put this key in Vite environment variables, GitHub source, Android assets, or browser code. The AI tutor returns a clear configuration message until at least one provider secret exists. No API key is shipped in the repository or Android app. Free-tier availability and quotas are controlled by the provider and may change; never promise unlimited usage.
 
 ## Resource review
 
