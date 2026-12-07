@@ -8,7 +8,7 @@ on:
       - anywherepc-integrated-upgrade
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: anywherepc-android-${{ github.ref }}
