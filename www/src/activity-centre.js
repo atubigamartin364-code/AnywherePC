@@ -9,7 +9,7 @@ const groups = [
     ["web_history","Web history","Only through a supported browser integration; not collected by this build."]
   ]},
   {title:"Communication & relationships",description:"Account and communication records with separate consent.",items:[
-    ["account_security","Account history","AnywherePC sign-ins and security actions; not who physically used the device."],
+    ["account_security","Security history","Lost-device reports and recorded device-security actions; not who physically used the device."],
     ["call_metadata","Call history","Permitted call metadata only; not call audio or message contents."],
     ["notification_activity","Notifications","Selected notification metadata; content is a separate sensitive permission."]
   ]},
@@ -26,7 +26,7 @@ const groups = [
     ["location_history","Location history","Separate location permission, sharing controls and recovery service."]
   ]}
 ];
-const implemented = new Set(["app_usage","screen_time","device_health","connection_events"]);
+const implemented = new Set(["app_usage","screen_time","continue_anywhere","account_security","device_health","connection_events","screen_sessions","location_history"]);
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDuration = ms => {
   const minutes=Math.max(0,Math.round(Number(ms||0)/60000));
@@ -159,20 +159,55 @@ export function initActivityCentre(client) {
     const user=await getUser();
     await cleanupExpiredHistory(user,id);
     const cutoff=new Date(Date.now()-7*86400000).toISOString();
-    const {data,error}=await client.from("device_activity_events").select("id,category,event_type,app_name,app_package,resource_title,started_at,ended_at,duration_ms,source,metadata").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("started_at",{ascending:false}).limit(100);
-    if(error)throw error;
-    const rows=(data||[]).map(ev=>{
-      const label=ev.app_name||ev.resource_title||String(ev.event_type||"Activity").replaceAll("_"," ");
-      const detail=[ev.category.replaceAll("_"," "),stamp(ev.started_at),ev.duration_ms?fmtDuration(ev.duration_ms):""].filter(Boolean).join(" · ");
-      return `<div class="ac-event"><div><b>${esc(label)}</b><div class="ac-muted">${esc(detail)} · ${esc(ev.source||"device")}</div></div><span class="ac-badge">${esc(ev.category.replaceAll("_"," "))}</span></div>`;
-    });
-    const {data:sync,error:syncError}=await client.from("device_sync_items").select("title,metadata,created_at").eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(7);
-    if(!syncError)(sync||[]).forEach(item=>{
-      const apps=Array.isArray(item.metadata?.apps)?item.metadata.apps:[];
-      const detail=apps.slice(0,6).map(app=>esc(app.app||"Application")+" · "+fmtDuration(app.foreground_ms)).join("<br>");
-      rows.push(`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · 7-day summary</div><div class="ac-muted">${detail||"No application detail saved."}</div></div><span class="ac-badge">Windows summary</span></div>`);
-    });
-    el("acTimeline").innerHTML=rows.join("")||'<div class="ac-muted">No activity history has been saved for this device in the last 7 days.</div>';
+    const {data:prefs,error:prefError}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
+    if(prefError)throw prefError;
+    const enabled=new Set((prefs||[]).filter(x=>x.enabled).map(x=>x.category));
+    const requests=[];
+    if(["app_usage","device_health","connection_events"].some(x=>enabled.has(x))){
+      requests.push(client.from("device_activity_events").select("id,category,event_type,app_name,app_package,resource_title,started_at,ended_at,duration_ms,source,metadata").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("started_at",{ascending:false}).limit(100).then(r=>({kind:"events",...r})));
+    }
+    if(enabled.has("app_usage")){
+      requests.push(client.from("device_sync_items").select("title,metadata,created_at").eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(7).then(r=>({kind:"windows",...r})));
+    }
+    if(enabled.has("continue_anywhere")){
+      requests.push(client.from("device_handoffs").select("title,handoff_type,status,created_at,expires_at").eq("user_id",user.id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"handoffs",...r})));
+    }
+    if(enabled.has("location_history")){
+      requests.push(client.from("device_locations").select("latitude,longitude,accuracy_m,captured_at,source,area_name").eq("user_id",user.id).eq("device_id",id).gte("captured_at",cutoff).order("captured_at",{ascending:false}).limit(20).then(r=>({kind:"locations",...r})));
+    }
+    if(enabled.has("screen_sessions")){
+      requests.push(client.from("remote_access_sessions").select("device_name,status,created_at,started_at,ended_at").eq("owner_id",user.id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"sessions",...r})));
+    }
+    if(enabled.has("account_security")){
+      requests.push(client.from("device_security_events").select("event_type,severity,created_at,details").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"security",...r})));
+    }
+    const results=await Promise.all(requests);
+    const rows=[];
+    for(const result of results){
+      if(result.error)throw result.error;
+      (result.data||[]).forEach(item=>{
+        if(result.kind==="events"){
+          const label=item.app_name||item.resource_title||String(item.event_type||"Activity").replaceAll("_"," ");
+          const detail=[item.category.replaceAll("_"," "),stamp(item.started_at),item.duration_ms?fmtDuration(item.duration_ms):"",item.source||"device"].filter(Boolean).join(" · ");
+          rows.push({time:new Date(item.started_at||item.created_at||0).getTime(),html:`<div class="ac-event"><div><b>${esc(label)}</b><div class="ac-muted">${esc(detail)}</div></div><span class="ac-badge">${esc(item.category.replaceAll("_"," "))}</span></div>`});
+        }else if(result.kind==="windows"){
+          const apps=Array.isArray(item.metadata?.apps)?item.metadata.apps:[];
+          const detail=apps.slice(0,6).map(app=>esc(app.app||"Application")+" · "+fmtDuration(app.foreground_ms)).join("<br>");
+          rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · 7-day summary</div><div class="ac-muted">${detail||"No application detail saved."}</div></div><span class="ac-badge">Windows summary</span></div>`});
+        }else if(result.kind==="handoffs"){
+          rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Saved handoff")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${esc(item.handoff_type||"handoff")} · ${esc(item.status||"saved")}</div></div><span class="ac-badge">Continue Anywhere</span></div>`});
+        }else if(result.kind==="locations"){
+          const map="https://www.google.com/maps?q="+encodeURIComponent(item.latitude+","+item.longitude);
+          rows.push({time:new Date(item.captured_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.area_name||"Saved location")}</b><div class="ac-muted">${esc(stamp(item.captured_at))} · ${esc(item.source||"location")} · ±${esc(item.accuracy_m??"unknown")} m</div></div><a target="_blank" rel="noopener" href="${map}">Open map</a></div>`});
+        }else if(result.kind==="sessions"){
+          rows.push({time:new Date(item.started_at||item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.device_name||"Remote access session")}</b><div class="ac-muted">${esc(stamp(item.started_at||item.created_at))} · ${esc(item.status||"session")}${item.ended_at?" · ended "+esc(stamp(item.ended_at)):""}</div></div><span class="ac-badge">Screen session</span></div>`});
+        }else if(result.kind==="security"){
+          rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(String(item.event_type||"Security event").replaceAll("_"," "))}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${esc(item.severity||"info")}</div></div><span class="ac-badge">Security</span></div>`});
+        }
+      });
+    }
+    rows.sort((a,b)=>b.time-a.time);
+    el("acTimeline").innerHTML=rows.slice(0,100).map(x=>x.html).join("")||'<div class="ac-muted">No enabled activity history has been saved for this device in the last 7 days.</div>';
   };
   const collectUsage=async()=>{
     const id=el("acDevice").value;if(!id)return;
