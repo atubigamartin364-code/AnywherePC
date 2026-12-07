@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import com.getcapacitor.*;
+import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
 
 @CapacitorPlugin(name = "StudyAlarms")
