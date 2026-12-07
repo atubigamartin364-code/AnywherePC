@@ -26,7 +26,7 @@ const groups = [
     ["location_history","Location history","Separate location permission, sharing controls and recovery service."]
   ]}
 ];
-const implemented = new Set(["app_usage","screen_time","device_health","connection_events","account_security"]);
+const implemented = new Set(["app_usage","screen_time","device_health","connection_events"]);
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDuration = ms => {
   const minutes=Math.max(0,Math.round(Number(ms||0)/60000));
@@ -143,17 +143,29 @@ export function initActivityCentre(client) {
       if(error)throw error;
     }
   };
+  const cleanupExpiredHistory=async(user,id)=>{
+    const key="apcActivityRetention:"+user.id+":"+id;
+    try{const last=Number(localStorage.getItem(key)||0);if(Date.now()-last<86400000)return;}catch(_){}
+    const cutoff=new Date(Date.now()-7*86400000).toISOString();
+    const {error}=await client.from("device_activity_events").delete().eq("user_id",user.id).eq("device_id",id).lt("created_at",cutoff);
+    if(error)throw error;
+    const {error:syncError}=await client.from("device_sync_items").delete().eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").lt("created_at",cutoff);
+    if(syncError)throw syncError;
+    try{localStorage.setItem(key,String(Date.now()));}catch(_){}
+  };
   const renderTimeline=async()=>{
     const id=el("acDevice").value;if(!id)return;
     const user=await getUser();
-    const {data,error}=await client.from("device_activity_events").select("id,category,event_type,app_name,app_package,resource_title,started_at,ended_at,duration_ms,source,metadata").eq("user_id",user.id).eq("device_id",id).order("started_at",{ascending:false}).limit(100);
+    await cleanupExpiredHistory(user,id);
+    const cutoff=new Date(Date.now()-7*86400000).toISOString();
+    const {data,error}=await client.from("device_activity_events").select("id,category,event_type,app_name,app_package,resource_title,started_at,ended_at,duration_ms,source,metadata").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("started_at",{ascending:false}).limit(100);
     if(error)throw error;
     const rows=(data||[]).map(ev=>{
       const label=ev.app_name||ev.resource_title||String(ev.event_type||"Activity").replaceAll("_"," ");
       const detail=[ev.category.replaceAll("_"," "),stamp(ev.started_at),ev.duration_ms?fmtDuration(ev.duration_ms):""].filter(Boolean).join(" · ");
       return `<div class="ac-event"><div><b>${esc(label)}</b><div class="ac-muted">${esc(detail)} · ${esc(ev.source||"device")}</div></div><span class="ac-badge">${esc(ev.category.replaceAll("_"," "))}</span></div>`;
     });
-    const {data:sync,error:syncError}=await client.from("device_sync_items").select("title,metadata,created_at").eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").order("created_at",{ascending:false}).limit(7);
+    const {data:sync,error:syncError}=await client.from("device_sync_items").select("title,metadata,created_at").eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(7);
     if(!syncError)(sync||[]).forEach(item=>{
       const apps=Array.isArray(item.metadata?.apps)?item.metadata.apps:[];
       rows.push(`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · 7-day summary</div></div><span class="ac-badge">Windows summary</span></div>`);
