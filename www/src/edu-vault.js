@@ -163,7 +163,12 @@ export function initEduVault(client) {
       const tokens=[...new Set(normaliseSearch(hints).split(" ").filter(t=>t.length>1))].slice(0,18);
       let q=client.from("edu_resources").select("id,title,institution,country,institution_type,programme,level,course_code,subject,academic_year,semester,exam_type,resource_type,description,source_url,storage_path,mime_type,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(1000);
       const {data,error}=await q;if(error)throw error;
-      const rows=data||[];
+      const selectedLevel=status("evLevel").value;
+      const selectedLevelNumber=(selectedLevel.match(/\d+/)||[])[0];
+      const selectedType=status("evType").value;
+      let rows=data||[];
+      if(selectedLevelNumber) rows=rows.filter(row=>new RegExp("\\b"+selectedLevelNumber+"\\b").test(String(row.level||"")));
+      if(selectedType) rows=rows.filter(row=>row.resource_type===selectedType);
       if(!rows.length){
         status("evResults").innerHTML='<div class="ev-empty">There are no approved papers in the shared archive yet. Try the AI tutor’s wider web search, or contribute a paper you are authorised to share.</div>';
         status("evArchiveStatus").textContent="No approved archive records are available yet.";
