@@ -1,14 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "AnywherePC Tab Session",
-  "version": "1.0.0",
-  "description": "Save and restore your open browser tabs across Chrome devices using Chrome Sync.",
+  "name": "AnywherePC Tab Session & Web History",
+  "version": "1.1.0",
+  "description": "Save open tabs across Chrome devices and optionally record future browsing visits locally.",
   "permissions": [
     "tabs",
-    "storage"
+    "storage",
+    "history"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "AnywherePC Tab Session"
-  }
+    "default_title": "AnywherePC Tab Session & Web History"
+  },
+  "incognito": "not_allowed"
 }
