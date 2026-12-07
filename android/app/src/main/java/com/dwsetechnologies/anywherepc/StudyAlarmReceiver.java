@@ -19,5 +19,16 @@ public final class StudyAlarmReceiver extends BroadcastReceiver {
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(context,CHANNEL):new Notification.Builder(context);
         Notification n=b.setSmallIcon(context.getApplicationInfo().icon).setContentTitle("AnywherePC reminder").setContentText(title).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER).build();
         try{nm.notify(("anywherepc-"+intent.getStringExtra("id")).hashCode(),n);}catch(SecurityException ignored){}
+        String id=intent.getStringExtra("id");
+        if(id!=null){
+            android.content.SharedPreferences prefs=context.getSharedPreferences("anywherepc_study_alarms",Context.MODE_PRIVATE);
+            String saved=prefs.getString(id,null);
+            if(saved!=null){String[] parts=saved.split("\\n",-1);if(parts.length>=3){
+                try{long old=Long.parseLong(parts[1]);long step="daily".equals(parts[2])?86400000L:("weekly".equals(parts[2])?604800000L:0L);
+                    if(step>0){long next=old+step; prefs.edit().putString(id,parts[0]+"\\n"+next+"\\n"+parts[2]).apply();StudyAlarmPlugin.scheduleAlarm(context,id,parts[0],next);}
+                    else prefs.edit().remove(id).apply();
+                }catch(NumberFormatException ignored){}
+            }else prefs.edit().remove(id).apply();}}
+        }
     }
 }
