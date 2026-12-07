@@ -3,6 +3,7 @@ import { initCloudStorage } from "./cloud-storage.js";
 import { initRemoteStreaming } from "./remote-stream.js";
 import { initStudyCenter } from "./study-center.js";
 import { initEduVault } from "./edu-vault.js";
+import { initAITSupport } from "./ai-it-assistant.js";
 import { initActivityCentre } from "./activity-centre.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -654,7 +655,7 @@ function ensureDashboardNavigation() {
       '<div class="menu-caption">Command centre</div><a href="#apcOverview"><span class="menu-icon">▦</span>Overview & device status</a><a href="#deviceList"><span class="menu-icon">▣</span>My devices</a>'+
       '<div class="menu-caption">Device management</div><a href="#apcFeatureCenters"><span class="menu-icon">⌖</span>Location & security</a><a href="#apcFeatureCenters"><span class="menu-icon">⚡</span>Device commands</a><a href="#anywherepcPairing"><span class="menu-icon">♧</span>Sharing & invitations</a>'+
       '<div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
-      '<div class="menu-caption">Learning & remote access</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
+      '<div class="menu-caption">Support & intelligence</div><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
     const searchPanel=document.getElementById("apcGlobalSearch");
     if(searchPanel){searchPanel.classList.add("apc-menu-search");menu.insertBefore(searchPanel,menu.children[1]||null);}
@@ -680,7 +681,7 @@ function ensureDashboardNavigation() {
 }
 function showDashboardFeature(targetId){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
- const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];
+ const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];
  roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));
  const topline=dashboard.querySelector(":scope > .topline");
  const stats=dashboard.querySelector(":scope > .stats");
@@ -769,7 +770,7 @@ async function ensureNativeDeviceMonitoring() {
 function startDashboard() {
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   show("dashboard");
-  ["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
+  ["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
   $("logout").classList.remove("hidden");
   $("headerLogin").classList.add("hidden");
 
@@ -781,6 +782,7 @@ function startDashboard() {
       ["Remote screen sharing", () => initRemoteStreaming(client)],
       ["Study center", () => initStudyCenter(client)],
       ["EduVault", () => initEduVault(client)],
+      ["AI IT Assistant", () => initAITSupport(client)],
       ["Device tools", ensureFeatureCenters],
       ["Activity Centre", () => initActivityCentre(client)],
       ["Device pairing", ensurePairingPanel],
@@ -790,7 +792,7 @@ function startDashboard() {
     for (const [name, initialize] of modules) {
       try {
         Promise.resolve(initialize()).then(() => {
-          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "Device tools":"apcFeatureCenters", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
+          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Device tools":"apcFeatureCenters", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
           if (featureId) document.getElementById(featureId)?.classList.add("apc-view-hidden");
         }).catch(error => console.error("AnywherePC feature failed to initialize:", name, error));
       } catch (error) {
