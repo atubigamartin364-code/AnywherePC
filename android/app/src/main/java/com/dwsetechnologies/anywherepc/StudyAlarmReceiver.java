@@ -25,7 +25,7 @@ public final class StudyAlarmReceiver extends BroadcastReceiver {
             String saved=prefs.getString(id,null);
             if(saved!=null){String[] parts=saved.split("\\n",-1);if(parts.length>=3){
                 try{long old=Long.parseLong(parts[1]);long step="daily".equals(parts[2])?86400000L:("weekly".equals(parts[2])?604800000L:0L);
-                    if(step>0){long next=old+step; prefs.edit().putString(id,parts[0]+"\\n"+next+"\\n"+parts[2]).apply();StudyAlarmPlugin.scheduleAlarm(context,id,parts[0],next);}
+                    if(step>0){long next=old+step; prefs.edit().putString(id,parts[0]+"\n"+next+"\n"+parts[2]).apply();StudyAlarmPlugin.scheduleAlarm(context,id,parts[0],next);}
                     else prefs.edit().remove(id).apply();
                 }catch(NumberFormatException ignored){}
             }else prefs.edit().remove(id).apply();}}
