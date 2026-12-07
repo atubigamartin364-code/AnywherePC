@@ -23,6 +23,7 @@ public class DeviceMonitoringService extends Service {
     private volatile boolean sending = false;
     private static volatile String state = "stopped";
     private Runnable ticker;
+    private ConnectivityManager.NetworkCallback networkCallback;
 
     public static String getState() { return state; }
 
@@ -66,6 +67,7 @@ public class DeviceMonitoringService extends Service {
             if (!running) {
                 running = true;
                 state = "running";
+                watchConnectivity();
                 ticker = new Runnable() {
                     @Override public void run() {
                         if (!running) return;
@@ -82,6 +84,46 @@ public class DeviceMonitoringService extends Service {
             stopSelf();
         }
         return START_STICKY;
+    }
+
+
+    /** Wake the heartbeat promptly when connectivity returns instead of waiting for the next minute tick. */
+    private void watchConnectivity() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || networkCallback != null) return;
+        ConnectivityManager manager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (manager == null) return;
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network network) {
+                handler.post(() -> {
+                    if (!running) return;
+                    state = "running";
+                    sendHeartbeat();
+                });
+            }
+            @Override public void onLost(Network network) {
+                handler.post(() -> {
+                    if (running) state = "waiting_for_network";
+                });
+            }
+        };
+        try {
+            manager.registerDefaultNetworkCallback(networkCallback);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Network callback unavailable; periodic heartbeat retry remains active.", error);
+            networkCallback = null;
+        }
+    }
+
+    private void unregisterConnectivity() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || networkCallback == null) return;
+        try {
+            ConnectivityManager manager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (manager != null) manager.unregisterNetworkCallback(networkCallback);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Could not unregister network callback.", error);
+        } finally {
+            networkCallback = null;
+        }
     }
 
     private Notification notification() {
@@ -318,6 +360,7 @@ public class DeviceMonitoringService extends Service {
         running = false;
         if (ticker != null) handler.removeCallbacks(ticker);
         state = "stopped";
+        unregisterConnectivity();
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
         else stopForeground(true);
     }
