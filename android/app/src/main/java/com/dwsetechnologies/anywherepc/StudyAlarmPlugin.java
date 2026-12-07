@@ -1,5 +1,7 @@
 package com.dwsetechnologies.anywherepc;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -11,6 +13,14 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "StudyAlarms")
 public class StudyAlarmPlugin extends Plugin {
+    @PluginMethod public void requestNotifications(PluginCall call) {
+        if(Build.VERSION.SDK_INT<33 || getContext().checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED){
+            JSObject out=new JSObject();out.put("granted",true);call.resolve(out);return;
+        }
+        getActivity().runOnUiThread(()->getActivity().requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},9151));
+        JSObject out=new JSObject();out.put("requested",true);call.resolve(out);
+    }
+
     @PluginMethod public void schedule(PluginCall call) {
         String id=call.getString("id"), title=call.getString("title");
         Long at=call.getLong("at");
