@@ -114,6 +114,17 @@ public class DeviceLocationPlugin extends Plugin {
             body.put("latitude", location.getLatitude());
             body.put("longitude", location.getLongitude());
             body.put("accuracy_m", location.hasAccuracy() ? location.getAccuracy() : JSONObject.NULL);
+            try {
+                Geocoder geocoder = new Geocoder(getContext(), java.util.Locale.getDefault());
+                java.util.List<android.location.Address> addresses = geocoder.getFromLocation(location.getLatitude(), location.getLongitude(), 1);
+                if (addresses != null && !addresses.isEmpty()) {
+                    android.location.Address a = addresses.get(0);
+                    java.util.LinkedHashSet<String> parts = new java.util.LinkedHashSet<>();
+                    String[] candidates = {a.getSubLocality(), a.getLocality(), a.getSubAdminArea(), a.getAdminArea(), a.getCountryName()};
+                    for (String part : candidates) if (part != null && !part.trim().isEmpty()) parts.add(part.trim());
+                    if (!parts.isEmpty()) body.put("area_name", android.text.TextUtils.join(", ", parts));
+                }
+            } catch (Exception geocodeError) { android.util.Log.d("AnywherePCLocation", "Area-name lookup unavailable."); }
             byte[] bytes = body.toString().getBytes("UTF-8");
             connection.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out = connection.getOutputStream()) { out.write(bytes); }
