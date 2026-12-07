@@ -62,7 +62,7 @@ public final class StudyAlarmReceiver extends BroadcastReceiver {
 
             if (interval > 0) {
                 long nextTime = oldTime + interval;
-                prefs.edit().putString(alarmId, parts[0] + "\\n" + nextTime + "\\n" + parts[2]).apply();
+                prefs.edit().putString(alarmId, parts[0] + "\n" + nextTime + "\n" + parts[2]).apply();
                 StudyAlarmPlugin.scheduleAlarm(context, alarmId, parts[0], nextTime);
             } else {
                 prefs.edit().remove(alarmId).apply();
