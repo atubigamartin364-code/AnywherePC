@@ -92,7 +92,7 @@ public class DeviceAdminActionActivity extends Activity {
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("apikey", credentials.getString("anon_key"));
-            connection.setRequestProperty("Authorization", "Bearer " + credentials.getString("device_token"));
+            connection.setRequestProperty("x-device-token", credentials.getString("device_token"));
 
             JSONObject body = new JSONObject();
             body.put("device_id", credentials.getString("device_id"));
