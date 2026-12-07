@@ -11,7 +11,7 @@
 - BLE publish and encounter operations are queued for retry when offline. Beacon publication timestamps and encounter timestamps are preserved so delayed reports are labelled correctly.
 - Owner dashboard shows location history, readable area name, map links, GPS accuracy, readable area names, delayed/offline labels, and Bluetooth encounter history. BLE encounters without coordinates are explicitly described as proximity-only.
 - Android manifest and Capacitor registration include runtime permissions and foreground-service types for supported Android versions.
-- Edge Function `device-location-report` is ACTIVE (version 7). It authenticates the per-device token, validates coordinates and capture timestamps, and distinguishes delayed offline reports.
+- Edge Function `device-location-report` is ACTIVE (version 8). It preserves the original GPS capture timestamp and resolved area name for delayed/offline uploads, validates timestamp and accuracy ranges, and records token last-use time. It authenticates the per-device token, validates coordinates and capture timestamps, and distinguishes delayed offline reports.
 - Edge Function `device-ble-recovery` is ACTIVE (version 6). It authenticates per-device tokens, registers expiring random beacon hashes, records matched encounters, preserves original detection time, and purges expired beacon mappings opportunistically.
 - RLS remains enabled on location and BLE tables. Beacon writes and device reports are handled through token-authenticated Edge Functions.
 
