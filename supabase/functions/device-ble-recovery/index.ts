@@ -10,7 +10,6 @@ Deno.serve(async(req)=>{
   const url=Deno.env.get("SUPABASE_URL"),secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("ANYWHEREPC_SECRET_KEY");
   if(!url||!secret)return reply({error:"Server configuration missing"},500);
   const admin=createClient(url,secret);
-  await admin.from("device_ble_beacons").delete().lt("expires_at",new Date().toISOString());
   const body=await req.json(),deviceId=String(body.device_id||""),action=String(body.action||"");
   if(!deviceId||!["publish","encounter"].includes(action))return reply({error:"Device ID and valid action required"},400);
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(authorization.slice(7)));
