@@ -582,6 +582,9 @@ function ensureDashboardNavigation() {
       '<div class="menu-caption">Work continuity</div><a href="#apcFeatureCenters"><span class="menu-icon">◷</span>Activity & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
       '<div class="menu-caption">Learning & remote access</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
+    const searchPanel=document.getElementById("apcGlobalSearch");
+    if(searchPanel){searchPanel.classList.add("apc-menu-search");menu.append(searchPanel);}
+
     document.body.append(menu);
     menu.querySelector("#apcMenuClose").onclick=closeAnywherePCMenu;
     menu.querySelector("#apcMenuSettings").onclick=()=>{closeAnywherePCMenu();openAnywherePCSettings()};
