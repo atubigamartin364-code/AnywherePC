@@ -15,11 +15,18 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "StudyAlarms")
 public class StudyAlarmPlugin extends Plugin {
     @PluginMethod public void requestNotifications(PluginCall call) {
-        if(Build.VERSION.SDK_INT<33 || getContext().checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED){
+        if(Build.VERSION.SDK_INT<33 || hasPermission("notifications")){
             JSObject out=new JSObject();out.put("granted",true);call.resolve(out);return;
         }
-        getActivity().runOnUiThread(()->getActivity().requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},9151));
-        JSObject out=new JSObject();out.put("requested",true);call.resolve(out);
+        requestPermissionForAliases(new String[]{"notifications"},call,"notificationPermissionCallback");
+    }
+
+    @PermissionCallback private void notificationPermissionCallback(PluginCall call) {
+        JSObject out=new JSObject();
+        boolean granted=Build.VERSION.SDK_INT<33 || hasPermission("notifications");
+        out.put("granted",granted);
+        out.put("state",granted?"granted":"denied");
+        call.resolve(out);
     }
 
     @PluginMethod public void schedule(PluginCall call) {
