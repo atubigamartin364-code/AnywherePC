@@ -95,6 +95,35 @@ Deno.serve(async (req: Request) => {
           tools: [{ google_search: {} }],
         }),
       });
+      // If Gemini is configured but unavailable, fall back to the configured OpenAI provider.
+      if (!response.ok && openaiKey) {
+        const geminiFailure = await response.clone().json().catch(() => ({}));
+        console.error("Gemini tutor provider unavailable; trying OpenAI", JSON.stringify({
+          status: response.status,
+          code: geminiFailure?.error?.status || geminiFailure?.error?.code || null,
+        }));
+        provider = "OpenAI";
+        model = Deno.env.get("EDU_AI_MODEL") || "gpt-6.2-sol";
+        const input = clean.map((m: any) => ({
+          role: m.role === "model" ? "assistant" : "user",
+          content: [{ type: "input_text", text: m.content }],
+        }));
+        response = await fetch("https://api.openai.com/v1/responses", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + openaiKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            instructions: tutorInstructions,
+            input,
+            max_output_tokens: 2048,
+            store: false,
+            tools: [{ type: "web_search" }],
+          }),
+        });
+      }
     } else {
       provider = "OpenAI";
       model = Deno.env.get("EDU_AI_MODEL") || "gpt-6.2-sol";
