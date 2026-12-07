@@ -142,7 +142,7 @@ function renderList() {
 }
 async function deleteRegisteredDevice(deviceId) {
  const row=devices.find(d=>String(d.id)===String(deviceId)); if(!row)return;
- if(!confirm("Delete the AnywherePC registration for "+(row.device_name||row.id)+"? This does not erase or factory-reset the physical device."))return;
+ if(!confirm("Delete "+(row.device_name||row.id)+" and its associated AnywherePC cloud records (including telemetry, location history, commands and activity history)? This does NOT erase or factory-reset the physical phone or computer."))return;
  try { const {data:{user},error:userError}=await client.auth.getUser(); if(userError)throw userError; if(!user)throw new Error("Your session has expired. Sign in again.");
   const {data,error}=await client.from("device_records").delete().eq("id",deviceId).eq("user_id",user.id).select("id");
   if(error)throw error; if(!data||data.length!==1)throw new Error("No registration was deleted. Check account ownership and permissions.");
