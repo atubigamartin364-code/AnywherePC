@@ -312,7 +312,7 @@ def main():
     SUPABASE_KEY = (SUPABASE_KEY or config.get('supabase_anon_key') or '').strip()
     while not valid_supabase_key(SUPABASE_KEY):
         print('The saved key is missing or invalid. Use the sb_publishable_ key or legacy anon JWT.')
-        SUPABASE_KEY = getpass.getpass('Supabase public/anon key: ').strip()
+        SUPABASE_KEY = input('Supabase public/anon key (input is visible): ').strip()
 
     DEVICE_ID = (DEVICE_ID or config.get('device_id') or '').strip()
     while not valid_device_uuid(DEVICE_ID):
