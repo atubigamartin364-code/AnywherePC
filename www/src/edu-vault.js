@@ -516,7 +516,7 @@ Please try one of these:
           if(typeof detail?.code==="string")failureCode=detail.code;
         }
       }catch(_ignored){}
-      const providerUnavailable=/503|502|429|not configured|failed to send|network|fetch|edge function|quota|credit|insufficient|api error|provider|rate.?limit/i.test(message);
+      const providerUnavailable=/500|503|502|429|not configured|failed to send|network|fetch|edge function|quota|credit|insufficient|api error|provider|rate.?limit|could not process that request/i.test(message);
       if(providerUnavailable){
         const answer=offlineStudyAnswer(contextualQuestion,context);
         chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
