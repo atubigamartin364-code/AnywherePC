@@ -184,13 +184,18 @@ export function initEduVault(client) {
   status("evReset").onclick=()=>{["evSearch","evInstitution","evProgramme","evYear"].forEach(id=>status(id).value="");status("evCountry").value="";status("evType").value="";searchArchive();};
 
   function formatTutorText(value){
-    const inline=s=>esc(s).replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>").replace(/\\x60([^\\x60]+)\\x60/g,"<code>$1</code>").replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    const lines=String(value||"").split(/\\r?\\n/);let out="",paragraph=[],listType="";
+    const inline=s=>esc(s)
+      .replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>")
+      .replace(/\*(.+?)\*/g,"<em>$1</em>")
+      .replace(/\x60([^\x60]+)\x60/g,"<code>$1</code>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    const lines=String(value||"").split(/\r?\n/);
+    let out="",paragraph=[],listType="";
     const flush=()=>{if(paragraph.length){out+="<p>"+paragraph.map(inline).join("<br>")+"</p>";paragraph=[];}};
     const closeList=()=>{if(listType){out+="</"+listType+">";listType="";}};
     for(const line of lines){
       const t=line.trim();if(!t){flush();closeList();continue;}
-      const heading=t.match(/^(#{1,3})\\s+(.+)/),bullet=t.match(/^[-•*]\\s+(.+)/),numbered=t.match(/^\\d+[.)]\\s+(.+)/);
+      const heading=t.match(/^(#{1,3})\s+(.+)/),bullet=t.match(/^[-•*]\s+(.+)/),numbered=t.match(/^\d+[.)]\s+(.+)/);
       if(heading){flush();closeList();const level=Math.min(4,heading[1].length+1);out+="<h"+level+">"+inline(heading[2])+"</h"+level+">";}
       else if(bullet||numbered){flush();const tag=numbered?"ol":"ul";if(listType!==tag){closeList();listType=tag;out+="<"+tag+">";}out+="<li>"+inline((bullet||numbered)[1])+"</li>";}
       else{closeList();paragraph.push(t);}
