@@ -7,8 +7,8 @@ export function initRemoteFiles(client) {
   panel.innerHTML = `
     <h2>Secure File Transfer</h2>
     <p>Transfer files between participants in an approved active session.</p>
-    <input id="apcFileSession" placeholder="Active session UUID"
-      style="width:100%;padding:12px;margin:8px 0">
+    <select id="apcFileSession" aria-label="Approved active remote session" style="width:100%;padding:12px;margin:8px 0;background:#061d34;color:#f2f8ff;border:1px solid #39729b;border-radius:10px"><option value="">Loading approved active sessions…</option></select>
+    <button id="apcRefreshSessions" class="secondary" type="button">Refresh sessions</button>
     <input id="apcFileInput" type="file" style="display:block;margin:12px 0">
     <button id="apcUploadFile">Upload file</button>
     <button id="apcRefreshFiles">Refresh files</button>
