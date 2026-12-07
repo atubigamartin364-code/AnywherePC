@@ -156,8 +156,8 @@ public class DeviceRecoveryService extends Service {
       if(advertiser==null)return;
       if(advertiseCallback!=null){try{advertiser.stopAdvertising(advertiseCallback);}catch(Exception ignored){}}
       byte[] raw=new byte[16];new java.security.SecureRandom().nextBytes(raw);beaconHash=hex(raw);
-      JSONObject body=new JSONObject();body.put("action","publish");body.put("device_id",deviceId);body.put("beacon_hash",beaconHash);body.put("ttl_minutes",1440);
-      post("/functions/v1/device-ble-recovery",body);
+      JSONObject body=new JSONObject();body.put("action","publish");body.put("device_id",deviceId);body.put("beacon_hash",beaconHash);body.put("ttl_minutes",1440);body.put("published_at",utcStamp(System.currentTimeMillis()));
+      queueBleOperation(body);
       AdvertiseSettings settings=new AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_POWER)
         .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW).setConnectable(true).setTimeout(0).build();
       // Keep the 128-bit service UUID in the primary packet and put the 16-byte
