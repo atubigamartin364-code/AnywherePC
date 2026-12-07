@@ -1,4 +1,12 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AnywherePC Tab Session</title><style>
-body{font:14px system-ui;width:310px;padding:14px;background:#0b1526;color:#edf4ff}h2{margin:0 0 8px}p{color:#9aacc6;line-height:1.45;font-size:12px}button{display:block;width:100%;margin:8px 0;padding:10px;border:0;border-radius:8px;background:#58dfae;color:#062117;font-weight:700;cursor:pointer}.secondary{background:#2a3e5d;color:#edf4ff}#status{white-space:pre-wrap;color:#58dfae;margin-top:10px}
-</style></head><body><h2>AnywherePC Tab Session</h2><p>Save open tab URLs to Chrome Sync and restore them on another Chrome device signed into the same Google account.</p><button id="save">Save all open tabs</button><button id="restore">Restore saved tabs</button><button id="export" class="secondary">Export session JSON</button><button id="import" class="secondary">Import session JSON</button><input id="file" type="file" accept="application/json" hidden><div id="status" role="status"></div><script src="popup.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AnywherePC Companion</title><style>
+body{font:14px system-ui;width:320px;padding:14px;background:linear-gradient(145deg,#06153d,#092c70);color:#edf4ff}h2{margin:0 0 8px}h3{font-size:14px;margin:14px 0 6px}p{color:#b9cbea;line-height:1.45;font-size:12px}button{display:block;width:100%;margin:7px 0;padding:10px;border:1px solid #4c80cf;border-radius:8px;background:#17458e;color:#fff;font-weight:650;cursor:pointer}.secondary{background:#1c3155}.row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-block:1px solid #31518c}#status{white-space:pre-wrap;color:#72e8bd;margin-top:10px;min-height:18px}
+</style></head><body>
+<h2>AnywherePC Companion</h2>
+<h3>Cross-device tab session</h3><p>Save and restore open tab URLs using Chrome Sync. Login cookies and passwords are never copied.</p>
+<button id="save">Save all open tabs</button><button id="restore">Restore saved tabs</button><button id="export" class="secondary">Export session JSON</button><button id="import" class="secondary">Import session JSON</button><input id="file" type="file" accept="application/json" hidden>
+<h3>Optional web browsing history</h3><p>Records future HTTP/HTTPS visits in this browser only. Disabled by default; not uploaded to AnywherePC.</p>
+<div class="row"><span>Enable local history</span><input id="historyEnabled" type="checkbox" aria-label="Enable local web history"></div>
+<p id="historyCount">0 saved visits · 7-day retention</p>
+<button id="exportHistory" class="secondary">Export history JSON</button><button id="clearHistory" class="secondary">Clear saved history</button>
+<div id="status" role="status" aria-live="polite"></div><script src="popup.js"></script></body></html>
