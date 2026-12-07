@@ -30,11 +30,11 @@ public class DeviceRecoveryPlugin extends Plugin {
   launch(call,location,ble,encounterLocation);
  }
  @PermissionCallback private void recoveryPermissionCallback(PluginCall call){
-  boolean location=call.getBoolean("locationEnabled",false),ble=call.getBoolean("bleEnabled",false);
-  if(location&&!hasPermission("fine")&&!hasPermission("coarse")){call.reject("Location permission denied.");return;}
+  boolean location=call.getBoolean("locationEnabled",false),ble=call.getBoolean("bleEnabled",false),encounterLocation=call.getBoolean("encounterLocationEnabled",false);
+  if((location||encounterLocation)&&!hasPermission("fine")&&!hasPermission("coarse")){call.reject("Location permission denied.");return;}
   if(ble&&Build.VERSION.SDK_INT<31&&!hasPermission("fine")&&!hasPermission("coarse")){call.reject("Android location permission is required by this Android version to scan Bluetooth devices; location sharing remains disabled.");return;}
   if(ble&&Build.VERSION.SDK_INT>=31&&(!hasPermission("scan")||!hasPermission("advertise")||!hasPermission("connect"))){call.reject("Bluetooth permission denied.");return;}
-  launch(call,location,ble);
+  launch(call,location,ble,encounterLocation);
  }
  private void launch(PluginCall call,boolean location,boolean ble,boolean encounterLocation){
   try{
