@@ -128,7 +128,7 @@ public class DeviceRecoveryService extends Service {
         seenBeacons.put(observed,now);
         if(seenBeacons.size()>500)seenBeacons.clear();
         JSONObject body=new JSONObject();
-        try{body.put("action","encounter");body.put("device_id",deviceId);body.put("beacon_hash",observed);body.put("rssi",result.getRssi());body.put("detected_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).format(new java.util.Date(now)));}
+        try{body.put("action","encounter");body.put("device_id",deviceId);body.put("beacon_hash",observed);body.put("rssi",result.getRssi());body.put("detected_at",utcStamp(now));}
         catch(Exception ignored){return;}
         queueBleOperation(body);
       }
@@ -144,7 +144,7 @@ public class DeviceRecoveryService extends Service {
       if(advertiser==null)return;
       if(advertiseCallback!=null){try{advertiser.stopAdvertising(advertiseCallback);}catch(Exception ignored){}}
       byte[] raw=new byte[16];new java.security.SecureRandom().nextBytes(raw);beaconHash=hex(raw);
-      JSONObject body=new JSONObject();body.put("action","publish");body.put("device_id",deviceId);body.put("beacon_hash",beaconHash);body.put("ttl_minutes",3);
+      JSONObject body=new JSONObject();body.put("action","publish");body.put("device_id",deviceId);body.put("beacon_hash",beaconHash);body.put("ttl_minutes",1440);
       post("/functions/v1/device-ble-recovery",body);
       AdvertiseSettings settings=new AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_POWER)
         .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW).setConnectable(false).setTimeout(0).build();
@@ -212,6 +212,7 @@ public class DeviceRecoveryService extends Service {
       return true;
     }catch(Exception e){return false;}finally{if(c!=null)c.disconnect();}
   }
+  private static String utcStamp(long millis){java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US);f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));return f.format(new java.util.Date(millis));}
   private static String hex(byte[] a){StringBuilder s=new StringBuilder();for(byte b:a)s.append(String.format(java.util.Locale.US,"%02x",b&255));return s.toString();}
   private void stopRecovery(){
     running=false;if(rotateTask!=null)handler.removeCallbacks(rotateTask);if(flushTask!=null)handler.removeCallbacks(flushTask);
