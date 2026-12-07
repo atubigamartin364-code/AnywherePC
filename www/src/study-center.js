@@ -74,7 +74,7 @@ export function initStudyCenter(client) {
     if(error)throw error;
     const list=el("apcReminderList");list.innerHTML="";
     if(!data?.length){list.innerHTML='<div class="study-empty">No study alarms or deadlines yet.</div>';return;}
-    if(Capacitor.isNativePlatform()) { for (const item of data||[]) { const m=item.metadata||{}; if(!m.completed_at && m.alarm_at && new Date(m.alarm_at).getTime()>Date.now()) { try { await NativeStudyAlarms.schedule({id:String(item.id),title:item.title,at:new Date(m.alarm_at).getTime()}); } catch(e) { el("apcReminderStatus").textContent="Native alarm setup: "+(e.message||e); } } } }
+    if(Capacitor.isNativePlatform()) { for (const item of data||[]) { const m=item.metadata||{}; if(!m.completed_at && m.alarm_at && new Date(m.alarm_at).getTime()>Date.now()) { try { await NativeStudyAlarms.schedule({id:String(item.id),title:item.title,at:new Date(m.alarm_at).getTime(),repeat:m.repeat||"none"}); } catch(e) { el("apcReminderStatus").textContent="Native alarm setup: "+(e.message||e); } } } }
     data.forEach(item=>{
       const m=item.metadata||{},row=document.createElement("div");row.className="study-row";
       const info=document.createElement("div");info.innerHTML="<b>"+esc(item.title)+"</b><small>"+esc(m.kind||"Reminder")+" · "+esc(new Date(m.alarm_at).toLocaleString())+" · "+esc(m.repeat||"none")+(m.attached_path?" · File attached":"")+"</small>";
@@ -127,7 +127,7 @@ export function initStudyCenter(client) {
       const user=await userNow(),kind=el("apcReminderType").selectedOptions[0].text,repeat=el("apcReminderRepeat").value,attached_path=el("apcReminderFile").value||null;
       const {data:created,error}=await client.from("device_sync_items").insert({user_id:user.id,item_type:"study_reminder",title,content:null,metadata:{kind,alarm_at:at.toISOString(),repeat,attached_path,completed_at:null}}).select("id").single();
       if(error)throw error;
-      if(Capacitor.isNativePlatform()) await NativeStudyAlarms.schedule({id:String(created.id),title,at:at.getTime()});
+      if(Capacitor.isNativePlatform()) await NativeStudyAlarms.schedule({id:String(created.id),title,at:at.getTime(),repeat});
       el("apcReminderTitle").value="";el("apcReminderStatus").textContent="Reminder saved and synchronised to your account. Enable notifications on each device where you want alerts.";
       await loadReminders();
     }catch(e){el("apcReminderStatus").textContent=e.message;}finally{button.disabled=false;}
