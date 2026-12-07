@@ -137,15 +137,18 @@ export function initEduVault(client) {
   function resourceRelevance(row, queryTerms){
     const values=[row.title,row.institution,row.country,row.institution_type,row.subject,row.course_code,row.programme,row.level,row.academic_year,row.semester,row.exam_type,row.resource_type,row.description].filter(Boolean);
     let hay=normaliseSearch(values.join(" "));
-    const aliases={"tatu":"tamale technical university","tamale":"tatu","kstu":"kumasi technical university","kumasi":"kstu","btech":"bachelor technology","it":"information technology","ict":"information communication technology"};
+    const aliases={"tatu":["tamale","technical","university"],"tamale":["tatu"],"kstu":["kumasi","technical","university"],"kumasi":["kstu"],"btech":["bachelor","technology"],"it":["information","technology"],"ict":["information","communication","technology"]};
     let score=0,matched=0;
+    const words=hay.split(" ");
     for(const term of queryTerms){
-      const t=aliases[term]||term;
-      if(hay.includes(t)){score+=4;matched++;continue;}
-      const words=hay.split(" ");
-      let best=99;
-      for(const w of words){if(w.length>=Math.max(4,t.length-2))best=Math.min(best,editDistance(t,w));}
-      if(best<=1){score+=2;matched++;}else if(best===2&&t.length>=7){score+=1;matched++;}
+      const alternatives=[term,...(aliases[term]||[])];
+      let best=99,exact=false;
+      for(const candidate of alternatives){
+        if(hay.includes(candidate)){exact=true;break;}
+        for(const w of words){if(w.length>=Math.max(3,candidate.length-2))best=Math.min(best,editDistance(candidate,w));}
+      }
+      if(exact){score+=4;matched++;continue;}
+      if(best<=1){score+=2;matched++;}else if(best===2&&term.length>=7){score+=1;matched++;}
     }
     return {score,matched};
   }
