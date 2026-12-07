@@ -35,6 +35,32 @@ public class DeviceMonitoringPlugin extends Plugin {
         }
     }
 
+    /** Resume monitoring only when this installation previously saved credentials and enabled it. */
+    @PluginMethod
+    public void startSavedMonitoring(PluginCall call) {
+        try {
+            if (!DeviceCredentialStore.isMonitoringEnabled(getContext())) {
+                JSObject result = new JSObject();
+                result.put("state", "not_enabled");
+                call.resolve(result);
+                return;
+            }
+            if (DeviceCredentialStore.load(getContext()) == null) {
+                JSObject result = new JSObject();
+                result.put("state", "not_configured");
+                call.resolve(result);
+                return;
+            }
+            Intent intent = new Intent(getContext(), DeviceMonitoringService.class);
+            ContextCompat.startForegroundService(getContext(), intent);
+            JSObject result = new JSObject();
+            result.put("state", "starting");
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Could not resume monitoring: " + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void stopMonitoring(PluginCall call) {
         Intent intent = new Intent(getContext(), DeviceMonitoringService.class).setAction("STOP");
