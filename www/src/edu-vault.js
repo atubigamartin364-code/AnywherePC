@@ -141,12 +141,29 @@ export function initEduVault(client) {
       if(prog)q=q.ilike("programme","%"+prog+"%");
       if(year)q=q.ilike("academic_year","%"+year+"%");
       if(term){
-        const safe=term.replace(/[,%()]/g," ").replace(/\s+/g," ").trim().slice(0,80);
-        if(safe)q=q.or(["title","institution","subject","course_code","programme","level","academic_year"].map(k=>k+".ilike.%"+safe+"%").join(","));
+        // Match each search word against any metadata field. Requiring the entire
+        // typed sentence inside one column misses queries such as
+        // "TaTU BTech critical thinking 2025/2026", where words belong to
+        // institution, programme, subject and academic-year columns.
+        const tokens=term.toLowerCase().replace(/[,%()]/g," ").split(/\s+/).filter(Boolean).slice(0,10);
+        const searchable=["title","institution","country","institution_type","subject","course_code","programme","level","academic_year","semester","exam_type","resource_type","description"];
+        for(const token of tokens){
+          const escaped=token.replace(/[\\%_]/g," ").trim();
+          if(escaped) q=q.or(searchable.map(k=>k+".ilike.%"+escaped+"%").join(","));
+        }
       }
       const {data,error}=await q;if(error)throw error;
       const rows=data||[];
-      if(!rows.length)status("evResults").innerHTML='<div class="ev-empty">No approved matching resources yet. Try broader filters or contribute a permitted paper.</div>';
+      if(!rows.length) {
+        const { count, error: countError } = await client.from("edu_resources")
+          .select("id", { count:"exact", head:true }).eq("status","approved");
+        if(countError) throw countError;
+        status("evResults").innerHTML='<div class="ev-empty">'+
+          (count===0
+            ? 'The approved past-question archive is currently empty. No verified papers have been uploaded and approved yet. You can contribute a paper you are authorised to share; it will appear after review.'
+            : 'No approved resources match these filters. Remove some filters or search using fewer words.')+
+          '</div>';
+      }
       else rows.forEach(row=>status("evResults").appendChild(resourceCard(row)));
       status("evArchiveStatus").textContent=rows.length+" approved resource(s) found. Showing up to 100.";
     }catch(e){status("evArchiveStatus").textContent="Archive search failed: "+e.message;status("evResults").innerHTML='<div class="ev-empty">The archive is temporarily unavailable.</div>';}
