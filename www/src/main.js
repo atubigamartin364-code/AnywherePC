@@ -606,12 +606,59 @@ function showDashboardFeature(targetId){const dashboard=document.getElementById(
 function openAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.add("open");document.getElementById("apcMenuShade")?.classList.add("open");}
 function closeAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.remove("open");document.getElementById("apcMenuShade")?.classList.remove("open");}
 
-async function resumeSavedNativeMonitoring() {
-  if (!isNativeAndroid) return;
+async function ensureNativeDeviceMonitoring() {
+  if (!isNativeAndroid || !client) return;
   try {
-    await NativeMonitoring.startSavedMonitoring();
+    const { data: { user }, error: userError } = await client.auth.getUser();
+    if (userError) throw userError;
+    if (!user) return;
+
+    // Reuse encrypted credentials first. This keeps the existing token and avoids
+    // rotating it on every app launch.
+    const saved = await NativeMonitoring.startSavedMonitoring();
+    if (saved?.state === "starting") return;
+
+    const identity = await NativeMonitoring.getDeviceIdentity();
+    if (!identity?.installation_id) throw new Error("Could not identify this Android installation.");
+    const deviceId = identity.installation_id;
+
+    const { data: existing, error: lookupError } = await client
+      .from("device_records").select("id,user_id")
+      .eq("id", deviceId).maybeSingle();
+    if (lookupError) throw lookupError;
+    if (existing && existing.user_id !== user.id) {
+      throw new Error("This Android installation is already registered to another AnywherePC account. Contact the account owner before changing accounts.");
+    }
+    if (!existing) {
+      const { error: insertError } = await client.from("device_records").insert({
+        id: deviceId,
+        user_id: user.id,
+        device_name: identity.device_name || "Android phone",
+        device_type: "Android",
+        operating_system: "Android",
+        agent_version: "2.1"
+      });
+      if (insertError) throw insertError;
+    }
+
+    const { data: tokenData, error: tokenError } = await client.functions.invoke(
+      "device-agent-token", { body: { device_id: deviceId } }
+    );
+    if (tokenError) throw tokenError;
+    if (!tokenData?.device_token) throw new Error(tokenData?.error || "A device token was not issued.");
+
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !anonKey) throw new Error("App connection configuration is missing.");
+
+    await NativeMonitoring.startMonitoring({
+      deviceId, deviceToken: tokenData.device_token, supabaseUrl, anonKey
+    });
+    console.info("AnywherePC Android monitoring started for installation", deviceId);
+    setTimeout(() => loadDevices(), 5000);
   } catch (error) {
-    console.warn("AnywherePC could not resume saved device monitoring:", error);
+    console.error("AnywherePC automatic Android monitoring setup failed:", error);
+    setError("pageError", "Android monitoring could not start: " + errorText(error));
   }
 }
 
@@ -647,7 +694,7 @@ function startDashboard() {
     }
   }
 
-  resumeSavedNativeMonitoring();
+  ensureNativeDeviceMonitoring();
   loadDevices();
   if (refreshTimer) clearInterval(refreshTimer);
   refreshTimer = setInterval(loadDevices, 15000);
