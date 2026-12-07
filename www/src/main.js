@@ -13,6 +13,7 @@ const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() 
 const $ = (id) => document.getElementById(id);
 let client = null, devices = [], selectedId = null, refreshTimer = null;
 let featureModulesStarted = false;
+let nativeMonitoringSetup = false;
 const metricFields = [
  ["Battery","battery_level","%"],["Charging","charging_status",""],["Battery temperature","battery_temperature","°C"],
  ["CPU usage","cpu_usage_percent","%"],["CPU model","cpu_model",""],["RAM used","used_ram_mb","MB"],["RAM available","available_ram_mb","MB"],["RAM total","total_ram_mb","MB"],
@@ -607,11 +608,12 @@ function openAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.
 function closeAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.remove("open");document.getElementById("apcMenuShade")?.classList.remove("open");}
 
 async function ensureNativeDeviceMonitoring() {
-  if (!isNativeAndroid || !client) return;
+  if (!isNativeAndroid || !client || nativeMonitoringSetup) return;
+  nativeMonitoringSetup = true;
   try {
     const { data: { user }, error: userError } = await client.auth.getUser();
     if (userError) throw userError;
-    if (!user) return;
+    if (!user) { nativeMonitoringSetup = false; return; }
 
     // Reuse encrypted credentials first. This keeps the existing token and avoids
     // rotating it on every app launch.
@@ -657,6 +659,7 @@ async function ensureNativeDeviceMonitoring() {
     console.info("AnywherePC Android monitoring started for installation", deviceId);
     setTimeout(() => loadDevices(), 5000);
   } catch (error) {
+    nativeMonitoringSetup = false;
     console.error("AnywherePC automatic Android monitoring setup failed:", error);
     setError("pageError", "Android monitoring could not start: " + errorText(error));
   }
@@ -815,6 +818,7 @@ $("logout").onclick = async () => {
     } else if (event === "SIGNED_OUT") {
       stopRefresh();
       featureModulesStarted = false;
+      nativeMonitoringSetup = false;
       $("logout").classList.add("hidden");
       $("headerLogin").classList.remove("hidden");
       show("landing");
