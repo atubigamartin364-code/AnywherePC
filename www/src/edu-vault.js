@@ -1,0 +1,214 @@
+const BUCKET = "edu-vault";
+const $ = (root,id) => root.querySelector("#"+id);
+const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const allowed = new Set(["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","image/jpeg","image/png"]);
+const maxBytes = 30 * 1024 * 1024;
+
+export function initEduVault(client) {
+  if (!client || document.getElementById("apcEduVault")) return;
+  const root = document.createElement("section");
+  root.id = "apcEduVault";
+  root.innerHTML = `
+  <style>
+  #apcEduVault{margin:22px 0;color:var(--text);font:inherit}
+  #apcEduVault .ev-shell{border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#13243b,#0d192b);padding:clamp(16px,3vw,26px);box-shadow:0 10px 28px #0002}
+  #apcEduVault .ev-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  #apcEduVault h2{margin:5px 0 7px;font-size:clamp(23px,3vw,31px)}
+  #apcEduVault p{color:var(--muted);line-height:1.6}
+  #apcEduVault .ev-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+  #apcEduVault .ev-tabs button{background:#203653;color:var(--text);border:1px solid #3b5270}
+  #apcEduVault .ev-tabs button.active{background:var(--mint);color:#062117;border-color:var(--mint)}
+  #apcEduVault .ev-panel{border:1px solid var(--line);border-radius:15px;background:#0e1b2d;padding:17px;margin-top:12px}
+  #apcEduVault input,#apcEduVault select,#apcEduVault textarea{width:100%;min-height:44px;padding:11px 13px;margin:5px 0 11px;border-radius:10px;border:1px solid #344966;background:#091626;color:var(--text);font:inherit}
+  #apcEduVault textarea{min-height:92px;resize:vertical}
+  #apcEduVault label{display:block;font-size:12px;color:var(--muted);font-weight:700}
+  #apcEduVault .ev-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  #apcEduVault .ev-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+  #apcEduVault .ev-card{border:1px solid var(--line);border-radius:13px;background:#14243a;padding:15px;min-width:0}
+  #apcEduVault .ev-card h4{margin:0 0 7px;font-size:15px;overflow-wrap:anywhere}
+  #apcEduVault .ev-meta{font-size:12px;color:var(--muted);line-height:1.6}
+  #apcEduVault .ev-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  #apcEduVault .ev-actions button{padding:9px 12px}
+  #apcEduVault .ev-status{font-size:12px;white-space:pre-wrap;color:var(--mint);margin-top:9px;min-height:16px}
+  #apcEduVault .ev-chat{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;margin:12px 0}
+  #apcEduVault .ev-msg{padding:12px 14px;border:1px solid var(--line);border-radius:13px;white-space:pre-wrap;line-height:1.55;max-width:95%;overflow-wrap:anywhere}
+  #apcEduVault .ev-msg.user{align-self:flex-end;background:#173b3a;border-color:#28675a}
+  #apcEduVault .ev-msg.assistant{align-self:flex-start;background:#182a42}
+  #apcEduVault .ev-small{font-size:11px;color:var(--muted)}
+  #apcEduVault .ev-empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;grid-column:1/-1}
+  @media(max-width:760px){#apcEduVault .ev-grid,#apcEduVault .ev-results{grid-template-columns:1fr}}
+  </style>
+  <div class="ev-shell">
+    <div class="eyebrow">DWSE TECHNOLOGIES · LEARNING PLATFORM</div>
+    <div class="ev-head"><div><h2>📚 AnywherePC EduVault</h2><p>Past examination papers, learning resources and an AI tutor — available on Android, Windows and the web.</p></div><span class="pill online">CROSS-DEVICE</span></div>
+    <div class="ev-tabs" role="tablist">
+      <button type="button" class="active" data-tab="archive">Past Questions & Resources</button>
+      <button type="button" data-tab="tutor">Ask the AI Tutor</button>
+      <button type="button" data-tab="contribute">Contribute a Paper</button>
+    </div>
+    <section class="ev-panel" data-panel="archive">
+      <div class="ev-grid">
+        <label>Search papers, subjects or institutions<input id="evSearch" placeholder="e.g. TaTU BTech IT programming 2025/2026"></label>
+        <label>Country<select id="evCountry"><option value="">All countries</option><option>Ghana</option><option>Nigeria</option><option>South Africa</option><option>Kenya</option><option>Other</option></select></label>
+        <label>Resource type<select id="evType"><option value="">All resources</option><option value="past_question">Past questions</option><option value="lecture_note">Lecture notes</option><option value="textbook">Textbooks</option><option value="revision_guide">Revision guides</option><option value="syllabus">Syllabuses</option><option value="other">Other</option></select></label>
+        <label>Institution<input id="evInstitution" placeholder="University / school / exam board"></label>
+        <label>Programme / class<input id="evProgramme" placeholder="BTech IT, SHS, JHS..."></label>
+        <label>Academic year<input id="evYear" placeholder="2025/2026"></label>
+      </div>
+      <div class="ev-actions"><button id="evFind">Search archive</button><button id="evReset" class="secondary">Clear filters</button></div>
+      <div id="evArchiveStatus" class="ev-status" aria-live="polite"></div>
+      <div id="evResults" class="ev-results"><div class="ev-empty">Search the archive to find approved papers and learning materials.</div></div>
+      <p class="ev-small">Only approved resources appear in the shared archive. Student submissions remain private to the uploader until reviewed.</p>
+    </section>
+    <section class="ev-panel hidden" data-panel="tutor">
+      <div class="eyebrow">GENERAL AI · EDUCATION · STEP-BY-STEP TUTORING</div>
+      <h3>Ask anything. Learn at your level.</h3>
+      <p>Ask about mathematics, science, programming, technology, business, writing or general knowledge. Request examples, worked solutions, quizzes or simpler explanations.</p>
+      <div id="evChat" class="ev-chat" aria-live="polite"><div class="ev-msg assistant">Hello! I'm your EduVault AI Tutor. What would you like to learn today?</div></div>
+      <label>Your question<textarea id="evQuestion" maxlength="8000" placeholder="Explain binary conversion step by step, with examples..."></textarea></label>
+      <div class="ev-actions"><button id="evAsk">Ask tutor</button><button id="evClearChat" class="secondary">New conversation</button></div>
+      <div id="evTutorStatus" class="ev-status" aria-live="polite"></div>
+      <p class="ev-small">AI answers can make mistakes. Verify important academic facts with your lecturer or official course materials. AI-generated practice is never labelled as a genuine past paper.</p>
+    </section>
+    <section class="ev-panel hidden" data-panel="contribute">
+      <h3>Share a permitted learning resource</h3>
+      <p>Help students at your institution by contributing examination papers or study materials you are authorised to share. Every submission is checked before appearing publicly.</p>
+      <label>Resource title<input id="evTitle" maxlength="240" placeholder="Principles of Programming — End of Semester"></label>
+      <div class="ev-grid">
+        <label>Institution<input id="evSubmitInstitution" required placeholder="Tamale Technical University"></label>
+        <label>Country<select id="evSubmitCountry"><option>Ghana</option><option>Nigeria</option><option>South Africa</option><option>Kenya</option><option>Other</option></select></label>
+        <label>Institution type<select id="evInstitutionType"><option>University</option><option>Technical University</option><option>Nursing College</option><option>Teacher Training College</option><option>Senior High School</option><option>Junior High School</option><option>Exam Board</option><option>Other</option></select></label>
+        <label>Programme / class<input id="evSubmitProgramme" placeholder="BTech Information Technology"></label>
+        <label>Level / form<input id="evSubmitLevel" placeholder="Level 100 / SHS 2 / JHS 3"></label>
+        <label>Subject / course<input id="evSubmitSubject" placeholder="Principles of Programming"></label>
+        <label>Course code<input id="evCourseCode" placeholder="BIT 113"></label>
+        <label>Academic year<input id="evSubmitYear" placeholder="2025/2026"></label>
+        <label>Semester<select id="evSemester"><option value="">Not specified</option><option>First semester</option><option>Second semester</option><option>Annual</option></select></label>
+        <label>Examination type<select id="evExamType"><option value="">Not specified</option><option>Mid-semester</option><option>End-of-semester</option><option>Resit</option><option>Mock</option><option>BECE</option><option>WASSCE</option><option>Other</option></select></label>
+        <label>Resource category<select id="evSubmitType"><option value="past_question">Past question</option><option value="lecture_note">Lecture note</option><option value="textbook">Textbook</option><option value="revision_guide">Revision guide</option><option value="syllabus">Syllabus</option><option value="other">Other</option></select></label>
+      </div>
+      <label>Description<textarea id="evDescription" maxlength="1200" placeholder="Any useful details about this resource..."></textarea></label>
+      <label>Source URL (optional)<input id="evSourceUrl" type="url" placeholder="https://institution.edu/..."></label>
+      <label>Upload PDF, Word, PowerPoint or image (max 30 MB)<input id="evFile" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png"></label>
+      <label style="display:flex;gap:9px;align-items:flex-start"><input id="evRights" type="checkbox" style="width:auto;min-height:0;margin:3px 0 0"><span>I have permission to share this resource, and it does not contain a leaked, confidential or currently restricted examination.</span></label>
+      <div class="ev-actions"><button id="evSubmit">Submit for review</button></div>
+      <div id="evSubmitStatus" class="ev-status" aria-live="polite"></div>
+    </section>
+  </div>`;
+  const dashboard = document.getElementById("dashboard");
+  dashboard.appendChild(root);
+
+  const status = id => $(root,id);
+  let chat = [];
+  const userNow = async () => {
+    const {data:{user},error} = await client.auth.getUser();
+    if (error) throw error;
+    if (!user) throw new Error("Your session has expired. Sign in again.");
+    return user;
+  };
+  function setTab(name) {
+    root.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+    root.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.panel!==name));
+    if(name==="archive") searchArchive();
+  }
+  root.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
+
+  function resourceCard(row) {
+    const meta=[row.institution,row.programme,row.level,row.subject,row.course_code,row.academic_year,row.semester,row.exam_type].filter(Boolean).join(" · ");
+    const card=document.createElement("article"); card.className="ev-card";
+    const title=document.createElement("h4"); title.textContent=row.title;
+    const info=document.createElement("div"); info.className="ev-meta"; info.textContent=meta || row.resource_type;
+    const desc=document.createElement("p"); desc.textContent=row.description || "";
+    const actions=document.createElement("div"); actions.className="ev-actions";
+    if(row.storage_path){
+      const dl=document.createElement("button");dl.textContent="Download resource";
+      dl.onclick=async()=>{dl.disabled=true;try{const {data,error}=await client.storage.from(BUCKET).download(row.storage_path);if(error)throw error;const u=URL.createObjectURL(data),a=document.createElement("a");a.href=u;a.download=row.title.replace(/[^a-z0-9._-]+/gi,"_")+(row.mime_type==="application/pdf"?".pdf":"");a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}catch(e){status("evArchiveStatus").textContent=e.message;}finally{dl.disabled=false;}};
+      actions.appendChild(dl);
+    }
+    if(row.source_url){const a=document.createElement("a");a.href=row.source_url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent="Open source";a.style.textDecoration="none";actions.appendChild(a);}
+    card.append(title,info,desc,actions);return card;
+  }
+  async function searchArchive(){
+    status("evArchiveStatus").textContent="Searching approved resources...";
+    status("evResults").innerHTML="";
+    try{
+      await userNow();
+      let q=client.from("edu_resources").select("id,title,institution,country,programme,level,course_code,subject,academic_year,semester,exam_type,resource_type,description,source_url,storage_path,mime_type,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(100);
+      const country=status("evCountry").value, type=status("evType").value, inst=status("evInstitution").value.trim(), prog=status("evProgramme").value.trim(), year=status("evYear").value.trim(), term=status("evSearch").value.trim();
+      if(country)q=q.eq("country",country);if(type)q=q.eq("resource_type",type);
+      if(inst)q=q.ilike("institution","%"+inst+"%");
+      if(prog)q=q.ilike("programme","%"+prog+"%");
+      if(year)q=q.ilike("academic_year","%"+year+"%");
+      if(term){
+        const safe=term.replace(/[,%()]/g," ").replace(/\s+/g," ").trim().slice(0,80);
+        if(safe)q=q.or(["title","institution","subject","course_code","programme","level","academic_year"].map(k=>k+".ilike.%"+safe+"%").join(","));
+      }
+      const {data,error}=await q;if(error)throw error;
+      const rows=data||[];
+      if(!rows.length)status("evResults").innerHTML='<div class="ev-empty">No approved matching resources yet. Try broader filters or contribute a permitted paper.</div>';
+      else rows.forEach(row=>status("evResults").appendChild(resourceCard(row)));
+      status("evArchiveStatus").textContent=rows.length+" approved resource(s) found. Showing up to 100.";
+    }catch(e){status("evArchiveStatus").textContent="Archive search failed: "+e.message;status("evResults").innerHTML='<div class="ev-empty">The archive is temporarily unavailable.</div>';}
+  }
+  status("evFind").onclick=searchArchive;
+  status("evSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchArchive();});
+  status("evReset").onclick=()=>{["evSearch","evInstitution","evProgramme","evYear"].forEach(id=>status(id).value="");status("evCountry").value="";status("evType").value="";searchArchive();};
+
+  function addChat(role,text){
+    const item=document.createElement("div");item.className="ev-msg "+role;item.textContent=text;status("evChat").appendChild(item);status("evChat").scrollTop=status("evChat").scrollHeight;
+  }
+  status("evAsk").onclick=async()=>{
+    const question=status("evQuestion").value.trim();if(!question)return;
+    const button=status("evAsk");button.disabled=true;status("evTutorStatus").textContent="Thinking...";
+    addChat("user",question);chat.push({role:"user",content:question});status("evQuestion").value="";
+    try{
+      await userNow();
+      const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)}});
+      if(error)throw error;
+      if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
+      chat.push({role:"assistant",content:data.answer});addChat("assistant",data.answer);status("evTutorStatus").textContent="Answer received.";
+    }catch(e){status("evTutorStatus").textContent=e.message;addChat("assistant","I couldn't reach the AI tutor just now. "+e.message);}
+    finally{button.disabled=false;}
+  };
+  status("evQuestion").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();status("evAsk").click();}});
+  status("evClearChat").onclick=()=>{chat=[];status("evChat").innerHTML="";addChat("assistant","New conversation started. What would you like to learn?");status("evTutorStatus").textContent="";};
+
+  status("evSubmit").onclick=async()=>{
+    const button=status("evSubmit"),out=status("evSubmitStatus");button.disabled=true;out.textContent="Submitting for review...";
+    let uploadedPath=null;
+    try{
+      const user=await userNow(),file=status("evFile").files[0],source=status("evSourceUrl").value.trim();
+      const title=status("evTitle").value.trim(),institution=status("evSubmitInstitution").value.trim();
+      if(!title||!institution)throw new Error("Enter a resource title and institution.");
+      if(!file&&!source)throw new Error("Upload a file or provide a source URL.");
+      if(!status("evRights").checked)throw new Error("Confirm that you have permission to share this material.");
+      if(source&&!/^https:\/\//i.test(source))throw new Error("Source links must use HTTPS.");
+      if(file){
+        if(file.size>maxBytes)throw new Error("File exceeds the 30 MB limit.");
+        if(!allowed.has(file.type))throw new Error("This file type is not supported. Use PDF, Word, PowerPoint, JPG or PNG.");
+        const ext=(file.name.split(".").pop()||"file").toLowerCase().replace(/[^a-z0-9]/g,"");
+        uploadedPath=user.id+"/"+crypto.randomUUID()+"."+ext;
+        const {error}=await client.storage.from(BUCKET).upload(uploadedPath,file,{contentType:file.type,upsert:false});
+        if(error)throw error;
+      }
+      const row={
+        title,institution,country:status("evSubmitCountry").value,institution_type:status("evInstitutionType").value,
+        programme:status("evSubmitProgramme").value.trim()||null,level:status("evSubmitLevel").value.trim()||null,
+        subject:status("evSubmitSubject").value.trim()||null,course_code:status("evCourseCode").value.trim()||null,
+        academic_year:status("evSubmitYear").value.trim()||null,semester:status("evSemester").value||null,
+        exam_type:status("evExamType").value||null,resource_type:status("evSubmitType").value,
+        description:status("evDescription").value.trim()||null,source_url:source||null,storage_path:uploadedPath,
+        mime_type:file?.type||null,file_size_bytes:file?.size||null,uploader_id:user.id,status:"pending"
+      };
+      const {error}=await client.from("edu_resources").insert(row);
+      if(error)throw error;
+      out.textContent="Submitted successfully. It is private to you until a reviewer approves it.";
+      ["evTitle","evSubmitInstitution","evSubmitProgramme","evSubmitLevel","evSubmitSubject","evCourseCode","evSubmitYear","evDescription","evSourceUrl","evFile"].forEach(id=>status(id).value="");
+      status("evRights").checked=false;
+    }catch(e){
+      if(uploadedPath)await client.storage.from(BUCKET).remove([uploadedPath]).catch(()=>{});
+      out.textContent="Submission failed: "+e.message;
+    }finally{button.disabled=false;}
+  };
+  searchArchive();
+}
