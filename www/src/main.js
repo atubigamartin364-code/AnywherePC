@@ -351,7 +351,7 @@ function ensureInvitationPanel() {
     <h3>Incoming Invitations</h3>
     <div id="apcIncoming">Loading invitations...</div>
   `;
-  document.body.appendChild(panel);
+  (document.getElementById("dashboard") || document.querySelector("main") || document.body).appendChild(panel);
 
   const status = panel.querySelector("#apcInviteStatus");
   const incoming = panel.querySelector("#apcIncoming");
