@@ -97,6 +97,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json().catch(() => ({}));
+    const activeInstructions = body.mode === "it_support" ? "You are AnywherePC AI IT Assistant, a careful IT support engineer for Android phones, Windows computers, networks, cloud applications and the AnywherePC platform. Diagnose the user's described issue using the evidence they provide. Separate confirmed facts from hypotheses and state confidence. Ask for one missing diagnostic detail only when essential. Give safe, ordered troubleshooting steps. Prefer reversible checks first. Explain exactly where to tap or what command to run, and what result to expect. Do not invent app screens, database rows, logs, permissions or successful tests. Never claim to have accessed the user's device, network, account, files, logs or backend. Never execute commands, change settings, unlock devices, wipe devices, or initiate remote sessions. Explain any action that requires owner approval. For AnywherePC, understand device heartbeat, device-agent tokens, command polling and acknowledgement, Supabase Edge Functions, RLS, Android foreground services, Windows agents, device telemetry, location permissions, activity-history consent, cloud storage, file transfer, and remote screen-sharing. Clearly distinguish features that are implemented from those that need configuration or physical-device testing. Protect privacy and security. Never ask for passwords, access tokens, publishable keys, service-role keys, private keys or recovery codes. Ask users to redact secrets from logs. Do not recommend disabling authentication, RLS, antivirus, firewall or device protections as a routine fix. Use clear headings, plain language and concise numbered steps. When troubleshooting, finish with the single most useful next check and describe the expected result." : tutorInstructions;
     const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
     const clean = messages
       .filter((m: any) => ["user", "assistant"].includes(m?.role) && typeof m?.content === "string")
@@ -126,7 +127,7 @@ Deno.serve(async (req: Request) => {
     // OpenAI fallback or paid Google Search grounding.
     // Search three free public scholarly indexes. No API keys, paid search credits or billing.
     const lastQuestion = clean.filter((m: any) => m.role === "user").slice(-1)[0]?.content || "";
-    const research = await retrieveResearch(lastQuestion);
+    const research = body.mode === "it_support" ? { sources: [], providers: [] } : await retrieveResearch(lastQuestion);
     const researchContext = research.sources.length
       ? "\n\nRESEARCH RECORDS RETRIEVED FOR THIS QUESTION (metadata/abstracts, not full-paper verification):\n" +
         research.sources.map((s, i) => (i + 1) + ". " + s.title + (s.year ? " (" + s.year + ")" : "") + " — " + s.provider + "\nURL: " + s.url + (s.abstract ? "\nAbstract/excerpt: " + s.abstract : "\nNo abstract was supplied by the index.")).join("\n\n") +
@@ -144,7 +145,7 @@ Deno.serve(async (req: Request) => {
         "x-goog-api-key": geminiKey,
       },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: tutorInstructions }] },
+        system_instruction: { parts: [{ text: activeInstructions }] },
         contents: geminiContents,
         generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
       }),
