@@ -41,6 +41,8 @@ public class DeviceRecoveryService extends Service {
   private boolean running;
   private String beaconHash="";
   private final java.util.Map<String,Long> seenBeacons=new java.util.HashMap<>();
+  private final java.util.concurrent.atomic.AtomicBoolean locationFlushRunning=new java.util.concurrent.atomic.AtomicBoolean(false);
+  private final java.util.concurrent.atomic.AtomicBoolean bleFlushRunning=new java.util.concurrent.atomic.AtomicBoolean(false);
   private Runnable rotateTask;
   private Runnable flushTask;
 
@@ -195,8 +197,14 @@ public class DeviceRecoveryService extends Service {
       flushBleOperationsAsync();
     }catch(Exception e){Log.w(TAG,"Could not queue BLE recovery report",e);}
   }
-  private void flushLocationsAsync(){new Thread(this::flushLocations,"AnywherePC-LocationUpload").start();}
-  private void flushBleOperationsAsync(){new Thread(this::flushBleOperations,"AnywherePC-BLEUpload").start();}
+  private void flushLocationsAsync(){
+    if(!locationFlushRunning.compareAndSet(false,true))return;
+    new Thread(()->{try{flushLocations();}finally{locationFlushRunning.set(false);}},"AnywherePC-LocationUpload").start();
+  }
+  private void flushBleOperationsAsync(){
+    if(!bleFlushRunning.compareAndSet(false,true))return;
+    new Thread(()->{try{flushBleOperations();}finally{bleFlushRunning.set(false);}},"AnywherePC-BLEUpload").start();
+  }
   private synchronized void flushBleOperations(){
     try{
       SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
@@ -261,7 +269,7 @@ public class DeviceRecoveryService extends Service {
       if(in!=null){try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){String line;while((line=reader.readLine())!=null)response.append(line);}}
       if(code<200||code>=300)return false;
       if("encounter".equals(body.optString("action"))){
-        try{JSONObject parsed=new JSONObject(response.toString());if(parsed.has("matched")&&!parsed.optBoolean("matched"))return false;}catch(Exception ignored){}
+        try{JSONObject parsed=new JSONObject(response.toString());if(parsed.has("matched")&&!parsed.optBoolean("matched"))return true;}catch(Exception ignored){}
       }
       return true;
     }catch(Exception e){return false;}finally{if(c!=null)c.disconnect();}
