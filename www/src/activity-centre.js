@@ -170,13 +170,13 @@ export function initActivityCentre(client) {
       requests.push(client.from("device_sync_items").select("title,metadata,created_at").eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(7).then(r=>({kind:"windows",...r})));
     }
     if(enabled.has("continue_anywhere")){
-      requests.push(client.from("device_handoffs").select("title,handoff_type,status,created_at,expires_at").eq("user_id",user.id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"handoffs",...r})));
+      requests.push(client.from("device_handoffs").select("title,handoff_type,status,created_at,expires_at").eq("user_id",user.id).or("source_device_id.eq."+id+",target_device_id.eq."+id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"handoffs",...r})));
     }
     if(enabled.has("location_history")){
       requests.push(client.from("device_locations").select("latitude,longitude,accuracy_m,captured_at,source,area_name").eq("user_id",user.id).eq("device_id",id).gte("captured_at",cutoff).order("captured_at",{ascending:false}).limit(20).then(r=>({kind:"locations",...r})));
     }
     if(enabled.has("screen_sessions")){
-      requests.push(client.from("remote_access_sessions").select("device_name,status,created_at,started_at,ended_at").eq("owner_id",user.id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"sessions",...r})));
+      requests.push(client.from("remote_access_sessions").select("device_name,status,created_at,started_at,ended_at").or("owner_id.eq."+user.id+",requester_id.eq."+user.id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"sessions",...r})));
     }
     if(enabled.has("account_security")){
       requests.push(client.from("device_security_events").select("event_type,severity,created_at,details").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"security",...r})));
