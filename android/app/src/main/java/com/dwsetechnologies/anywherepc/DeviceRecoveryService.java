@@ -1,6 +1,7 @@
 package com.dwsetechnologies.anywherepc;
 
 import android.app.*;
+import android.annotation.SuppressLint;
 import android.bluetooth.*;
 import android.bluetooth.le.*;
 import android.content.*;
@@ -63,7 +64,7 @@ public class DeviceRecoveryService extends Service {
       encounterLocationEnabled=intent!=null&&intent.getBooleanExtra("encounter_location_enabled",false);
       if(!locationEnabled&&!bleEnabled)throw new IllegalArgumentException("Choose location sharing or Bluetooth recovery.");
       if(Build.VERSION.SDK_INT>=29) startForeground(NOTIFY_ID,notification(),
-        (locationEnabled||encounterLocationEnabled)?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        foregroundServiceTypes());
       else startForeground(NOTIFY_ID,notification());
       running=true;
       if(locationEnabled||encounterLocationEnabled){try{startLocation();}catch(Exception locationError){locationEnabled=false;encounterLocationEnabled=false;Log.w(TAG,"Location recovery unavailable; Bluetooth may continue.",locationError);}}
@@ -76,6 +77,12 @@ public class DeviceRecoveryService extends Service {
       scheduleFlush();
     }catch(Exception e){Log.e(TAG,"Recovery could not start",e);stopSelf();}
     return START_NOT_STICKY;
+  }
+  private int foregroundServiceTypes(){
+    int type=0;
+    if(locationEnabled||encounterLocationEnabled)type|=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+    if(bleEnabled)type|=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
+    return type;
   }
   private Notification notification(){
     Intent stop=new Intent(this,DeviceRecoveryService.class).setAction("STOP");
@@ -115,6 +122,7 @@ public class DeviceRecoveryService extends Service {
       flushLocationsAsync();
     }catch(Exception e){Log.w(TAG,"Could not queue location",e);}
   }
+  @SuppressLint("MissingPermission")
   private void startBle(){
     if(Build.VERSION.SDK_INT>=31 &&
       (checkSelfPermission(android.Manifest.permission.BLUETOOTH_ADVERTISE)!=android.content.pm.PackageManager.PERMISSION_GRANTED ||
@@ -151,6 +159,7 @@ public class DeviceRecoveryService extends Service {
     rotateTask=new Runnable(){public void run(){if(!running)return;rotateBeacon();handler.postDelayed(this,120000L);}};
     handler.postDelayed(rotateTask,120000L);
   }
+  @SuppressLint("MissingPermission")
   private void rotateBeacon(){
     try{
       if(advertiser==null)return;
@@ -259,6 +268,7 @@ public class DeviceRecoveryService extends Service {
   }
   private static String utcStamp(long millis){java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US);f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));return f.format(new java.util.Date(millis));}
   private static String hex(byte[] a){StringBuilder s=new StringBuilder();for(byte b:a)s.append(String.format(java.util.Locale.US,"%02x",b&255));return s.toString();}
+  @SuppressLint("MissingPermission")
   private void stopRecovery(){
     running=false;if(rotateTask!=null)handler.removeCallbacks(rotateTask);if(flushTask!=null)handler.removeCallbacks(flushTask);
     try{if(locations!=null&&locationListener!=null)locations.removeUpdates(locationListener);}catch(Exception ignored){}
