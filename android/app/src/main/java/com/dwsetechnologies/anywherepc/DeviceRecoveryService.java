@@ -66,6 +66,8 @@ public class DeviceRecoveryService extends Service {
       if(locationEnabled){try{startLocation();}catch(Exception locationError){locationEnabled=false;Log.w(TAG,"Location recovery unavailable; Bluetooth may continue.",locationError);}}
       if(bleEnabled){try{startBle();}catch(Exception bleError){bleEnabled=false;Log.w(TAG,"Bluetooth recovery unavailable; location may continue.",bleError);}}
       if(!locationEnabled&&!bleEnabled){stopRecovery();stopSelf();return START_NOT_STICKY;}
+      if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFY_ID,notification(),
+        locationEnabled?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
       NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
       if(nm!=null)nm.notify(NOTIFY_ID,notification());
       scheduleFlush();
