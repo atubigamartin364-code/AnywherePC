@@ -140,6 +140,19 @@ Deno.serve(async (req: Request) => {
     }
 
     const sources: { title: string; url: string }[] = [];
+    if (provider === "OpenAI" && Array.isArray(payload?.output)) {
+      for (const item of payload.output) {
+        if (item?.type !== "message" || !Array.isArray(item.content)) continue;
+        for (const part of item.content) {
+          for (const annotation of (part?.annotations || [])) {
+            const uri = annotation?.url;
+            if (typeof uri === "string" && /^https:\/\//i.test(uri) && !sources.some(s => s.url === uri)) {
+              sources.push({ title: String(annotation.title || new URL(uri).hostname).slice(0, 160), url: uri });
+            }
+          }
+        }
+      }
+    }
     if (provider === "Google Gemini") {
       const chunks = payload?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
       for (const chunk of chunks) {
