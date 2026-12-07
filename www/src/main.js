@@ -554,7 +554,7 @@ function ensureDashboardNavigation() {
     const quick=[
       {label:"Phone system settings",terms:"phone settings android",action:openPhoneSystemSettings},
       {label:"App settings",terms:"app settings appearance notifications",action:openAnywherePCSettings},
-      {label:"Activity & continuity",terms:"activity history timeline continue resume browser tabs apps",action:()=>document.getElementById("apcFeatureCenters")?.scrollIntoView({behavior:"smooth"})}
+      {label:"Activity & continuity",terms:"activity history timeline continue resume browser tabs apps",action:()=>showDashboardFeature("apcFeatureCenters")}
     ];
     input.addEventListener("input",()=>{
       const q=input.value.trim().toLowerCase();results.replaceChildren();
@@ -564,7 +564,7 @@ function ensureDashboardNavigation() {
       for(const node of nodes){
         if(!node.id||used.has(node)||["apcGlobalSearch","apcDashboardNav","apcAppSettings"].includes(node.id))continue;
         const label=(node.innerText||node.textContent||"").replace(/\s+/g," ").trim();
-        if(label.toLowerCase().includes(q)){used.add(node);const b=document.createElement("button");b.type="button";b.textContent=label.slice(0,64)||node.id;b.onclick=()=>{node.scrollIntoView({behavior:"smooth",block:"start"});closeAnywherePCMenu()};results.append(b);if(++n>=7)break;}
+        if(label.toLowerCase().includes(q)){used.add(node);const b=document.createElement("button");b.type="button";b.textContent=label.slice(0,64)||node.id;b.onclick=()=>{const target=node.id||node.closest("#apcFeatureCenters")?.id||node.closest("#dashboard .panel")?.id||"apcFeatureCenters";showDashboardFeature(target);node.scrollIntoView({behavior:"smooth",block:"start"});closeAnywherePCMenu()};results.append(b);if(++n>=7)break;}
       }
       for(const item of quick){if(item.terms.includes(q)||q.split(/\s+/).some(w=>w.length>2&&item.terms.includes(w))){const b=document.createElement("button");b.type="button";b.textContent=item.label;b.onclick=item.action;results.append(b)}}
       if(!results.children.length)results.textContent="No matching feature. Try another keyword.";
