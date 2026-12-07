@@ -558,7 +558,7 @@ function ensureDashboardNavigation() {
     const quick=[
       {label:"Phone system settings",terms:"phone settings android",action:openPhoneSystemSettings},
       {label:"App settings",terms:"app settings appearance notifications",action:openAnywherePCSettings},
-      {label:"Activity & continuity",terms:"activity history timeline continue resume browser tabs apps",action:()=>showDashboardFeature("apcFeatureCenters")}
+      {label:"Activity & continuity",terms:"activity history timeline continue resume browser tabs apps",action:()=>showDashboardFeature("apcActivityCentre")}
     ];
     input.addEventListener("input",()=>{
       const q=input.value.trim().toLowerCase();results.replaceChildren();
@@ -581,7 +581,7 @@ function ensureDashboardNavigation() {
     menu.innerHTML='<div class="menu-brand"><div class="menu-logo">A</div><div><b>AnywherePC</b><div style="font-size:10px;color:#9bb9d3">DWSE TECHNOLOGIES</div></div><button id="apcMenuClose" class="secondary" style="margin-left:auto;padding:7px 10px">✕</button></div>'+
       '<div class="menu-caption">Command centre</div><a href="#apcOverview"><span class="menu-icon">▦</span>Overview & device status</a><a href="#deviceList"><span class="menu-icon">▣</span>My devices</a>'+
       '<div class="menu-caption">Device management</div><a href="#apcFeatureCenters"><span class="menu-icon">⌖</span>Location & security</a><a href="#apcFeatureCenters"><span class="menu-icon">⚡</span>Device commands</a><a href="#anywherepcPairing"><span class="menu-icon">♧</span>Sharing & invitations</a>'+
-      '<div class="menu-caption">Work continuity</div><a href="#apcFeatureCenters"><span class="menu-icon">◷</span>Activity & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
+      '<div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
       '<div class="menu-caption">Learning & remote access</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
     const searchPanel=document.getElementById("apcGlobalSearch");
