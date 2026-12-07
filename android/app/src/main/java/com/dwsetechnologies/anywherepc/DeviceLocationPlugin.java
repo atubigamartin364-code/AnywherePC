@@ -70,6 +70,10 @@ public class DeviceLocationPlugin extends Plugin {
                 @Override public void onLocationChanged(Location location) {
                     if (activeListener != null) locationManager.removeUpdates(activeListener);
                     handler.removeCallbacksAndMessages(call);
+                    if (!location.hasAccuracy() || location.getAccuracy() > 5000f) {
+                        call.reject("The location fix is too imprecise for reliable device tracking (over 5 km). Allow Precise location and turn on GPS, then try again.");
+                        return;
+                    }
                     new Thread(() -> uploadLocation(call, deviceId, location), "AnywherePC-Location").start();
                 }
                 @Override public void onProviderDisabled(String p) {}
