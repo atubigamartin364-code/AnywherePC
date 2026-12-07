@@ -1,11 +1,11 @@
 {
   "name": "AnywherePC by DWSE Technologies",
-  "short_name": "AnywherePC",
+  "short_name": "DWSE",
   "description": "Your devices. One place.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#071321",
-  "theme_color": "#071321",
+  "background_color": "#041326",
+  "theme_color": "#0b3970",
   "icons": [
     {
       "src": "./assets/icon.svg",
