@@ -7,6 +7,7 @@ import os
 import platform
 import socket
 import time
+from pathlib import Path
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
@@ -115,6 +116,65 @@ def poll_commands():
             print('Owner command:', kind, status)
 
 
+
+def poll_study_reminders():
+    """Fetch this account's due reminders through the device-token-authenticated Edge Function."""
+    headers = {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + DEVICE_TOKEN,
+        'Content-Type': 'application/json'
+    }
+    endpoint = SUPABASE_URL + '/functions/v1/device-study-reminders'
+    result = request_json(endpoint, 'POST', headers, {'device_id': DEVICE_ID})
+    reminders = result.get('reminders', [])
+    if not reminders:
+        return
+
+    state_dir = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'AnywherePC'
+    state_dir.mkdir(parents=True, exist_ok=True)
+    state_file = state_dir / 'study_notifications.json'
+    try:
+        seen = json.loads(state_file.read_text(encoding='utf-8'))
+        if not isinstance(seen, dict):
+            seen = {}
+    except (OSError, ValueError):
+        seen = {}
+
+    try:
+        from winotify import Notification
+    except ImportError:
+        print('Study reminders are due, but Windows notifications are unavailable.')
+        print('Install once with: py -m pip install winotify')
+        return
+
+    changed = False
+    for reminder in reminders:
+        reminder_id = str(reminder.get('id', ''))
+        alarm_at = str(reminder.get('alarm_at', ''))
+        if not reminder_id or not alarm_at:
+            continue
+        key = reminder_id + '|' + alarm_at
+        if key in seen:
+            continue
+        title = str(reminder.get('title') or 'AnywherePC study reminder')[:120]
+        kind = str(reminder.get('kind') or 'Reminder')[:40]
+        body = kind + (' · An assignment file is attached.' if reminder.get('attached_path') else ' · Open AnywherePC to view details.')
+        try:
+            toast = Notification(app_id='DWSE Technologies.AnywherePC',
+                                  title=title, msg=body, duration='long')
+            toast.show()
+            seen[key] = datetime.now(timezone.utc).isoformat()
+            changed = True
+            print('Study reminder notification:', title)
+        except Exception as exc:
+            print('Could not display Windows study notification:', exc)
+
+    if changed:
+        # Retain only the latest 500 local notification keys.
+        seen = dict(list(seen.items())[-500:])
+        state_file.write_text(json.dumps(seen), encoding='utf-8')
+
+
 def main():
     global SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN
 
@@ -138,7 +198,7 @@ def main():
         raise SystemExit('All four settings are required.')
 
     print('AnywherePC Windows device-token authentication enabled.')
-    print('Monitoring started. Press Ctrl+C to stop.')
+    print('Monitoring and Windows study reminder polling started. Press Ctrl+C to stop.')
 
     while True:
         try:
@@ -156,6 +216,7 @@ def main():
             )
 
             poll_commands()
+            poll_study_reminders()
 
             print(
                 f"Heartbeat successful | "
