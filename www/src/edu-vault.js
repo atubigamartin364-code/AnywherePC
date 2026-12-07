@@ -54,6 +54,7 @@ export function initEduVault(client) {
         <label>Resource type<select id="evType"><option value="">All resources</option><option value="past_question">Past questions</option><option value="lecture_note">Lecture notes</option><option value="textbook">Textbooks</option><option value="revision_guide">Revision guides</option><option value="syllabus">Syllabuses</option><option value="other">Other</option></select></label>
         <label>Institution<input id="evInstitution" placeholder="University / school / exam board"></label>
         <label>Programme / class<input id="evProgramme" placeholder="BTech IT, SHS, JHS..."></label>
+        <label>Level<select id="evLevel"><option value="">All levels</option><option>Level 100</option><option>Level 200</option><option>Level 300</option><option>Level 400</option></select></label>
         <label>Academic year<input id="evYear" placeholder="2025/2026"></label>
       </div>
       <div class="ev-actions"><button id="evFind">Search archive</button><button id="evAskArchive" class="secondary" type="button">Search wider with AI tutor</button><button id="evReset" class="secondary">Clear filters</button></div>
@@ -66,7 +67,7 @@ export function initEduVault(client) {
       <h3>Ask anything. Learn at your level.</h3>
       <p>Ask about mathematics, science, programming, technology, business, writing or general knowledge. Request examples, worked solutions, quizzes or simpler explanations.</p>
       <div class="ev-context"><div class="ev-context-title">Academic context · personalise your answer</div><div class="ev-grid">
-        <label>Country<input id="evTutorCountry" value="Ghana" placeholder="e.g. Ghana"></label><label>University / institution<input id="evTutorUniversity" placeholder="e.g. Tamale Technical University"></label><label>Programme<input id="evTutorProgramme" placeholder="e.g. BTech Information Technology"></label><label>Level<input id="evTutorLevel" placeholder="e.g. Level 100"></label><label>Course<input id="evTutorCourse" placeholder="e.g. Principles of Programming"></label><label>Academic year<input id="evTutorYear" placeholder="e.g. 2026/2027"></label>
+        <label>Country<input id="evTutorCountry" value="Ghana" placeholder="e.g. Ghana"></label><label>University / institution<input id="evTutorUniversity" placeholder="e.g. Tamale Technical University"></label><label>Programme<input id="evTutorProgramme" placeholder="e.g. BTech Information Technology"></label><label>Level<select id="evTutorLevel"><option value="">Select level</option><option>Level 100</option><option>Level 200</option><option>Level 300</option><option>Level 400</option></select></label><label>Course<input id="evTutorCourse" placeholder="e.g. Principles of Programming"></label><label>Academic year<input id="evTutorYear" placeholder="e.g. 2026/2027"></label>
       </div></div>
       <div id="evChat" class="ev-chat" aria-live="polite"><div class="ev-msg assistant">Hello! I'm your EduVault AI Tutor. What would you like to learn today?</div></div>
       <label>Your question<textarea id="evQuestion" maxlength="8000" placeholder="Paste your question here. Include any instructions or the part you want explained..."></textarea></label>
@@ -83,7 +84,7 @@ export function initEduVault(client) {
         <label>Country<input id="evSubmitCountry" value="Ghana" placeholder="Country"></label>
         <label>Institution type<select id="evInstitutionType"><option>University</option><option>Technical University</option><option>Nursing College</option><option>Teacher Training College</option><option>Senior High School</option><option>Junior High School</option><option>Exam Board</option><option>Other</option></select></label>
         <label>Programme / class<input id="evSubmitProgramme" placeholder="BTech Information Technology"></label>
-        <label>Level / form<input id="evSubmitLevel" placeholder="Level 100 / SHS 2 / JHS 3"></label>
+        <label>Level<select id="evSubmitLevel"><option value="">Select level</option><option>Level 100</option><option>Level 200</option><option>Level 300</option><option>Level 400</option><option>Other / not applicable</option></select></label>
         <label>Subject / course<input id="evSubmitSubject" placeholder="Principles of Programming"></label>
         <label>Course code<input id="evCourseCode" placeholder="BIT 113"></label>
         <label>Academic year<input id="evSubmitYear" placeholder="2025/2026"></label>
@@ -158,7 +159,7 @@ export function initEduVault(client) {
     try{
       await userNow();
       const term=status("evSearch").value.trim();
-      const hints=[term,status("evCountry").value,status("evInstitution").value,status("evProgramme").value,status("evYear").value].filter(Boolean).join(" ");
+      const hints=[term,status("evCountry").value,status("evInstitution").value,status("evProgramme").value,status("evLevel").value,status("evYear").value].filter(Boolean).join(" ");
       const tokens=[...new Set(normaliseSearch(hints).split(" ").filter(t=>t.length>1))].slice(0,18);
       let q=client.from("edu_resources").select("id,title,institution,country,institution_type,programme,level,course_code,subject,academic_year,semester,exam_type,resource_type,description,source_url,storage_path,mime_type,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(1000);
       const {data,error}=await q;if(error)throw error;
@@ -178,13 +179,13 @@ export function initEduVault(client) {
   }
   status("evFind").onclick=searchArchive;
   status("evAskArchive").onclick=()=>{
-    const context=[["Country",status("evCountry").value],["Institution",status("evInstitution").value],["Programme",status("evProgramme").value],["Academic year",status("evYear").value],["Search terms",status("evSearch").value]].filter(([,v])=>String(v||"").trim()).map(([k,v])=>k+": "+v).join("; ");
+    const context=[["Country",status("evCountry").value],["Institution",status("evInstitution").value],["Programme",status("evProgramme").value],["Level",status("evLevel").value],["Academic year",status("evYear").value],["Search terms",status("evSearch").value]].filter(([,v])=>String(v||"").trim()).map(([k,v])=>k+": "+v).join("; ");
     setTab("tutor");
     status("evQuestion").value="Search the web for genuine, publicly available past examination questions and official or institution-hosted study materials related to: "+(context||"my course")+". Correct spelling, abbreviations and the order of the details if needed. Prefer official university sources. If no genuine paper is verifiable, say so clearly, then teach the topic and create clearly labelled practice questions.";
     status("evQuestion").focus();
   };
   status("evSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchArchive();});
-  status("evReset").onclick=()=>{["evSearch","evInstitution","evProgramme","evYear"].forEach(id=>status(id).value="");status("evCountry").value="";status("evType").value="";searchArchive();};
+  status("evReset").onclick=()=>{["evSearch","evInstitution","evProgramme","evYear"].forEach(id=>status(id).value="");status("evCountry").value="";status("evLevel").value="";status("evType").value="";searchArchive();};
 
   function formatTutorText(value){
     const inline=s=>esc(s)
@@ -209,7 +210,7 @@ export function initEduVault(client) {
   function offlineStudyAnswer(question, context){
     const q=String(question||"").toLowerCase();
     const course=String(context||"").toLowerCase();
-    const bit115=/bit\\s*115|critical thinking|logic|reasoning|argument|fallac|premise|conclusion|syllogism|validity|soundness/.test(q+" "+course);
+    const bit115=/bit\s*115|critical thinking|logic|reasoning|argument|fallac|premise|conclusion|syllogism|validity|soundness/.test(q+" "+course);
     if(bit115){
       if(/fallac/.test(q)) return `## Free Offline Study Mode — BIT 115: Critical Thinking
 
