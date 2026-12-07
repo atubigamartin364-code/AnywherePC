@@ -428,3 +428,12 @@ main{width:min(1480px,calc(100% - 36px))!important;max-width:1480px!important}
 </footer>
 <script type="module" src="./src/main.js"></script>
 </body></html>
+/* AnywherePC compact app-shell home and device actions */
+.apc-view-hidden{display:none!important}
+#dashboard{min-height:calc(100dvh - 90px);gap:14px!important}
+#dashboard .device-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#dashboard .device-actions button{flex:1 1 160px;min-height:42px}
+#dashboard .device-actions .device-delete{flex:0 0 auto;background:linear-gradient(145deg,#8e2638,#5d1b2b)!important;border:1px solid #bd5264!important;color:#fff!important}
+#dashboard .device-actions button:focus-visible,#apcSideMenu a:focus-visible{outline:3px solid #75c9ff;outline-offset:2px}
+#apcSideMenu{padding-bottom:max(28px,env(safe-area-inset-bottom))}
+@media(max-width:640px){#dashboard{min-height:calc(100dvh - 76px);gap:11px!important}#dashboard>.stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}#dashboard .device-actions button{flex:1 1 100%}}
