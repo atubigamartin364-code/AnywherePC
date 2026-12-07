@@ -32,7 +32,7 @@ export function initEduVault(client) {
   #apcEduVault .ev-actions button{padding:9px 12px}
   #apcEduVault .ev-status{font-size:12px;white-space:pre-wrap;color:var(--mint);margin-top:9px;min-height:16px}
   #apcEduVault .ev-chat{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;margin:12px 0}
-  #apcEduVault .ev-msg{padding:12px 14px;border:1px solid var(--line);border-radius:13px;white-space:pre-wrap;line-height:1.55;max-width:95%;overflow-wrap:anywhere}
+  #apcEduVault .ev-msg{padding:18px 21px;border:1px solid #37658e;border-radius:15px;white-space:normal;line-height:1.8;max-width:100%;width:100%;overflow-wrap:anywhere;font-size:16px}#apcEduVault .ev-msg.assistant{background:linear-gradient(145deg,#102f50,#0b2744);color:#f1f7ff}#apcEduVault .ev-msg.assistant p{font-size:16px;line-height:1.85;color:#e5effa;margin:0 0 13px}#apcEduVault .ev-msg.assistant h2,#apcEduVault .ev-msg.assistant h3,#apcEduVault .ev-msg.assistant h4{font-size:19px;line-height:1.4;color:#fff;margin:17px 0 8px}#apcEduVault .ev-msg.assistant ul,#apcEduVault .ev-msg.assistant ol{padding-left:25px;margin:7px 0 15px}#apcEduVault .ev-msg.assistant li{padding:3px 0;line-height:1.75}#apcEduVault .ev-msg.assistant a{color:#8ed4ff;text-decoration:underline;overflow-wrap:anywhere}#apcEduVault .ev-chat{max-height:none;overflow:visible}#apcEduVault .ev-msg.user{max-width:85%;width:auto;font-size:15px}#apcEduVault .ev-context{background:linear-gradient(125deg,#0e3760,#0a2949);border:1px solid #376f9e;padding:17px;border-radius:16px}#apcEduVault .ev-context-title{font-size:13px;color:#a7d7ff;letter-spacing:.09em}#apcEduVault label{font-size:14px!important;line-height:1.5!important}#apcEduVault input,#apcEduVault select,#apcEduVault textarea{font-size:15px!important;min-height:48px!important}#apcEduVault textarea#evQuestion{font-size:17px!important;line-height:1.75!important;min-height:160px!important;padding:17px!important}#apcEduVault .ev-panel{max-width:100%;padding:20px;background:linear-gradient(145deg,#0d2d4e,#09233e)}#apcEduVault .ev-results{grid-template-columns:repeat(2,minmax(0,1fr))}#apcEduVault .ev-card{background:linear-gradient(145deg,#12395e,#0b2947);padding:18px}#apcEduVault .ev-card h4{font-size:17px;line-height:1.45;color:#fff}#apcEduVault .ev-meta{font-size:13px;line-height:1.7;color:#c5d9ec}#apcEduVault .ev-small{font-size:13px;line-height:1.65}#apcEduVault .ev-status{font-size:14px;line-height:1.6}@media(max-width:760px){#apcEduVault .ev-results{grid-template-columns:1fr}#apcEduVault .ev-msg.assistant{padding:15px;font-size:15px}#apcEduVault .ev-msg.assistant p{font-size:15px}}
   #apcEduVault .ev-msg.user{align-self:flex-end;background:#173b3a;border-color:#28675a}
   #apcEduVault .ev-msg.assistant{align-self:flex-start;background:#182a42}
   #apcEduVault .ev-small{font-size:11px;color:var(--muted)}
@@ -56,7 +56,7 @@ export function initEduVault(client) {
         <label>Programme / class<input id="evProgramme" placeholder="BTech IT, SHS, JHS..."></label>
         <label>Academic year<input id="evYear" placeholder="2025/2026"></label>
       </div>
-      <div class="ev-actions"><button id="evFind">Search archive</button><button id="evReset" class="secondary">Clear filters</button></div>
+      <div class="ev-actions"><button id="evFind">Search archive</button><button id="evAskArchive" class="secondary" type="button">Search wider with AI tutor</button><button id="evReset" class="secondary">Clear filters</button></div>
       <div id="evArchiveStatus" class="ev-status" aria-live="polite"></div>
       <div id="evResults" class="ev-results"><div class="ev-empty">Search the archive to find approved papers and learning materials.</div></div>
       <p class="ev-small">Only approved resources appear in the shared archive. Student submissions remain private to the uploader until reviewed.</p>
@@ -132,51 +132,72 @@ export function initEduVault(client) {
     if(row.source_url){const a=document.createElement("a");a.href=row.source_url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent="Open source";a.style.textDecoration="none";actions.appendChild(a);}
     card.append(title,info,desc,actions);return card;
   }
+  const normaliseSearch = value => String(value||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  const editDistance = (a,b) => {if(Math.abs(a.length-b.length)>2)return 99;let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const cur=[i];for(let j=1;j<=b.length;j++)cur[j]=Math.min(cur[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur;}return prev[b.length];};
+  function resourceRelevance(row, queryTerms){
+    const values=[row.title,row.institution,row.country,row.institution_type,row.subject,row.course_code,row.programme,row.level,row.academic_year,row.semester,row.exam_type,row.resource_type,row.description].filter(Boolean);
+    let hay=normaliseSearch(values.join(" "));
+    const aliases={"tatu":"tamale technical university","tamale":"tatu","kstu":"kumasi technical university","kumasi":"kstu","btech":"bachelor technology","it":"information technology","ict":"information communication technology"};
+    let score=0,matched=0;
+    for(const term of queryTerms){
+      const t=aliases[term]||term;
+      if(hay.includes(t)){score+=4;matched++;continue;}
+      const words=hay.split(" ");
+      let best=99;
+      for(const w of words){if(w.length>=Math.max(4,t.length-2))best=Math.min(best,editDistance(t,w));}
+      if(best<=1){score+=2;matched++;}else if(best===2&&t.length>=7){score+=1;matched++;}
+    }
+    return {score,matched};
+  }
   async function searchArchive(){
-    status("evArchiveStatus").textContent="Searching approved resources...";
-    status("evResults").innerHTML="";
+    status("evArchiveStatus").textContent="Searching the approved archive and checking flexible matches...";
+    status("evResults").replaceChildren();
     try{
       await userNow();
-      let q=client.from("edu_resources").select("id,title,institution,country,programme,level,course_code,subject,academic_year,semester,exam_type,resource_type,description,source_url,storage_path,mime_type,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(100);
-      const country=status("evCountry").value, type=status("evType").value, inst=status("evInstitution").value.trim(), prog=status("evProgramme").value.trim(), year=status("evYear").value.trim(), term=status("evSearch").value.trim();
-      if(country)q=q.ilike("country","%"+country+"%");if(type)q=q.eq("resource_type",type);
-      if(inst)q=q.ilike("institution","%"+inst+"%");
-      if(prog)q=q.ilike("programme","%"+prog+"%");
-      if(year)q=q.ilike("academic_year","%"+year+"%");
-      if(term){
-        // Match each search word against any metadata field. Requiring the entire
-        // typed sentence inside one column misses queries such as
-        // "TaTU BTech critical thinking 2025/2026", where words belong to
-        // institution, programme, subject and academic-year columns.
-        const tokens=term.toLowerCase().replace(/[,%()]/g," ").split(/\s+/).filter(Boolean).slice(0,10);
-        const searchable=["title","institution","country","institution_type","subject","course_code","programme","level","academic_year","semester","exam_type","resource_type","description"];
-        for(const token of tokens){
-          const escaped=token.replace(/[\\%_]/g," ").trim();
-          if(escaped) q=q.or(searchable.map(k=>k+".ilike.%"+escaped+"%").join(","));
-        }
-      }
+      const term=status("evSearch").value.trim();
+      const hints=[term,status("evCountry").value,status("evInstitution").value,status("evProgramme").value,status("evYear").value].filter(Boolean).join(" ");
+      const tokens=[...new Set(normaliseSearch(hints).split(" ").filter(t=>t.length>1))].slice(0,18);
+      let q=client.from("edu_resources").select("id,title,institution,country,institution_type,programme,level,course_code,subject,academic_year,semester,exam_type,resource_type,description,source_url,storage_path,mime_type,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(1000);
       const {data,error}=await q;if(error)throw error;
       const rows=data||[];
-      if(!rows.length) {
-        const { count, error: countError } = await client.from("edu_resources")
-          .select("id", { count:"exact", head:true }).eq("status","approved");
-        if(countError) throw countError;
-        status("evResults").innerHTML='<div class="ev-empty">'+
-          (count===0
-            ? 'The approved past-question archive is currently empty. No verified papers have been uploaded and approved yet. You can contribute a paper you are authorised to share; it will appear after review.'
-            : 'No approved resources match these filters. Remove some filters or search using fewer words.')+
-          '</div>';
+      if(!rows.length){
+        status("evResults").innerHTML='<div class="ev-empty">There are no approved papers in the shared archive yet. Try the AI tutor’s wider web search, or contribute a paper you are authorised to share.</div>';
+        status("evArchiveStatus").textContent="No approved archive records are available yet.";
+        return;
       }
-      else rows.forEach(row=>status("evResults").appendChild(resourceCard(row)));
-      status("evArchiveStatus").textContent=rows.length+" approved resource(s) found. Showing up to 100.";
-    }catch(e){status("evArchiveStatus").textContent="Archive search failed: "+e.message;status("evResults").innerHTML='<div class="ev-empty">The archive is temporarily unavailable.</div>';}
+      const ranked=rows.map(row=>({row,...resourceRelevance(row,tokens)})).filter(x=>!tokens.length||x.matched>0).sort((a,b)=>b.score-a.score||new Date(b.row.created_at)-new Date(a.row.created_at));
+      const shown=ranked.slice(0,100);
+      if(!shown.length){
+        status("evResults").innerHTML='<div class="ev-empty">No close match was found in the local archive. We kept your search terms flexible. Try the wider AI web search to look for related university papers and course materials.</div>';
+      }else shown.forEach(item=>status("evResults").appendChild(resourceCard(item.row)));
+      status("evArchiveStatus").textContent=shown.length+" likely match(es) from "+rows.length+" approved resource(s). Search ignores word order and tolerates small spelling differences.";
+    }catch(e){status("evArchiveStatus").textContent="Archive search failed: "+e.message;status("evResults").innerHTML='<div class="ev-empty">The archive is temporarily unavailable. You can still try the AI tutor after it reconnects.</div>';}
   }
   status("evFind").onclick=searchArchive;
+  status("evAskArchive").onclick=()=>{
+    const context=[["Country",status("evCountry").value],["Institution",status("evInstitution").value],["Programme",status("evProgramme").value],["Academic year",status("evYear").value],["Search terms",status("evSearch").value]].filter(([,v])=>String(v||"").trim()).map(([k,v])=>k+": "+v).join("; ");
+    setTab("tutor");
+    status("evQuestion").value="Search the web for genuine, publicly available past examination questions and official or institution-hosted study materials related to: "+(context||"my course").+". Correct spelling, abbreviations and the order of the details if needed. Prefer official university sources. If no genuine paper is verifiable, say so clearly, then teach the topic and create clearly labelled practice questions.";
+    status("evQuestion").focus();
+  };
   status("evSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchArchive();});
   status("evReset").onclick=()=>{["evSearch","evInstitution","evProgramme","evYear"].forEach(id=>status(id).value="");status("evCountry").value="";status("evType").value="";searchArchive();};
 
+  function formatTutorText(value){
+    const inline=s=>esc(s).replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    const lines=String(value||"").split(/\\r?\\n/);let out="",paragraph=[];
+    const flush=()=>{if(paragraph.length){out+="<p>"+paragraph.map(inline).join("<br>")+"</p>";paragraph=[];}};
+    for(const line of lines){const t=line.trim();if(!t){flush();continue;}const heading=t.match(/^(#{1,3})\\s+(.+)/);const bullet=t.match(/^[-•*]\\s+(.+)/);const numbered=t.match(/^\\d+[.)]\\s+(.+)/);
+      if(heading){flush();const level=Math.min(4,heading[1].length+1);out+="<h"+level+">"+inline(heading[2])+"</h"+level+">";}
+      else if(bullet||numbered){flush();const tag=numbered?"ol":"ul";if(!out.endsWith("</"+tag+">"))out+="<"+tag+">";out+="<li>"+inline((bullet||numbered)[1])+"</li>";}
+      else{if(out.endsWith("</ul>")||out.endsWith("</ol>")){}paragraph.push(t);}
+    }
+    flush();return out||"<p>"+inline(value)+"</p>";
+  }
   function addChat(role,text){
-    const item=document.createElement("div");item.className="ev-msg "+role;item.textContent=text;status("evChat").appendChild(item);status("evChat").scrollTop=status("evChat").scrollHeight;
+    const item=document.createElement("div");item.className="ev-msg "+role;
+    if(role==="assistant")item.innerHTML=formatTutorText(text);else item.textContent=text;
+    status("evChat").appendChild(item);status("evChat").scrollTop=status("evChat").scrollHeight;
   }
   function persistConversation(){
     if(!historyStorageKey || !activeConversationId || !chat.length)return;
@@ -265,7 +286,7 @@ export function initEduVault(client) {
       const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
-      chat.push({role:"assistant",content:data.answer});addChat("assistant",data.answer);persistConversation();status("evTutorStatus").textContent="Answer received.";
+      const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\\n\\n### Sources\\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Answer received · web sources checked.":"Answer received.";
     }catch(e){status("evTutorStatus").textContent=e.message;addChat("assistant","I couldn't reach the AI tutor just now. "+e.message);}
     finally{button.disabled=false;}
   };
