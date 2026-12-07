@@ -97,6 +97,24 @@ public class DeviceMonitoringPlugin extends Plugin {
         }
     }
 
+    /** Returns a stable installation identity and a user-readable hardware name. */
+    @PluginMethod
+    public void getDeviceIdentity(PluginCall call) {
+        try {
+            String manufacturer = Build.MANUFACTURER == null ? "Android" : Build.MANUFACTURER.trim();
+            String model = Build.MODEL == null ? "Phone" : Build.MODEL.trim();
+            JSObject result = new JSObject();
+            result.put("installation_id", DeviceCredentialStore.getInstallationId(getContext()));
+            result.put("device_name", (manufacturer + " " + model).trim());
+            result.put("manufacturer", manufacturer);
+            result.put("model", model);
+            result.put("operating_system", "Android");
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not identify this Android installation: " + error.getMessage());
+        }
+    }
+
     @PluginMethod
     public void getStatus(PluginCall call) {
         JSObject result = new JSObject();
