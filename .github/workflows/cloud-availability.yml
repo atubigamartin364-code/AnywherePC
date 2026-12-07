@@ -1,0 +1,38 @@
+name: AnywherePC Cloud Availability Monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anywherepc-cloud-availability
+  cancel-in-progress: true
+
+jobs:
+  check-cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public website
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 --max-time 25 https://atubigamartin364-code.github.io/AnywherePC/ -o /dev/null
+          echo "Website reachable."
+      - name: Check cloud health and database connectivity
+        run: |
+          response="$(curl --fail --silent --show-error --retry 3 --retry-delay 5 --max-time 25 https://eaacprilevlxphhipldr.supabase.co/functions/v1/anywherepc-health)"
+          echo "$response"
+          echo "$response" | grep -q '"status":"healthy"'
+          echo "Cloud Edge Function and database are healthy."
+      - name: Publish check summary
+        if: always()
+        run: |
+          {
+            echo "## AnywherePC cloud availability"
+            echo "- Website: checked"
+            echo "- Supabase Edge Function/database: checked"
+            echo "- This monitor runs on GitHub-hosted infrastructure, not on the owner's laptop."
+          } >> "$GITHUB_STEP_SUMMARY"
