@@ -180,7 +180,7 @@ export function initEduVault(client) {
   status("evAskArchive").onclick=()=>{
     const context=[["Country",status("evCountry").value],["Institution",status("evInstitution").value],["Programme",status("evProgramme").value],["Academic year",status("evYear").value],["Search terms",status("evSearch").value]].filter(([,v])=>String(v||"").trim()).map(([k,v])=>k+": "+v).join("; ");
     setTab("tutor");
-    status("evQuestion").value="Search the web for genuine, publicly available past examination questions and official or institution-hosted study materials related to: "+(context||"my course").+". Correct spelling, abbreviations and the order of the details if needed. Prefer official university sources. If no genuine paper is verifiable, say so clearly, then teach the topic and create clearly labelled practice questions.";
+    status("evQuestion").value="Search the web for genuine, publicly available past examination questions and official or institution-hosted study materials related to: "+(context||"my course")+". Correct spelling, abbreviations and the order of the details if needed. Prefer official university sources. If no genuine paper is verifiable, say so clearly, then teach the topic and create clearly labelled practice questions.";
     status("evQuestion").focus();
   };
   status("evSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchArchive();});
