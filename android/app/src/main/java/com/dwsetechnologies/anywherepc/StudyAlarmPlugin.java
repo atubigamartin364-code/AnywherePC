@@ -14,12 +14,13 @@ public class StudyAlarmPlugin extends Plugin {
     @PluginMethod public void schedule(PluginCall call) {
         String id=call.getString("id"), title=call.getString("title");
         Long at=call.getLong("at");
+        String repeat=call.getString("repeat","none");
         if(id==null||title==null||at==null||at<=System.currentTimeMillis()){
             call.reject("A reminder ID, title and future timestamp are required."); return;
         }
         Context c=getContext();
         c.getSharedPreferences("anywherepc_study_alarms",Context.MODE_PRIVATE)
-          .edit().putString(id,title+"\n"+at).apply();
+          .edit().putString(id,title+"\n"+at+"\n"+repeat).apply();
         scheduleAlarm(c,id,title,at);
         JSObject result=new JSObject(); result.put("scheduled",true);
         call.resolve(result);
@@ -46,8 +47,8 @@ public class StudyAlarmPlugin extends Plugin {
         android.content.SharedPreferences prefs=c.getSharedPreferences("anywherepc_study_alarms",Context.MODE_PRIVATE);
         for(String id:prefs.getAll().keySet()){
             String v=prefs.getString(id,null);if(v==null)continue;
-            int split=v.lastIndexOf('\n');if(split<1)continue;
-            try{long at=Long.parseLong(v.substring(split+1));if(at>System.currentTimeMillis())scheduleAlarm(c,id,v.substring(0,split),at);}
+            String[] parts=v.split("\\n",-1);if(parts.length<2)continue;
+            try{long at=Long.parseLong(parts[1]);if(at>System.currentTimeMillis())scheduleAlarm(c,id,parts[0],at);}
             catch(NumberFormatException ignored){}
         }
     }
