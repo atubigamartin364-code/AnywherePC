@@ -887,7 +887,7 @@ $("settings").onclick = async () => {
 };
 $("logout").onclick = async () => {
  stopRefresh(); if (client) await client.auth.signOut();
- $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("landing");
+ $("logout").classList.add("hidden"); $("headerLogin").classList.remove("hidden"); show("auth");
  $("authState").textContent = "Secure device monitoring";
 };
 (async function init(){
@@ -929,5 +929,5 @@ $("logout").onclick = async () => {
     }
   });
 
-  show("landing");
+  show("auth");
 })();
