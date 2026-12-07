@@ -131,7 +131,7 @@ export function initStudyCenter(client) {
   };
   el("apcReloadFiles").onclick=()=>loadFiles().catch(e=>el("apcFileStatus").textContent=e.message);
   el("apcFileFolder").onchange=()=>loadFiles().catch(e=>el("apcFileStatus").textContent=e.message);
-  el("apcEnableNotifications").onclick=async()=>{try{if(!("Notification" in window))throw new Error("Notifications are not supported in this browser.");const p=await Notification.requestPermission();el("apcReminderStatus").textContent=p==="granted"?"Notifications enabled while AnywherePC is running.":"Notification permission was not granted.";}catch(e){el("apcReminderStatus").textContent=e.message;}};
+  el("apcEnableNotifications").onclick=async()=>{try{if(Capacitor.isNativePlatform()){const r=await NativeStudyAlarms.requestNotifications();el("apcReminderStatus").textContent=r.granted?"Android notifications are allowed.":"Allow AnywherePC notifications in the Android permission prompt or system settings.";return;}if(!("Notification" in window))throw new Error("Notifications are not supported in this browser.");const p=await Notification.requestPermission();el("apcReminderStatus").textContent=p==="granted"?"Notifications enabled while AnywherePC is running.":"Notification permission was not granted.";}catch(e){el("apcReminderStatus").textContent=e.message;}};
   el("apcSaveReminder").onclick=async()=>{
     const button=el("apcSaveReminder");button.disabled=true;
     try{
