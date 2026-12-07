@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Process;
 import android.provider.Settings;
 import com.getcapacitor.*;
+import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.*;
 
 @CapacitorPlugin(name = "UsageHistory")
