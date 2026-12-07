@@ -7,7 +7,7 @@ export function initRemoteStreaming(client) {
 
   const panel = document.createElement("section");
   panel.id = "apcStreamPanel";
-  panel.style.cssText = "margin:24px auto;padding:20px;max-width:850px;border:1px solid #8885;border-radius:14px;color:inherit";
+  panel.style.cssText = "margin:24px auto;padding:20px;max-width:850px;border:1px solid #2b628b;border-radius:16px;color:#eaf5ff;background:linear-gradient(145deg,#103e68,#092846);box-shadow:0 12px 30px #00172b66";
   panel.innerHTML = `
     <h2>Live Screen Sharing</h2>
     <p>Enter the ID of an approved active session. Screen sharing requires the device owner's permission.</p>
