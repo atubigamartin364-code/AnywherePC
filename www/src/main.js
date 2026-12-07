@@ -563,7 +563,7 @@ function ensureDashboardNavigation() {
       const seen=new Set(); let count=0;
       for(const node of candidates){
         if(!node.id||seen.has(node)||node.id==="apcGlobalSearch"||node.id==="apcDashboardNav")continue;
-        const label=(node.innerText||node.textContent||"").replace(/\\s+/g," ").trim();
+        const label=(node.innerText||node.textContent||"").replace(/\s+/g," ").trim();
         if(label.toLowerCase().includes(q)){
           seen.add(node);const b=document.createElement("button");b.type="button";b.textContent=(label.slice(0,58)||node.id);
           b.onclick=()=>node.scrollIntoView({behavior:"smooth",block:"start"});results.append(b);if(++count>=7)break;
