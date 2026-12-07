@@ -368,7 +368,7 @@ public class DeviceMonitoringService extends Service {
         data.put("storage_free_mb", free);
         data.put("storage_used_mb", Math.max(0, total - free));
         data.put("cpu_model", Build.HARDWARE);
-        data.put("cpu_usage_percent", JSONObject.NULL);
+        data.put("cpu_usage_percent", readCpuUsagePercent());
         data.put("uptime_seconds", SystemClock.elapsedRealtime() / 1000L);
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         Network network = cm == null ? null : cm.getActiveNetwork();
@@ -376,13 +376,63 @@ public class DeviceMonitoringService extends Service {
         boolean connected = caps != null;
         data.put("network_connected", connected);
         data.put("network_type", caps == null ? "disconnected" :
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "vpn" :
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ? "wifi" :
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "cellular" :
             caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? "ethernet" : "other");
-        data.put("local_ip", JSONObject.NULL);
+        data.put("local_ip", getLocalIpAddress(cm, network));
         data.put("metrics_updated_at", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
             .format(new java.util.Date()));
         return data;
+    }
+
+
+    private static long previousCpuTotal = -1L;
+    private static long previousCpuIdle = -1L;
+
+    /** Reads aggregate device CPU counters. The first sample establishes a baseline. */
+    private synchronized Integer readCpuUsagePercent() {
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/stat"))) {
+            String line = reader.readLine();
+            if (line == null || !line.startsWith("cpu ")) return null;
+            String[] fields = line.trim().split("\\s+");
+            long total = 0L;
+            for (int i = 1; i < fields.length; i++) total += Long.parseLong(fields[i]);
+            long idle = Long.parseLong(fields[4]) + (fields.length > 5 ? Long.parseLong(fields[5]) : 0L);
+            if (previousCpuTotal < 0L || total <= previousCpuTotal) {
+                previousCpuTotal = total; previousCpuIdle = idle; return null;
+            }
+            long totalDelta = total - previousCpuTotal;
+            long idleDelta = idle - previousCpuIdle;
+            previousCpuTotal = total; previousCpuIdle = idle;
+            if (totalDelta <= 0L) return null;
+            return Math.max(0, Math.min(100, Math.round(100f * (totalDelta - idleDelta) / totalDelta)));
+        } catch (Exception error) {
+            Log.w(TAG, "Could not read aggregate CPU counters.", error);
+            return null;
+        }
+    }
+
+    /** Returns a private RFC1918/ULA address on the active network; never a public IP. */
+    private String getLocalIpAddress(ConnectivityManager manager, Network activeNetwork) {
+        if (manager == null || activeNetwork == null) return null;
+        try {
+            LinkProperties properties = manager.getLinkProperties(activeNetwork);
+            if (properties == null) return null;
+            for (LinkAddress address : properties.getLinkAddresses()) {
+                InetAddress ip = address.getAddress();
+                if (ip == null || ip.isLoopbackAddress() || ip.isLinkLocalAddress()) continue;
+                if (ip instanceof Inet4Address) return ip.getHostAddress();
+            }
+            for (LinkAddress address : properties.getLinkAddresses()) {
+                InetAddress ip = address.getAddress();
+                if (ip != null && ip instanceof Inet6Address && !ip.isLoopbackAddress() && !ip.isLinkLocalAddress())
+                    return ip.getHostAddress();
+            }
+        } catch (SecurityException error) {
+            Log.w(TAG, "Network address access was denied.", error);
+        }
+        return null;
     }
 
     private static String readAll(InputStream in) throws IOException {
