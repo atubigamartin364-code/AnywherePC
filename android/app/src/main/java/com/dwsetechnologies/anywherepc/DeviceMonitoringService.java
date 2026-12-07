@@ -137,7 +137,7 @@ public class DeviceMonitoringService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | immutable);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
+        return builder.setSmallIcon(R.drawable.anywherepc_status_icon)
             .setContentTitle("AnywherePC monitoring is active")
             .setContentText("Background monitoring active. Termux is not required.")
             .setContentIntent(content).setOngoing(true)
