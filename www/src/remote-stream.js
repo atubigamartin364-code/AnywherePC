@@ -11,8 +11,8 @@ export function initRemoteStreaming(client) {
   panel.innerHTML = `
     <h2>Live Screen Sharing</h2>
     <p>Enter the ID of an approved active session. Screen sharing requires the device owner's permission.</p>
-    <input id="apcSessionId" placeholder="Active session UUID"
-      style="width:100%;padding:12px;margin:8px 0">
+    <select id="apcSessionId" aria-label="Approved active remote session" style="width:100%;padding:12px;margin:8px 0;background:#061d34;color:#f2f8ff;border:1px solid #39729b;border-radius:10px"><option value="">Loading approved active sessions…</option></select>
+    <button id="apcRefreshSessions" class="secondary" type="button">Refresh sessions</button>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="apcShare">Share my screen</button>
       <button id="apcAndroidCapture" type="button" hidden>Start Android capture</button>
@@ -80,7 +80,7 @@ export function initRemoteStreaming(client) {
   }
 
   async function setup() {
-    sessionId = $("apcSessionId").value.trim();
+    sessionId = $("apcSessionId").value;
     if (!sessionId) throw new Error("Enter an active session ID.");
 
     const { data: { user }, error: authError } = await client.auth.getUser();
@@ -362,4 +362,37 @@ export function initRemoteStreaming(client) {
     if (isNativeAndroid) NativeScreenCapture.stop().catch(() => {});
     stop();
   };
+
+  async function loadSessions() {
+    const select = $("apcSessionId");
+    const previous = select.value;
+    select.innerHTML = '<option value="">Loading approved active sessions…</option>';
+    try {
+      const { data: { user }, error: authError } = await client.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error("Please sign in.");
+      const { data, error } = await client.from("remote_access_sessions")
+        .select("id,device_name,status,owner_id,requester_id,created_at")
+        .eq("status", "active")
+        .or("owner_id.eq." + user.id + ",requester_id.eq." + user.id)
+        .order("created_at", { ascending: false }).limit(30);
+      if (error) throw error;
+      select.innerHTML = "";
+      if (!data?.length) {
+        select.add(new Option("No approved active sessions yet", ""));
+        status("Request access and wait for the device owner to approve a session before sharing a screen.");
+        return;
+      }
+      select.add(new Option("Select an active session", ""));
+      data.forEach(session => select.add(new Option((session.device_name || "Device") + " · " + session.id.slice(0, 8), session.id)));
+      if (data.some(session => session.id === previous)) select.value = previous;
+      else select.value = data[0].id;
+    } catch (e) {
+      select.innerHTML = "";
+      select.add(new Option("Could not load active sessions", ""));
+      status("Session lookup failed: " + e.message);
+    }
+  }
+  $("apcRefreshSessions").onclick = loadSessions;
+  loadSessions();
 }
