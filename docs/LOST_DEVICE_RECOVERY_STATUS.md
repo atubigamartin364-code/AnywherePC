@@ -9,10 +9,10 @@
 - Bluetooth Low Energy advertises a rotating random 128-bit identifier. The permanent device ID is never broadcast.
 - The scanner filters for the AnywherePC BLE service, throttles repeat detections, records RSSI and detection time, and optionally attaches scanner coordinates only when the separate encounter-location consent is enabled.
 - BLE publish and encounter operations are queued for retry when offline. Beacon publication timestamps and encounter timestamps are preserved so delayed reports are labelled correctly.
-- Owner dashboard shows location history, readable area name, map links, GPS accuracy, delayed/offline labels, and Bluetooth encounter history. BLE encounters without coordinates are explicitly described as proximity-only.
+- Owner dashboard shows location history, readable area name, map links, GPS accuracy, readable area names, delayed/offline labels, and Bluetooth encounter history. BLE encounters without coordinates are explicitly described as proximity-only.
 - Android manifest and Capacitor registration include runtime permissions and foreground-service types for supported Android versions.
 - Edge Function `device-location-report` is ACTIVE (version 7). It authenticates the per-device token, validates coordinates and capture timestamps, and distinguishes delayed offline reports.
-- Edge Function `device-ble-recovery` is ACTIVE (version 4). It authenticates per-device tokens, registers expiring random beacon hashes, records matched encounters, preserves original detection time, and purges expired beacon mappings opportunistically.
+- Edge Function `device-ble-recovery` is ACTIVE (version 5). It authenticates per-device tokens, registers expiring random beacon hashes, records matched encounters, preserves original detection time, and purges expired beacon mappings opportunistically.
 - RLS remains enabled on location and BLE tables. Beacon writes and device reports are handled through token-authenticated Edge Functions.
 
 ## Current Android usage
