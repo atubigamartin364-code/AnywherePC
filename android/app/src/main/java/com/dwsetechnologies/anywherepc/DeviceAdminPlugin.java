@@ -8,7 +8,16 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "DeviceAdmin")
 public class DeviceAdminPlugin extends Plugin {
- @PluginMethod public void getAdminStatus(PluginCall call) {\n  ComponentName receiver = new ComponentName(getContext(), AnywherePCAdminReceiver.class);\n  DevicePolicyManager dpm = (DevicePolicyManager)getContext().getSystemService(getContext().DEVICE_POLICY_SERVICE);\n  com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();\n  boolean active = dpm != null && dpm.isAdminActive(receiver);\n  result.put("active", active);\n  result.put("status", active ? "enabled" : "not_enabled");\n  call.resolve(result);\n }\n @PluginMethod public void requestAdminAccess(PluginCall call) {
+ @PluginMethod public void getAdminStatus(PluginCall call) {
+  ComponentName receiver = new ComponentName(getContext(), AnywherePCAdminReceiver.class);
+  DevicePolicyManager dpm = (DevicePolicyManager)getContext().getSystemService(getContext().DEVICE_POLICY_SERVICE);
+  com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();
+  boolean active = dpm != null && dpm.isAdminActive(receiver);
+  result.put("active", active);
+  result.put("status", active ? "enabled" : "not_enabled");
+  call.resolve(result);
+ }
+ @PluginMethod public void requestAdminAccess(PluginCall call) {
   ComponentName receiver = new ComponentName(getContext(), AnywherePCAdminReceiver.class);
   DevicePolicyManager dpm = (DevicePolicyManager)getContext().getSystemService(getContext().DEVICE_POLICY_SERVICE);
   if (dpm != null && dpm.isAdminActive(receiver)) { com.getcapacitor.JSObject result = new com.getcapacitor.JSObject(); result.put("active", true); result.put("status", "enabled"); call.resolve(result); return; }
