@@ -215,6 +215,53 @@ export function initEduVault(client) {
   function offlineStudyAnswer(question, context){
     const q=String(question||"").toLowerCase();
     const course=String(context||"").toLowerCase();
+    const bit114=/bit\\s*114|digital logic|logic gate|boolean algebra|binary logic|combinational circuit|sequential circuit|number system|base conversion/.test(q+" "+course);
+    if(bit114){
+      return `## Free Offline Study Mode — BIT 114: Introduction to Digital Logic
+
+Digital logic is the foundation of digital computers. It represents information using binary values (0 and 1), processes them with logic gates, and combines gates into useful circuits.
+
+### Main topics
+1. Number systems: binary, decimal, octal and hexadecimal.
+2. Logic gates: AND, OR, NOT, NAND, NOR, XOR and XNOR.
+3. Truth tables and Boolean expressions.
+4. Boolean algebra and simplification.
+5. Universal gates: NAND and NOR.
+6. Combinational circuits: adders, multiplexers, decoders and encoders.
+7. Sequential circuits: latches, flip-flops, counters and registers.
+
+### Two-input truth table
+
+| A | B | AND | OR | NAND | NOR | XOR | XNOR |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 0 | 0 | 1 | 1 | 0 | 1 |
+| 0 | 1 | 0 | 1 | 1 | 0 | 1 | 0 |
+| 1 | 0 | 0 | 1 | 1 | 0 | 1 | 0 |
+| 1 | 1 | 1 | 1 | 0 | 0 | 0 | 1 |
+
+### Gate definitions
+- AND (A·B): output 1 only when both inputs are 1.
+- OR (A+B): output 1 when at least one input is 1.
+- NOT (A′): reverses the input.
+- NAND: NOT-AND; the inverse of AND.
+- NOR: NOT-OR; the inverse of OR.
+- XOR: output 1 when inputs differ.
+- XNOR: output 1 when inputs are the same.
+
+### Worked example
+Let Y = A·B + A′. If A=0 and B=1:
+1. A′=1.
+2. A·B=0·1=0.
+3. Y=0+1=**1**.
+
+### Practice — AI-generated, not an authentic TaTU past question
+A circuit has A=1 and B=0. Find the output of an OR gate followed by a NOT gate.
+
+**Answer:** OR gives 1+0=1. NOT changes 1 to 0. Final output: **0**.
+
+### Your past-paper search
+This offline mode cannot verify a genuine Tamale Technical University BIT 114 2025/2026 past paper. The explanation and practice question are original study material, not an authentic examination paper. Online source search requires an active AI provider connection.`;
+    }
     const bit115=/bit\s*115|critical thinking|logic|reasoning|argument|fallac|premise|conclusion|syllogism|validity|soundness/.test(q+" "+course);
     if(bit115){
       if(/fallac/.test(q)) return `## Free Offline Study Mode — BIT 115: Critical Thinking
@@ -461,15 +508,25 @@ Please try one of these:
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
       const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Answer received · web sources checked.":"Answer received.";
     }catch(e){
-      const message=String(e?.message||e);
-      if(/503|not configured|failed to send|network|fetch|edge function/i.test(message)){
+      let message=String(e?.message||e);
+      try{
+        if(e?.context && typeof e.context.clone==="function"){
+          const detail=await e.context.clone().json();
+          if(typeof detail?.error==="string")message=detail.error;
+        }
+      }catch(_ignored){}
+      const providerUnavailable=/503|502|429|not configured|failed to send|network|fetch|edge function|quota|credit|insufficient|api error|provider|rate.?limit/i.test(message);
+      if(providerUnavailable){
         const answer=offlineStudyAnswer(contextualQuestion,context);
         chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
-        status("evTutorStatus").textContent="Free offline study mode · no API key or payment required. Online AI and web search are unavailable.";
+        const quota=/quota|credit|insufficient|429|rate.?limit/i.test(message);
+        status("evTutorStatus").textContent=quota
+          ?"Free offline study mode is active. The connected AI provider has exhausted its API quota/credits; restore provider access to re-enable online AI and web search."
+          :"Free offline study mode is active. Online AI/web search is temporarily unavailable; this offline answer is not live AI or a verified past paper.";
       }else{
         status("evTutorStatus").textContent=message;
-        const answer="The online tutor is unavailable: "+message+"\n\nYou can still ask about BIT 115 foundations, including arguments, premises, conclusions, fallacies, validity, soundness and reasoning, using Free Offline Study Mode when the connection is unavailable.";
-        addChat("assistant",answer);
+        const answer="The tutor could not complete that request: "+message+"\n\nYour question has not been lost. Please retry, or use Free Offline Study Mode for the topics built into this device.";
+        chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
       }
     }
     finally{button.disabled=false;}
