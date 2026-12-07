@@ -185,7 +185,7 @@ Deno.serve(async (req: Request) => {
                   for (const annotation of (part.annotations || [])) {
                     const uri = annotation?.url;
                     if (typeof uri === "string" && /^https:\/\//i.test(uri) && !sources.some(s => s.url === uri)) {
-                      sources.push({ title: String(annotation.title || new URL(uri).hostname).slice(0, 160), url: uri });
+                      sources.push({ title: String(annotation.title || new URL(uri).hostname).slice(0, 160), url: uri, provider: "Gemini web search" });
                     }
                   }
                   return part.text;
