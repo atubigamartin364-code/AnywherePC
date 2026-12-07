@@ -372,6 +372,18 @@ main{width:min(1480px,calc(100% - 36px))!important;max-width:1480px!important}
 /* DWSE brand mark: sapphire blue */
 .brand .logo{width:58px!important;height:42px!important;border-radius:12px!important;background:linear-gradient(145deg,#278de0 0%,#1259a0 48%,#082f63 100%)!important;color:#fff!important;border:1px solid #79c5ff!important;font-size:12px!important;font-weight:950!important;letter-spacing:.08em!important;box-shadow:0 7px 20px #001a3b99,inset 0 1px 0 #ffffff55,0 0 18px #278de044!important;text-shadow:0 1px 2px #001a3b!important}
 @media(max-width:560px){.brand .logo{width:52px!important;height:39px!important;font-size:11px!important}}
+
+/* Clean signed-in workspace: keep the command centre visible and tools in the left menu. */
+#apcSideMenu{overflow-y:auto!important;overscroll-behavior:contain!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
+#apcSideMenu .apc-menu-search{display:grid!important;position:static!important;order:0!important;width:auto!important;max-width:none!important;margin:12px 12px 16px!important;padding:12px!important;gap:8px!important;border:1px solid #315f86!important;border-radius:12px!important;background:#092541!important;box-shadow:inset 0 1px #ffffff10!important}
+#apcSideMenu .apc-menu-search label{color:#d7eaff!important;font-size:12px!important;font-weight:750!important}
+#apcSideMenu .apc-menu-search #apcSearchInput{width:100%!important;min-width:0!important;min-height:43px!important;padding:10px 12px!important;border:1px solid #42698d!important;border-radius:9px!important;background:#061a30!important;color:#fff!important}
+#apcSideMenu .apc-menu-search #apcSearchResults{display:grid;gap:6px}
+#apcSideMenu .apc-menu-search #apcSearchResults button{width:100%;text-align:left;white-space:normal;background:#173b5d!important;color:#eaf5ff!important;border:1px solid #315b7f!important;padding:9px 10px!important;font-size:12px!important}
+#apcSideMenu .apc-menu-search #apcSearchResults .muted{color:#aac5de!important}
+#apcMenuToggle{position:fixed!important;z-index:30!important}
+@media(min-width:851px){#apcMenuToggle{top:88px!important;left:14px!important}}
+@media(max-width:850px){#apcMenuToggle{top:76px!important;left:9px!important}}
 </style>
 </head>
 <body>
