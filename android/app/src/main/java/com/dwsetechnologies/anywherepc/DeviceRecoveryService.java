@@ -195,6 +195,10 @@ public class DeviceRecoveryService extends Service {
       JSONArray remaining=new JSONArray();
       for(int i=0;i<q.length();i++){
         JSONObject operation=q.getJSONObject(i);
+        if(operation.has("latitude")&&!operation.has("area_name")){
+          String area=resolveAreaName(operation.optDouble("latitude"),operation.optDouble("longitude"));
+          if(area!=null&&!area.isEmpty())operation.put("area_name",area);
+        }
         if(!post("/functions/v1/device-ble-recovery",operation))remaining.put(operation);
       }
       p.edit().putString("ble_ops",remaining.toString()).apply();
@@ -224,6 +228,17 @@ public class DeviceRecoveryService extends Service {
       }
       p.edit().putString("locations",remaining.toString()).apply();
     }catch(Exception e){Log.w(TAG,"Offline location queue flush failed",e);}
+  }
+  private String resolveAreaName(double latitude,double longitude){
+    try{
+      Geocoder geocoder=new Geocoder(this,java.util.Locale.getDefault());
+      List<Address> addresses=geocoder.getFromLocation(latitude,longitude,1);
+      if(addresses==null||addresses.isEmpty())return null;
+      Address a=addresses.get(0);java.util.LinkedHashSet<String> parts=new java.util.LinkedHashSet<>();
+      String[] candidates={a.getSubLocality(),a.getLocality(),a.getSubAdminArea(),a.getAdminArea(),a.getCountryName()};
+      for(String part:candidates)if(part!=null&&!part.trim().isEmpty())parts.add(part.trim());
+      return parts.isEmpty()?null:android.text.TextUtils.join(", ",parts);
+    }catch(Exception e){return null;}
   }
   private boolean post(String path,JSONObject body){
     HttpURLConnection c=null;
