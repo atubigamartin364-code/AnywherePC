@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 import urllib.request
 import urllib.error
+import keyring
 from datetime import datetime, timezone
 
 try:
@@ -179,7 +180,7 @@ def poll_study_reminders():
 def activity_storage():
     root = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'AnywherePC'
     root.mkdir(parents=True, exist_ok=True)
-    return root, root / 'settings.json', root / 'activity_summary.json'
+    return root, root / 'privacy_settings.json', root / 'activity_summary.json'
 
 
 def activity_consent():
@@ -268,24 +269,39 @@ def sync_activity_summary(state):
 def main():
     global SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN
 
-    SUPABASE_URL = SUPABASE_URL or input(
+    root, _, _ = activity_storage()
+    config_path = root / 'agent_config.json'
+    try:
+        config = json.loads(config_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        config = {}
+
+    SUPABASE_URL = SUPABASE_URL or config.get('supabase_url') or input(
         'Supabase project URL: '
     ).strip().rstrip('/')
-
-    SUPABASE_KEY = SUPABASE_KEY or getpass.getpass(
+    SUPABASE_KEY = SUPABASE_KEY or config.get('supabase_anon_key') or getpass.getpass(
         'Supabase public/anon key: '
     ).strip()
-
-    DEVICE_ID = DEVICE_ID or input(
+    DEVICE_ID = DEVICE_ID or config.get('device_id') or input(
         'Registered Windows device UUID: '
     ).strip()
 
-    DEVICE_TOKEN = DEVICE_TOKEN or getpass.getpass(
-        'Device token: '
-    ).strip()
+    DEVICE_TOKEN = DEVICE_TOKEN or keyring.get_password(
+        'DWSE Technologies AnywherePC', DEVICE_ID
+    ) or getpass.getpass('Device token (stored in Windows Credential Manager): ').strip()
 
     if not all((SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN)):
         raise SystemExit('All four settings are required.')
+
+    config_path.write_text(json.dumps({
+        'supabase_url': SUPABASE_URL,
+        'supabase_anon_key': SUPABASE_KEY,
+        'device_id': DEVICE_ID
+    }), encoding='utf-8')
+    try:
+        keyring.set_password('DWSE Technologies AnywherePC', DEVICE_ID, DEVICE_TOKEN)
+    except Exception as exc:
+        raise SystemExit('Could not securely save the device token in Windows Credential Manager: ' + str(exc))
 
     print('AnywherePC Windows device-token authentication enabled.')
     activity_enabled = activity_consent()
