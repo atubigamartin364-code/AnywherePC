@@ -133,24 +133,25 @@ Deno.serve(async (req) => {
           { offline_gap_ms: gap, platform: body.device_type || "device" }, gap);
       }
 
-      const oldBattery = Number(previous.battery_level);
-      const battery = Number(body.battery_level);
+      const numeric = (value: unknown) => value === null || value === undefined || value === "" ? Number.NaN : Number(value);
+      const oldBattery = numeric(previous.battery_level);
+      const battery = numeric(body.battery_level);
       if (Number.isFinite(battery) && battery <= 20 && (!Number.isFinite(oldBattery) || oldBattery > 20)) {
         add("device_health", "low_battery", "Battery level is low",
           "low-battery:" + deviceToken.device_id + ":" + Math.floor(nowMs / 3600000),
           { battery_level: battery, threshold: 20 });
       }
 
-      const oldStorage = Number(previous.storage_free_mb);
-      const freeStorage = Number(body.storage_free_mb);
+      const oldStorage = numeric(previous.storage_free_mb);
+      const freeStorage = numeric(body.storage_free_mb);
       if (Number.isFinite(freeStorage) && freeStorage < 512 && (!Number.isFinite(oldStorage) || oldStorage >= 512)) {
         add("device_health", "low_storage", "Available storage is low",
           "low-storage:" + deviceToken.device_id + ":" + Math.floor(nowMs / 3600000),
           { storage_free_mb: freeStorage, threshold_mb: 512 });
       }
 
-      const oldTemp = Number(previous.battery_temperature);
-      const temperature = Number(body.battery_temperature);
+      const oldTemp = numeric(previous.battery_temperature);
+      const temperature = numeric(body.battery_temperature);
       if (Number.isFinite(temperature) && temperature >= 45 && (!Number.isFinite(oldTemp) || oldTemp < 45)) {
         add("device_health", "high_temperature", "Device temperature is high",
           "high-temperature:" + deviceToken.device_id + ":" + Math.floor(nowMs / 3600000),
