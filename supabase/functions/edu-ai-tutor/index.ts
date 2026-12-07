@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
       .gte("created_at", since);
 
     if (usageReadError) throw usageReadError;
-    if ((count || 0) >= 30) return reply({ error: "You've reached the current limit of 30 AI tutor requests per 24 hours. Try again later." }, 429);
+    if ((count || 0) >= 30) return reply({ error: "You have reached the current limit of 30 successful AI tutor requests per 24 hours. Try again later.", code: "EDU_DAILY_LIMIT" }, 429);
 
     let payload: any = {};
     let response: Response;
