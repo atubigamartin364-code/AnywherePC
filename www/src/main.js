@@ -353,11 +353,15 @@ function ensureInvitationPanel() {
     <hr>
     <h3>Incoming Invitations</h3>
     <div id="apcIncoming">Loading invitations...</div>
+    <hr><h3>Device relationships</h3>
+    <p>Devices are grouped by how they are connected to your account.</p>
+    <div id="apcRelationships">Loading device relationships...</div>
   `;
   (document.getElementById("dashboard") || document.querySelector("main") || document.body).appendChild(panel);
 
   const status = panel.querySelector("#apcInviteStatus");
   const incoming = panel.querySelector("#apcIncoming");
+  const relationships = panel.querySelector("#apcRelationships");
 
   panel.querySelector("#apcSendInvite").onclick = async () => {
     const button = panel.querySelector("#apcSendInvite");
@@ -397,6 +401,31 @@ function ensureInvitationPanel() {
 
       if (error) throw error;
       incoming.innerHTML = "";
+
+      const [allInvites, ownedDevices] = await Promise.all([
+        client.from("device_invitations")
+          .select("id,device_name,status,created_at,owner_id,recipient_id")
+          .or("owner_id.eq." + user.id + ",recipient_id.eq." + user.id)
+          .order("created_at", { ascending: false }).limit(100),
+        client.from("device_records").select("id,device_name,device_type")
+          .eq("user_id", user.id).order("created_at", { ascending: false }).limit(100)
+      ]);
+      if (allInvites.error) throw allInvites.error;
+      if (ownedDevices.error) throw ownedDevices.error;
+      const relationshipsData = allInvites.data || [];
+      const owned = ownedDevices.data || [];
+      const sharedWithMe = relationshipsData.filter(x => x.recipient_id === user.id && x.status === "accepted");
+      const sharedByMe = relationshipsData.filter(x => x.owner_id === user.id && x.status === "accepted");
+      const pendingSent = relationshipsData.filter(x => x.owner_id === user.id && x.status === "pending");
+      const group = (title, rows, empty) => '<section style="padding:12px;margin:10px 0;border:1px solid #475569;border-radius:10px"><b>' + title + '</b>' +
+        (rows.length ? rows.map(x => '<p style="margin:8px 0;color:#cbd5e1">' + esc(x.device_name || x.device_type || "Device") +
+          (x.status ? ' · ' + esc(x.status) : '') + (x.created_at ? ' · ' + esc(new Date(x.created_at).toLocaleDateString()) : '') + '</p>').join("") :
+          '<p style="margin:8px 0;color:#94a3b8">' + empty + '</p>') + '</section>';
+      relationships.innerHTML =
+        group("Owned by me", owned, "No devices registered to this account.") +
+        group("Shared with me", sharedWithMe, "No accepted device shares.") +
+        group("Shared by me", sharedByMe, "No devices shared with another account yet.") +
+        group("Invitations sent", pendingSent, "No pending outgoing invitations.");
 
       if (!data || !data.length) {
         incoming.textContent = "No incoming invitations.";
