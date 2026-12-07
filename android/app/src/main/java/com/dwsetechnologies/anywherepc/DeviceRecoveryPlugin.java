@@ -36,6 +36,9 @@ public class DeviceRecoveryPlugin extends Plugin {
  }
  private void launch(PluginCall call,boolean location,boolean ble){
   try{
+   String requested=call.getString("deviceId","");
+   org.json.JSONObject saved=DeviceCredentialStore.load(getContext());
+   if(saved==null||!requested.equals(saved.optString("device_id")))throw new IllegalStateException("Selected device is not the registered device on this phone.");
    Intent i=new Intent(getContext(),DeviceRecoveryService.class).putExtra("location_enabled",location).putExtra("ble_enabled",ble);
    ContextCompat.startForegroundService(getContext(),i);
    JSObject out=new JSObject();out.put("started",true);out.put("locationEnabled",location);out.put("bleEnabled",ble);call.resolve(out);
