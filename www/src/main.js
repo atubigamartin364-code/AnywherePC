@@ -1,6 +1,7 @@
 import { initRemoteFiles } from "./remote-files.js";
 import { initCloudStorage } from "./cloud-storage.js";
 import { initRemoteStreaming } from "./remote-stream.js";
+import { initStudyCenter } from "./study-center.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const NativeLocation = registerPlugin("DeviceLocation");
@@ -516,7 +517,7 @@ function ensureDashboardNavigation() {
   const nav = document.createElement("nav");
   nav.id = "apcDashboardNav";
   nav.setAttribute("aria-label", "Dashboard sections");
-  nav.innerHTML = `<a href="#apcOverview">▦ Overview</a><a href="#apcFeatureCenters">⚙ Tools</a><a href="#apcCloudPanel">☁ Cloud files</a><a href="#apcFilesPanel">⇄ File transfer</a><a href="#apcStreamPanel">▣ Screen sharing</a><a href="#anywherepcPairing">♧ Device access</a>`;
+  nav.innerHTML = `<a href="#apcOverview">▦ Overview</a><a href="#apcFeatureCenters">⚙ Tools</a><a href="#apcStudyCenter">📚 Study & files</a><a href="#apcCloudPanel">☁ Cloud files</a><a href="#apcFilesPanel">⇄ File transfer</a><a href="#apcStreamPanel">▣ Screen sharing</a><a href="#anywherepcPairing">♧ Device access</a>`;
   const stats = dashboard.querySelector(".stats");
   if (stats) { stats.id = "apcOverview"; stats.before(nav); }
 }
@@ -525,6 +526,7 @@ function startDashboard() {
   initRemoteFiles(client);
   initCloudStorage(client);
   initRemoteStreaming(client);
+  initStudyCenter(client);
   ensureFeatureCenters();
   ensurePairingPanel();
   ensureInvitationPanel();
