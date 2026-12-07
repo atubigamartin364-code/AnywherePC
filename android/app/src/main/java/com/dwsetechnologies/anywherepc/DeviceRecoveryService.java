@@ -56,6 +56,7 @@ public class DeviceRecoveryService extends Service {
   }
   @Override public int onStartCommand(Intent intent,int flags,int startId){
     if(intent!=null && "STOP".equals(intent.getAction())){stopRecovery();stopSelf();return START_NOT_STICKY;}
+    if(running)stopRecovery();
     try{
       JSONObject creds=DeviceCredentialStore.load(this);
       if(creds==null)throw new IllegalStateException("Register this phone and start monitoring first.");
@@ -212,6 +213,7 @@ public class DeviceRecoveryService extends Service {
       JSONArray remaining=new JSONArray();
       for(int i=0;i<q.length();i++){
         JSONObject operation=q.getJSONObject(i);
+        if(i>=20){remaining.put(operation);continue;}
         if(operation.has("latitude")&&!operation.has("area_name")){
           String area=resolveAreaName(operation.optDouble("latitude"),operation.optDouble("longitude"));
           if(area!=null&&!area.isEmpty())operation.put("area_name",area);
@@ -228,6 +230,7 @@ public class DeviceRecoveryService extends Service {
       JSONArray remaining=new JSONArray();
       for(int i=0;i<q.length();i++){
         JSONObject item=q.getJSONObject(i);
+        if(i>=10){remaining.put(item);continue;}
         JSONObject payload=new JSONObject(item.toString());
         if(!payload.has("area_name")){
           try{
@@ -267,6 +270,7 @@ public class DeviceRecoveryService extends Service {
       InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();
       StringBuilder response=new StringBuilder();
       if(in!=null){try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){String line;while((line=reader.readLine())!=null)response.append(line);}}
+      if(code==400||code==401||code==403||code==404)return true;
       if(code<200||code>=300)return false;
       if("encounter".equals(body.optString("action"))){
         try{JSONObject parsed=new JSONObject(response.toString());if(parsed.has("matched")&&!parsed.optBoolean("matched"))return true;}catch(Exception ignored){}
