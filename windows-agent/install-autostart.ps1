@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 $Agent = Join-Path $PSScriptRoot "anywherepc_windows_agent.py"
 if (-not (Test-Path $Agent)) { throw "AnywherePC agent not found: $Agent" }
 $Python = (Get-Command py.exe -ErrorAction Stop).Source
-$Arguments = '-3 "' + $Agent + '"'
+$Arguments = '-3.13 "' + $Agent + '"'
 $Action = New-ScheduledTaskAction -Execute $Python -Argument $Arguments -WorkingDirectory $PSScriptRoot
 $Trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $Principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
