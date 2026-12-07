@@ -4,7 +4,7 @@ This agent sends Windows device telemetry to the existing `device-heartbeat` Sup
 
 ## Requirements
 - Windows 10/11
-- Python 3.10+
+- Python 3.13 (64-bit recommended)
 - A Windows device record already registered in the AnywherePC account
 - Supabase project URL and publishable/anon key (never use a service-role key)
 
@@ -12,8 +12,8 @@ This agent sends Windows device telemetry to the existing `device-heartbeat` Sup
 Open PowerShell in this folder:
 
 ```powershell
-py -m pip install -r requirements.txt
-py .\anywherepc_windows_agent.py
+py -3.13 -m pip install -r requirements.txt
+py -3.13 .\anywherepc_windows_agent.py
 
 # Optional: install automatic start at sign-in (after the first successful setup)
 .\install-autostart.ps1
