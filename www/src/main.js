@@ -12,6 +12,7 @@ const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() 
 
 const $ = (id) => document.getElementById(id);
 let client = null, devices = [], selectedId = null, refreshTimer = null;
+let featureModulesStarted = false;
 const metricFields = [
  ["Battery","battery_level","%"],["Charging","charging_status",""],["Battery temperature","battery_temperature","°C"],
  ["CPU usage","cpu_usage_percent","%"],["CPU model","cpu_model",""],["RAM used","used_ram_mb","MB"],["RAM available","available_ram_mb","MB"],["RAM total","total_ram_mb","MB"],
@@ -549,26 +550,55 @@ async function resumeSavedNativeMonitoring() {
 }
 
 function startDashboard() {
+  // Render the authenticated shell first; optional feature errors must not block login.
+  show("dashboard");
+  $("logout").classList.remove("hidden");
+  $("headerLogin").classList.add("hidden");
+
+  if (!featureModulesStarted) {
+    featureModulesStarted = true;
+    const modules = [
+      ["Remote files", () => initRemoteFiles(client)],
+      ["Cloud storage", () => initCloudStorage(client)],
+      ["Remote screen sharing", () => initRemoteStreaming(client)],
+      ["Study center", () => initStudyCenter(client)],
+      ["EduVault", () => initEduVault(client)],
+      ["Device tools", ensureFeatureCenters],
+      ["Device pairing", ensurePairingPanel],
+      ["Device invitations", ensureInvitationPanel],
+      ["Dashboard navigation", ensureDashboardNavigation]
+    ];
+    for (const [name, initialize] of modules) {
+      try {
+        Promise.resolve(initialize()).catch(error =>
+          console.error("AnywherePC feature failed to initialize:", name, error)
+        );
+      } catch (error) {
+        console.error("AnywherePC feature failed to initialize:", name, error);
+      }
+    }
+  }
+
   resumeSavedNativeMonitoring();
-  initRemoteFiles(client);
-  initCloudStorage(client);
-  initRemoteStreaming(client);
-  initStudyCenter(client);
-  initEduVault(client);
-  ensureFeatureCenters();
-  ensurePairingPanel();
-  ensureInvitationPanel();
- ensureDashboardNavigation();
- show("dashboard"); $("logout").classList.remove("hidden"); $("headerLogin").classList.add("hidden");
- loadDevices(); if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(loadDevices,15000);
+  loadDevices();
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(loadDevices, 15000);
 }
 function stopRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = null; }
 async function signIn() {
  setError("authError",""); $("loginBtn").disabled = true;
  try {
   if (!client) throw new Error("Authentication is not configured.");
-  const {error} = await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-  if (error) throw error; startDashboard();
+  const { data, error } = await client.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+  if (error) throw error;
+  if (!data?.session) throw new Error("Sign-in completed but no session was created. Please try again.");
+  const { data: verified, error: verifyError } = await client.auth.getUser();
+  if (verifyError) throw verifyError;
+  if (!verified?.user) throw new Error("Your sign-in could not be verified. Please sign in again.");
+  startDashboard();
  } catch(e) { setError("authError",errorText(e)); }
  finally { $("loginBtn").disabled = false; }
 }
@@ -646,8 +676,35 @@ $("logout").onclick = async () => {
     setError("authError","Authentication configuration is missing.");
     return;
   }
-  client = createClient(url, key);
-  const {data:{session}} = await client.auth.getSession();
-  if (session) { startDashboard(); return; }
+  client = createClient(url, key, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: window.localStorage,
+      storageKey: "anywherepc-auth-v1"
+    }
+  });
+
+  const { data: { session }, error: sessionError } = await client.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (session) {
+    const { data: { user }, error: userError } = await client.auth.getUser();
+    if (!userError && user) { startDashboard(); return; }
+    await client.auth.signOut();
+  }
+
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+      if (session) setTimeout(() => startDashboard(), 0);
+    } else if (event === "SIGNED_OUT") {
+      stopRefresh();
+      featureModulesStarted = false;
+      $("logout").classList.add("hidden");
+      $("headerLogin").classList.remove("hidden");
+      show("landing");
+    }
+  });
+
   show("landing");
 })();
