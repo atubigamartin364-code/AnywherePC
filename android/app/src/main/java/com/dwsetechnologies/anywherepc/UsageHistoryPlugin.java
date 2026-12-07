@@ -89,7 +89,7 @@ public class UsageHistoryPlugin extends Plugin {
             int type=event.getEventType();
             String kind=null;
             if(type==UsageEvents.Event.MOVE_TO_FOREGROUND || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type==UsageEvents.Event.ACTIVITY_RESUMED)) kind="app_opened";
-            else if(type==UsageEvents.Event.MOVE_TO_BACKGROUND || (BuildCompat.isAtLeastQ() && type==UsageEvents.Event.ACTIVITY_PAUSED)) kind="app_closed";
+            else if(type==UsageEvents.Event.MOVE_TO_BACKGROUND || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type==UsageEvents.Event.ACTIVITY_PAUSED)) kind="app_closed";
             if(kind==null)continue;
             String pkg=event.getPackageName();
             if(pkg==null||pkg.equals(getContext().getPackageName()))continue;
