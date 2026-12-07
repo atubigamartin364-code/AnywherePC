@@ -100,7 +100,7 @@ export function initEduVault(client) {
   dashboard.appendChild(root);
 
   const status = id => $(root,id);
-  let chat = [], conversations = [], activeConversationId = null, historyStorageKey = null;
+  let chat = [], conversations = [], activeConversationId = null, historyStorageKey = null, historyUserId = null;
   const userNow = async () => {
     const {data:{user},error} = await client.auth.getUser();
     if (error) throw error;
@@ -168,6 +168,14 @@ export function initEduVault(client) {
     conversations=conversations.slice(0,50);
     try{localStorage.setItem(historyStorageKey,JSON.stringify(conversations));}catch(e){status("evTutorStatus").textContent="Chat storage is full. Export or clear older conversations in this browser.";}
     renderConversationHistory(status("evHistorySearch").value);
+    const savedItem=conversations.find(x=>x.id===activeConversationId);
+    if(savedItem)syncConversationToCloud(savedItem);
+  }
+  async function syncConversationToCloud(item){
+    if(!historyUserId || !item?.id || !item.messages?.length)return;
+    const row={id:item.id,user_id:historyUserId,item_type:"edu_ai_conversation",title:item.title||"AI Tutor conversation",content:JSON.stringify(item.messages),metadata:{conversation_id:item.id,message_count:item.messages.length,updated_at:item.updatedAt||new Date().toISOString()}};
+    const {error}=await client.from("device_sync_items").upsert(row,{onConflict:"id"});
+    if(error)status("evTutorStatus").textContent="Saved on this device; cloud history sync is temporarily unavailable.";
   }
   function renderConversationHistory(query=""){
     const list=status("evHistoryList");list.innerHTML="";
@@ -181,7 +189,7 @@ export function initEduVault(client) {
       const preview=document.createElement("p");const last=[...item.messages].reverse().find(m=>m.role==="assistant");preview.textContent=(last?.content||item.messages.at(-1)?.content||"").slice(0,180);
       const actions=document.createElement("div");actions.className="ev-actions";
       const open=document.createElement("button");open.textContent="Open conversation";open.onclick=()=>openSavedConversation(item.id);
-      const remove=document.createElement("button");remove.className="secondary";remove.textContent="Delete";remove.onclick=()=>{if(!confirm("Delete this saved AI conversation from this browser?"))return;conversations=conversations.filter(x=>x.id!==item.id);localStorage.setItem(historyStorageKey,JSON.stringify(conversations));if(activeConversationId===item.id)startNewConversation();else renderConversationHistory(status("evHistorySearch").value);};
+      const remove=document.createElement("button");remove.className="secondary";remove.textContent="Delete";remove.onclick=async()=>{if(!confirm("Delete this saved AI conversation from your AnywherePC account?"))return;conversations=conversations.filter(x=>x.id!==item.id);localStorage.setItem(historyStorageKey,JSON.stringify(conversations));try{await client.from("device_sync_items").delete().eq("id",item.id).eq("user_id",historyUserId).eq("item_type","edu_ai_conversation");}catch(e){}if(activeConversationId===item.id){chat=[];activeConversationId=null;startNewConversation();}else renderConversationHistory(status("evHistorySearch").value);};
       actions.append(open,remove);card.append(title,meta,preview,actions);list.append(card);
     });
   }
@@ -202,8 +210,24 @@ export function initEduVault(client) {
     status("evTutorStatus").textContent="";renderConversationHistory(status("evHistorySearch").value);
   }
   async function loadConversationHistory(){
-    const user=await userNow();historyStorageKey="anywherepc_edu_chat_v1_"+user.id;
+    const user=await userNow();historyUserId=user.id;historyStorageKey="anywherepc_edu_chat_v1_"+user.id;
     try{const saved=JSON.parse(localStorage.getItem(historyStorageKey)||"[]");conversations=Array.isArray(saved)?saved.filter(x=>x&&Array.isArray(x.messages)):[];}catch(e){conversations=[];}
+    try{
+      const {data,error}=await client.from("device_sync_items").select("id,title,content,metadata,created_at,updated_at").eq("user_id",user.id).eq("item_type","edu_ai_conversation").order("updated_at",{ascending:false}).limit(50);
+      if(error)throw error;
+      for(const row of data||[]){
+        let messages=[];try{messages=JSON.parse(row.content||"[]");}catch(e){}
+        if(!Array.isArray(messages))continue;
+        const id=row.metadata?.conversation_id||row.id;
+        const remote={id,title:row.title||"AI Tutor conversation",messages,createdAt:row.created_at,updatedAt:row.updated_at};
+        const index=conversations.findIndex(x=>x.id===id);
+        if(index<0)conversations.push(remote);
+        else if(new Date(remote.updatedAt||0)>new Date(conversations[index].updatedAt||0))conversations[index]=remote;
+      }
+      conversations.sort((a,b)=>new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0));
+      conversations=conversations.slice(0,50);
+      localStorage.setItem(historyStorageKey,JSON.stringify(conversations));
+    }catch(e){status("evTutorStatus").textContent="Cloud history could not be loaded; showing conversations saved on this device.";}
     renderConversationHistory();
     const latest=conversations.sort((a,b)=>new Date(b.updatedAt||b.createdAt)-new Date(a.updatedAt||a.createdAt))[0];
     if(latest)openSavedConversation(latest.id);else startNewConversation();
