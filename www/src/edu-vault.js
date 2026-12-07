@@ -77,7 +77,7 @@ export function initEduVault(client) {
       <label>Resource title<input id="evTitle" maxlength="240" placeholder="Principles of Programming — End of Semester"></label>
       <div class="ev-grid">
         <label>Institution<input id="evSubmitInstitution" required placeholder="Tamale Technical University"></label>
-        <label>Country<select id="evSubmitCountry"><option>Ghana</option><option>Nigeria</option><option>South Africa</option><option>Kenya</option><option>Other</option></select></label>
+        <label>Country<input id="evSubmitCountry" value="Ghana" placeholder="Country"></label>
         <label>Institution type<select id="evInstitutionType"><option>University</option><option>Technical University</option><option>Nursing College</option><option>Teacher Training College</option><option>Senior High School</option><option>Junior High School</option><option>Exam Board</option><option>Other</option></select></label>
         <label>Programme / class<input id="evSubmitProgramme" placeholder="BTech Information Technology"></label>
         <label>Level / form<input id="evSubmitLevel" placeholder="Level 100 / SHS 2 / JHS 3"></label>
@@ -115,7 +115,7 @@ export function initEduVault(client) {
   root.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 
   function resourceCard(row) {
-    const meta=[row.institution,row.programme,row.level,row.subject,row.course_code,row.academic_year,row.semester,row.exam_type].filter(Boolean).join(" · ");
+    const meta=[row.institution,row.country,row.institution_type,row.programme,row.level,row.subject,row.course_code,row.academic_year,row.semester,row.exam_type].filter(Boolean).join(" · ");
     const card=document.createElement("article"); card.className="ev-card";
     const title=document.createElement("h4"); title.textContent=row.title;
     const info=document.createElement("div"); info.className="ev-meta"; info.textContent=meta || row.resource_type;
