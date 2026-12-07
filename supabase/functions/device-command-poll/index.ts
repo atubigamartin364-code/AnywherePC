@@ -34,13 +34,15 @@ Deno.serve(async (req) => {
     if (body.action === "complete") {
       if (!body.command_id || !["completed", "failed", "awaiting_confirmation"].includes(body.status))
         return respond({ error: "Invalid completion request" }, 400);
-      const { error } = await admin.from("device_commands").update({
+      const { data: acknowledged, error } = await admin.from("device_commands").update({
         status: body.status,
         completed_at: body.status === "awaiting_confirmation" ? null : new Date().toISOString()
       }).eq("id", body.command_id).eq("device_id", body.device_id)
-        .eq("user_id", deviceToken.owner_id).in("status", ["delivered", "awaiting_confirmation"]);
+        .eq("user_id", deviceToken.owner_id).in("status", ["delivered", "awaiting_confirmation"])
+        .select("id,status").maybeSingle();
       if (error) return respond({ error: "Could not update command status" }, 500);
-      return respond({ success: true });
+      if (!acknowledged) return respond({ error: "Command was not in a deliverable state or does not belong to this device." }, 409);
+      return respond({ success: true, command: acknowledged });
     }
 
     const { data: commands, error } = await admin.from("device_commands")
