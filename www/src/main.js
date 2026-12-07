@@ -4,6 +4,7 @@ import { initRemoteStreaming } from "./remote-stream.js";
 import { initStudyCenter } from "./study-center.js";
 import { initEduVault } from "./edu-vault.js";
 import { initAITSupport } from "./ai-it-assistant.js";
+import { initSupportCenter } from "./support-center.js";
 import { initActivityCentre } from "./activity-centre.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -122,6 +123,8 @@ function renderList() {
  $("totalDevices").textContent = devices.length;
  const online = devices.filter(isOnline).length;
  $("onlineDevices").textContent = online; $("offlineDevices").textContent = devices.length-online;
+ $("reportingDevices").textContent = devices.filter(row => row.last_heartbeat && Date.now()-new Date(row.last_heartbeat).getTime() <= 300000).length;
+ $("attentionDevices").textContent = devices.length-online;
  $("deviceCount").textContent = `${devices.length} device${devices.length === 1 ? "" : "s"}`;
  if (!devices.length) {
   $("deviceList").innerHTML = '<div class="empty">No device records found for this account. Register a device and start its monitoring agent.</div>';
@@ -151,6 +154,36 @@ async function deleteRegisteredDevice(deviceId) {
  } catch(e){alert("Could not delete device: "+errorText(e));}
 }
 
+async function loadDashboardOverview(user) {
+  const since = new Date(Date.now()-7*86400000).toISOString();
+  try {
+    const [alertsResult, openResult, recentCasesResult] = await Promise.all([
+      client.from("device_security_events").select("id,device_id,event_type,severity,created_at,details",{count:"exact"}).eq("user_id",user.id).gte("created_at",since).order("created_at",{ascending:false}).limit(5),
+      client.from("device_support_requests").select("id",{count:"exact",head:true}).eq("user_id",user.id).in("status",["open","in_progress"]),
+      client.from("device_support_requests").select("id,subject,priority,status,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(4)
+    ]);
+    if(alertsResult.error)throw alertsResult.error;
+    if(openResult.error)throw openResult.error;
+    if(recentCasesResult.error)throw recentCasesResult.error;
+    const alerts=alertsResult.data||[],cases=recentCasesResult.data||[];
+    const attentionIds=new Set(devices.filter(row=>!isOnline(row)).map(row=>String(row.id)));
+    let unlinkedAlerts=0;
+    alerts.forEach(alert=>{if(["warning","critical","error"].includes(String(alert.severity||"").toLowerCase())){if(alert.device_id)attentionIds.add(String(alert.device_id));else unlinkedAlerts++;}});
+    const attention=attentionIds.size+unlinkedAlerts;
+    $("attentionDevices").textContent=attention;
+    $("alertCount").textContent=alertsResult.count ?? alerts.length;
+    $("supportOpenCount").textContent=openResult.count ?? 0;
+    const health=$("workspaceHealth");
+    if(health){health.textContent=attention?"Needs attention":"Healthy";health.className="pill "+(attention?"unknown":"online");}
+    $("apcRecentAlerts").innerHTML=alerts.length?alerts.map(alert=>'<div class="apc-mini-row"><div><b>'+esc(String(alert.event_type||"Security event").replaceAll("_"," "))+'</b><small>'+esc(new Date(alert.created_at).toLocaleString())+' · '+esc(alert.severity||"info")+'</small></div><span class="pill '+(["warning","critical","error"].includes(String(alert.severity||"").toLowerCase())?"unknown":"online")+'">'+esc(alert.severity||"info")+'</span></div>').join(""):'<div class="empty">No recent security alerts in the last 7 days.</div>';
+    $("apcSupportPreview").innerHTML=cases.length?cases.map(item=>'<div class="apc-mini-row"><div><b>'+esc(item.subject)+'</b><small>'+esc(new Date(item.created_at).toLocaleString())+' · '+esc(item.priority)+' priority</small></div><span class="pill '+(["resolved","closed"].includes(item.status)?"online":"unknown")+'">'+esc(String(item.status).replaceAll("_"," "))+'</span></div>').join(""):'<div class="empty">No support cases yet.</div>';
+    $("apcSupportSummary").textContent=(openResult.count||0)+" open · "+cases.filter(x=>["resolved","closed"].includes(x.status)).length+" recently completed";
+  } catch(error) {
+    $("apcRecentAlerts").textContent="Recent alerts could not be loaded: "+errorText(error);
+    $("apcSupportPreview").textContent="Support cases could not be loaded: "+errorText(error);
+  }
+}
+
 async function loadDevices() {
  $("refresh").disabled = true; setError("pageError","");
  try {
@@ -159,6 +192,7 @@ async function loadDevices() {
   const {data,error} = await client.from("device_records").select("*").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
   if (error) throw error;
   devices = data || []; renderList(); if (window.apcRefreshFeatureDeviceSelects) window.apcRefreshFeatureDeviceSelects(); $("lastSync").textContent = new Date().toLocaleTimeString();
+  await loadDashboardOverview(user);
   $("authState").textContent = "Connected"; $("authState").style.color = "var(--mint)";
  } catch (e) { setError("pageError",errorText(e)); $("authState").textContent = "Update failed"; }
  finally { $("refresh").disabled = false; }
@@ -655,7 +689,7 @@ function ensureDashboardNavigation() {
       '<div class="menu-caption">Command centre</div><a href="#apcOverview"><span class="menu-icon">▦</span>Overview & device status</a><a href="#deviceList"><span class="menu-icon">▣</span>My devices</a>'+
       '<div class="menu-caption">Device management</div><a href="#apcFeatureCenters"><span class="menu-icon">⌖</span>Location & security</a><a href="#apcFeatureCenters"><span class="menu-icon">⚡</span>Device commands</a><a href="#anywherepcPairing"><span class="menu-icon">♧</span>Sharing & invitations</a>'+
       '<div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
-      '<div class="menu-caption">Support & intelligence</div><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
+      '<div class="menu-caption">Support & intelligence</div><a href="#apcSupportCenter"><span class="menu-icon">✉</span>Support requests & cases</a><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
     const searchPanel=document.getElementById("apcGlobalSearch");
     if(searchPanel){searchPanel.classList.add("apc-menu-search");menu.insertBefore(searchPanel,menu.children[1]||null);}
@@ -677,11 +711,13 @@ function ensureDashboardNavigation() {
     modal.querySelector("#apcCheckConnection").onclick=async()=>{const out=modal.querySelector("#apcSettingsStatus");out.textContent="Checking...";try{const {data:{session},error}=await client.auth.getSession();if(error)throw error;out.textContent=session?"Connected · signed-in session valid.":"No active session. Sign in again."}catch(e){out.textContent="Connection check failed: "+errorText(e)}};
   }
   const stats=dashboard.querySelector(".stats");if(stats){stats.id="apcOverview";}
+  const openAI=$("apcOpenAI");if(openAI)openAI.onclick=()=>showDashboardFeature("apcAITSupport");
+  const openSupport=$("apcOpenSupport");if(openSupport)openSupport.onclick=()=>showDashboardFeature("apcSupportCenter");
   const settings=$("settings");if(settings)settings.onclick=openAnywherePCSettings;
 }
 function showDashboardFeature(targetId){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
- const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];
+ const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcSupportCenter","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];
  roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));
  const topline=dashboard.querySelector(":scope > .topline");
  const stats=dashboard.querySelector(":scope > .stats");
@@ -783,6 +819,7 @@ function startDashboard() {
       ["Study center", () => initStudyCenter(client)],
       ["EduVault", () => initEduVault(client)],
       ["AI IT Assistant", () => initAITSupport(client)],
+      ["Support requests", () => initSupportCenter(client)],
       ["Device tools", ensureFeatureCenters],
       ["Activity Centre", () => initActivityCentre(client)],
       ["Device pairing", ensurePairingPanel],
@@ -792,7 +829,7 @@ function startDashboard() {
     for (const [name, initialize] of modules) {
       try {
         Promise.resolve(initialize()).then(() => {
-          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Device tools":"apcFeatureCenters", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
+          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Support requests":"apcSupportCenter", "Device tools":"apcFeatureCenters", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
           if (featureId) document.getElementById(featureId)?.classList.add("apc-view-hidden");
         }).catch(error => console.error("AnywherePC feature failed to initialize:", name, error));
       } catch (error) {
