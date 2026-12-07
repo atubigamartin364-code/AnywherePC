@@ -1,32 +1,33 @@
 # AnywherePC Lost Device Recovery — implementation status
 
-## Backend deployed
+## Implemented
 
-- Existing `device_locations` stores user-authorized GPS reports.
-- Migration `anywherepc_ble_recovery_foundation` creates:
-  - `device_ble_beacons`: short-lived, expiring BLE beacon hashes mapped to an enrolled device and owner.
-  - `device_ble_encounters`: scanner/target attribution, server timestamp, optional RSSI and optional scanner coordinates.
-- RLS is enabled. Beacon registry writes are service-role-only; authenticated owners can read encounter rows only when they own either participating device.
-- Edge Function `device-ble-recovery` is ACTIVE (version 1), verifies the scanner/advertiser's per-device token hash, accepts `publish` and `encounter`, validates identifiers and coordinates, and expires published identifiers after at most 15 minutes.
+- Owner-controlled Android recovery foreground service with a persistent notification and an immediate Stop action.
+- Separate consent toggles for continuous GPS location sharing, Bluetooth advertising/scanning, and sharing approximate GPS context with owners of devices detected over Bluetooth.
+- Native Android location updates while the service is active; reports are queued locally when offline and uploaded after connectivity returns.
+- Coordinates are reverse-geocoded on the device where Android Geocoder is available. Area names are optional; raw coordinates and accuracy remain available when geocoding is unavailable.
+- Bluetooth Low Energy advertises a rotating random 128-bit identifier. The permanent device ID is never broadcast.
+- The scanner filters for the AnywherePC BLE service, throttles repeat detections, records RSSI and detection time, and optionally attaches scanner coordinates only when the separate encounter-location consent is enabled.
+- BLE publish and encounter operations are queued for retry when offline. Beacon publication timestamps and encounter timestamps are preserved so delayed reports are labelled correctly.
+- Owner dashboard shows location history, readable area name, map links, GPS accuracy, delayed/offline labels, and Bluetooth encounter history. BLE encounters without coordinates are explicitly described as proximity-only.
+- Android manifest and Capacitor registration include runtime permissions and foreground-service types for supported Android versions.
+- Edge Function `device-location-report` is ACTIVE (version 7). It authenticates the per-device token, validates coordinates and capture timestamps, and distinguishes delayed offline reports.
+- Edge Function `device-ble-recovery` is ACTIVE (version 4). It authenticates per-device tokens, registers expiring random beacon hashes, records matched encounters, preserves original detection time, and purges expired beacon mappings opportunistically.
+- RLS remains enabled on location and BLE tables. Beacon writes and device reports are handled through token-authenticated Edge Functions.
 
-## API contract
+## Current Android usage
 
-POST `/functions/v1/device-ble-recovery` with the device's existing device token as Bearer authorization and its device ID in the JSON body.
+1. Register this phone and start its normal AnywherePC monitoring agent first so its encrypted per-device credentials are available to the native app.
+2. In the dashboard, select this phone's own registered device.
+3. Open Lost-device recovery and choose the permissions to enable. Each consent is independent.
+4. Tap Start recovery and grant the Android permissions requested. Keep the persistent recovery notification visible; use its Stop recovery action or the dashboard Stop button to end the session.
+5. Other enrolled Android phones can participate by enabling BLE recovery. A scanner can attach its approximate GPS to an encounter only if its owner separately enables that option.
 
-Publish:
-```json
-{"action":"publish","device_id":"<registered-device-uuid>","beacon_hash":"<32-128-hex-characters>","ttl_minutes":10}
-```
+## Platform and verification limits
 
-Report a nearby encounter:
-```json
-{"action":"encounter","device_id":"<scanner-device-uuid>","beacon_hash":"<observed-hex-identifier>","rssi":-67,"latitude":5.6,"longitude":-0.2,"accuracy_m":30}
-```
-
-The server only records an encounter when the observed identifier matches an unexpired registered beacon. A scanner's coordinates are optional and must come from a separate, user-approved location permission. No coordinates means the record is only a nearby-device encounter, not a GPS position.
-
-## Not yet complete / not certified
-
-The Android BLE advertiser/scanner client, rotating identifier generation and rotation schedule, foreground notification/consent controls, offline encounter queue, owner-facing encounter timeline/map, and device-level radio tests are NOT implemented by this backend deployment. Do not describe Bluetooth recovery as operational until those client components are built and tested on multiple physical Android devices.
-
-A powered-off phone cannot advertise BLE. A device without internet can advertise or scan locally only while powered and permitted; queued reports require a later connection to upload. BLE range is short and affected by walls, radio conditions, OS background limits and manufacturer battery management. A nearby encounter is not a guaranteed precise location.
+- The native Android implementation has been committed and CI builds are being run. It still requires physical testing with at least two compatible Android phones to confirm BLE advertising, active scanning, OEM background behavior, location permissions, and delayed queue replay.
+- Android Geocoder may not return an area name in all locations or when offline. The system retains coordinates and accuracy if it cannot resolve a name.
+- Bluetooth proximity is not GPS. RSSI is approximate and cannot reliably identify an exact street, room, or distance.
+- A fully powered-off phone cannot run AnywherePC GPS or BLE. Offline recovery is possible only while the target still has power and Bluetooth enabled; queued reports upload when a participating phone reconnects.
+- Background execution and scan frequency remain subject to Android version, battery optimization, manufacturer policies, and user permission.
+- This feature is not a substitute for emergency services, law enforcement, or a certified powered-off finding network.
