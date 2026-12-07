@@ -100,7 +100,7 @@ export function initEduVault(client) {
   dashboard.appendChild(root);
 
   const status = id => $(root,id);
-  let chat = [];
+  let chat = [], conversations = [], activeConversationId = null, historyStorageKey = null;
   const userNow = async () => {
     const {data:{user},error} = await client.auth.getUser();
     if (error) throw error;
@@ -158,21 +158,74 @@ export function initEduVault(client) {
   function addChat(role,text){
     const item=document.createElement("div");item.className="ev-msg "+role;item.textContent=text;status("evChat").appendChild(item);status("evChat").scrollTop=status("evChat").scrollHeight;
   }
+  function persistConversation(){
+    if(!historyStorageKey || !activeConversationId || !chat.length)return;
+    let item=conversations.find(x=>x.id===activeConversationId);
+    if(!item){item={id:activeConversationId,createdAt:new Date().toISOString(),messages:[]};conversations.unshift(item);}
+    item.messages=chat.slice(-200);item.updatedAt=new Date().toISOString();
+    const first=item.messages.find(m=>m.role==="user");
+    item.title=(first?.content||"New conversation").slice(0,90);
+    conversations=conversations.slice(0,50);
+    try{localStorage.setItem(historyStorageKey,JSON.stringify(conversations));}catch(e){status("evTutorStatus").textContent="Chat storage is full. Export or clear older conversations in this browser.";}
+    renderConversationHistory(status("evHistorySearch").value);
+  }
+  function renderConversationHistory(query=""){
+    const list=status("evHistoryList");list.innerHTML="";
+    const needle=String(query||"").trim().toLowerCase();
+    const matches=conversations.filter(item=>!needle || (item.title+" "+item.messages.map(m=>m.content).join(" ")).toLowerCase().includes(needle));
+    if(!matches.length){list.innerHTML='<div class="ev-empty">No saved conversations match that search.</div>';return;}
+    matches.forEach(item=>{
+      const card=document.createElement("article");card.className="ev-card";
+      const title=document.createElement("h4");title.textContent=item.title||"Untitled conversation";
+      const meta=document.createElement("div");meta.className="ev-meta";meta.textContent=new Date(item.updatedAt||item.createdAt).toLocaleString()+" · "+item.messages.filter(m=>m.role==="user").length+" question(s)";
+      const preview=document.createElement("p");const last=[...item.messages].reverse().find(m=>m.role==="assistant");preview.textContent=(last?.content||item.messages.at(-1)?.content||"").slice(0,180);
+      const actions=document.createElement("div");actions.className="ev-actions";
+      const open=document.createElement("button");open.textContent="Open conversation";open.onclick=()=>openSavedConversation(item.id);
+      const remove=document.createElement("button");remove.className="secondary";remove.textContent="Delete";remove.onclick=()=>{if(!confirm("Delete this saved AI conversation from this browser?"))return;conversations=conversations.filter(x=>x.id!==item.id);localStorage.setItem(historyStorageKey,JSON.stringify(conversations));if(activeConversationId===item.id)startNewConversation();else renderConversationHistory(status("evHistorySearch").value);};
+      actions.append(open,remove);card.append(title,meta,preview,actions);list.append(card);
+    });
+  }
+  function renderActiveChat(){
+    status("evChat").innerHTML="";
+    if(!chat.length)addChat("assistant","Hello! I'm your EduVault AI Tutor. What would you like to learn today?");
+    else chat.forEach(m=>addChat(m.role,m.content));
+  }
+  function openSavedConversation(id){
+    const item=conversations.find(x=>x.id===id);if(!item)return;
+    activeConversationId=item.id;chat=item.messages.map(m=>({role:m.role,content:m.content}));
+    renderActiveChat();status("evTutorStatus").textContent="Previous conversation opened. Ask a follow-up to continue.";
+  }
+  function startNewConversation(){
+    if(chat.length)persistConversation();
+    chat=[];activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2)));
+    status("evChat").innerHTML="";addChat("assistant","New conversation started. What would you like to learn?");
+    status("evTutorStatus").textContent="";renderConversationHistory(status("evHistorySearch").value);
+  }
+  async function loadConversationHistory(){
+    const user=await userNow();historyStorageKey="anywherepc_edu_chat_v1_"+user.id;
+    try{const saved=JSON.parse(localStorage.getItem(historyStorageKey)||"[]");conversations=Array.isArray(saved)?saved.filter(x=>x&&Array.isArray(x.messages)):[];}catch(e){conversations=[];}
+    renderConversationHistory();
+    const latest=conversations.sort((a,b)=>new Date(b.updatedAt||b.createdAt)-new Date(a.updatedAt||a.createdAt))[0];
+    if(latest)openSavedConversation(latest.id);else startNewConversation();
+  }
+  status("evHistorySearch").addEventListener("input",e=>renderConversationHistory(e.target.value));
   status("evAsk").onclick=async()=>{
     const question=status("evQuestion").value.trim();if(!question)return;
     const button=status("evAsk");button.disabled=true;status("evTutorStatus").textContent="Thinking...";
-    addChat("user",question);chat.push({role:"user",content:question});status("evQuestion").value="";
+    if(!activeConversationId)activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()));
+    addChat("user",question);chat.push({role:"user",content:question});status("evQuestion").value="";persistConversation();
     try{
       await userNow();
       const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
-      chat.push({role:"assistant",content:data.answer});addChat("assistant",data.answer);status("evTutorStatus").textContent="Answer received.";
+      chat.push({role:"assistant",content:data.answer});addChat("assistant",data.answer);persistConversation();status("evTutorStatus").textContent="Answer received.";
     }catch(e){status("evTutorStatus").textContent=e.message;addChat("assistant","I couldn't reach the AI tutor just now. "+e.message);}
     finally{button.disabled=false;}
   };
   status("evQuestion").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();status("evAsk").click();}});
-  status("evClearChat").onclick=()=>{chat=[];status("evChat").innerHTML="";addChat("assistant","New conversation started. What would you like to learn?");status("evTutorStatus").textContent="";};
+  status("evClearChat").onclick=startNewConversation;
+  loadConversationHistory().catch(e=>{status("evTutorStatus").textContent="Could not load saved chat history: "+e.message;});
 
   status("evSubmit").onclick=async()=>{
     const button=status("evSubmit"),out=status("evSubmitStatus");button.disabled=true;out.textContent="Submitting for review...";
