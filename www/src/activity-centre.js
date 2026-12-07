@@ -169,7 +169,8 @@ export function initActivityCentre(client) {
     const {data:sync,error:syncError}=await client.from("device_sync_items").select("title,metadata,created_at").eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(7);
     if(!syncError)(sync||[]).forEach(item=>{
       const apps=Array.isArray(item.metadata?.apps)?item.metadata.apps:[];
-      rows.push(`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · 7-day summary</div></div><span class="ac-badge">Windows summary</span></div>`);
+      const detail=apps.slice(0,6).map(app=>esc(app.app||"Application")+" · "+fmtDuration(app.foreground_ms)).join("<br>");
+      rows.push(`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · 7-day summary</div><div class="ac-muted">${detail||"No application detail saved."}</div></div><span class="ac-badge">Windows summary</span></div>`);
     });
     el("acTimeline").innerHTML=rows.join("")||'<div class="ac-muted">No activity history has been saved for this device in the last 7 days.</div>';
   };
