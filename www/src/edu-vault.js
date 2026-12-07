@@ -65,8 +65,11 @@ export function initEduVault(client) {
       <div class="eyebrow">GENERAL AI · EDUCATION · STEP-BY-STEP TUTORING</div>
       <h3>Ask anything. Learn at your level.</h3>
       <p>Ask about mathematics, science, programming, technology, business, writing or general knowledge. Request examples, worked solutions, quizzes or simpler explanations.</p>
+      <div class="ev-context"><div class="ev-context-title">Academic context · personalise your answer</div><div class="ev-grid">
+        <label>Country<input id="evTutorCountry" value="Ghana" placeholder="e.g. Ghana"></label><label>University / institution<input id="evTutorUniversity" placeholder="e.g. Tamale Technical University"></label><label>Programme<input id="evTutorProgramme" placeholder="e.g. BTech Information Technology"></label><label>Level<input id="evTutorLevel" placeholder="e.g. Level 100"></label><label>Course<input id="evTutorCourse" placeholder="e.g. Principles of Programming"></label><label>Academic year<input id="evTutorYear" placeholder="e.g. 2026/2027"></label>
+      </div></div>
       <div id="evChat" class="ev-chat" aria-live="polite"><div class="ev-msg assistant">Hello! I'm your EduVault AI Tutor. What would you like to learn today?</div></div>
-      <label>Your question<textarea id="evQuestion" maxlength="8000" placeholder="Explain binary conversion step by step, with examples..."></textarea></label>
+      <label>Your question<textarea id="evQuestion" maxlength="8000" placeholder="Paste your question here. Include any instructions or the part you want explained..."></textarea></label>
       <div class="ev-actions"><button id="evAsk">Ask tutor</button><button id="evClearChat" class="secondary">New conversation</button></div>
       <div id="evTutorStatus" class="ev-status" aria-live="polite"></div>
       <p class="ev-small">AI answers can make mistakes. Verify important academic facts with your lecturer or official course materials. AI-generated practice is never labelled as a genuine past paper.</p>
@@ -254,7 +257,9 @@ export function initEduVault(client) {
     const question=status("evQuestion").value.trim();if(!question)return;
     const button=status("evAsk");button.disabled=true;status("evTutorStatus").textContent="Thinking...";
     if(!activeConversationId)activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()));
-    addChat("user",question);chat.push({role:"user",content:question});status("evQuestion").value="";persistConversation();
+    const context=[["Country","evTutorCountry"],["University","evTutorUniversity"],["Programme","evTutorProgramme"],["Level","evTutorLevel"],["Course","evTutorCourse"],["Academic year","evTutorYear"]].map(([label,id])=>[label,status(id)?.value?.trim()]).filter(([,value])=>value).map(([label,value])=>label+": "+value).join("\\n");
+    const contextualQuestion=(context?"Academic context:\\n"+context+"\\n\\n":"")+question;
+    addChat("user",question);chat.push({role:"user",content:contextualQuestion});status("evQuestion").value="";persistConversation();
     try{
       await userNow();
       const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)}});
