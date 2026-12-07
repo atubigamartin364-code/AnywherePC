@@ -369,6 +369,9 @@ public class DeviceMonitoringService extends Service {
         data.put("storage_used_mb", Math.max(0, total - free));
         data.put("cpu_model", Build.HARDWARE);
         data.put("cpu_usage_percent", readCpuUsagePercent());
+        data.put("agent_version", "2.2");
+        data.put("device_type", "Android");
+        data.put("operating_system", "Android " + Build.VERSION.RELEASE);
         data.put("uptime_seconds", SystemClock.elapsedRealtime() / 1000L);
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         Network network = cm == null ? null : cm.getActiveNetwork();
@@ -387,50 +390,70 @@ public class DeviceMonitoringService extends Service {
     }
 
 
-    private static long previousCpuTotal = -1L;
-    private static long previousCpuIdle = -1L;
+    /** Reads CPU usage from two kernel counter snapshots for every heartbeat. */
+    private Integer readCpuUsagePercent() {
+        long[] first = readCpuCounters();
+        if (first == null) return null;
+        try { Thread.sleep(300L); }
+        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return null; }
+        long[] second = readCpuCounters();
+        if (second == null || second[0] <= first[0]) return null;
+        long totalDelta = second[0] - first[0];
+        long idleDelta = second[1] - first[1];
+        return Math.max(0, Math.min(100, Math.round(100f * (totalDelta - idleDelta) / totalDelta)));
+    }
 
-    /** Reads aggregate device CPU counters. The first sample establishes a baseline. */
-    private synchronized Integer readCpuUsagePercent() {
+    private long[] readCpuCounters() {
         try (BufferedReader reader = new BufferedReader(new FileReader("/proc/stat"))) {
             String line = reader.readLine();
             if (line == null || !line.startsWith("cpu ")) return null;
             String[] fields = line.trim().split("\\s+");
             long total = 0L;
-            for (int i = 1; i < fields.length; i++) total += Long.parseLong(fields[i]);
+            // Linux exports user, nice, system, idle, iowait, irq, softirq and steal.
+            for (int i = 1; i < Math.min(fields.length, 9); i++) total += Long.parseLong(fields[i]);
             long idle = Long.parseLong(fields[4]) + (fields.length > 5 ? Long.parseLong(fields[5]) : 0L);
-            if (previousCpuTotal < 0L || total <= previousCpuTotal) {
-                previousCpuTotal = total; previousCpuIdle = idle; return null;
-            }
-            long totalDelta = total - previousCpuTotal;
-            long idleDelta = idle - previousCpuIdle;
-            previousCpuTotal = total; previousCpuIdle = idle;
-            if (totalDelta <= 0L) return null;
-            return Math.max(0, Math.min(100, Math.round(100f * (totalDelta - idleDelta) / totalDelta)));
+            return new long[]{total, idle};
         } catch (Exception error) {
             Log.w(TAG, "Could not read aggregate CPU counters.", error);
             return null;
         }
     }
 
-    /** Returns a private RFC1918/ULA address on the active network; never a public IP. */
+    /** Returns a private LAN address only; public IP addresses are never uploaded. */
     private String getLocalIpAddress(ConnectivityManager manager, Network activeNetwork) {
-        if (manager == null || activeNetwork == null) return null;
+        if (manager != null && activeNetwork != null) {
+            try {
+                LinkProperties properties = manager.getLinkProperties(activeNetwork);
+                if (properties != null) {
+                    for (LinkAddress address : properties.getLinkAddresses()) {
+                        InetAddress ip = address.getAddress();
+                        if (ip instanceof Inet4Address && !ip.isLoopbackAddress() && !ip.isLinkLocalAddress())
+                            return ip.getHostAddress();
+                    }
+                    for (LinkAddress address : properties.getLinkAddresses()) {
+                        InetAddress ip = address.getAddress();
+                        if (ip instanceof Inet6Address && !ip.isLoopbackAddress() && !ip.isLinkLocalAddress())
+                            return ip.getHostAddress();
+                    }
+                }
+            } catch (SecurityException error) {
+                Log.w(TAG, "LinkProperties access was denied; checking active interfaces.", error);
+            }
+        }
         try {
-            LinkProperties properties = manager.getLinkProperties(activeNetwork);
-            if (properties == null) return null;
-            for (LinkAddress address : properties.getLinkAddresses()) {
-                InetAddress ip = address.getAddress();
-                if (ip == null || ip.isLoopbackAddress() || ip.isLinkLocalAddress()) continue;
-                if (ip instanceof Inet4Address) return ip.getHostAddress();
+            java.util.Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                NetworkInterface networkInterface = interfaces.nextElement();
+                if (!networkInterface.isUp() || networkInterface.isLoopback()) continue;
+                java.util.Enumeration<InetAddress> addresses = networkInterface.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress ip = addresses.nextElement();
+                    if (ip instanceof Inet4Address && !ip.isLoopbackAddress() && !ip.isLinkLocalAddress())
+                        return ip.getHostAddress();
+                }
             }
-            for (LinkAddress address : properties.getLinkAddresses()) {
-                InetAddress ip = address.getAddress();
-                if (ip != null && ip instanceof Inet6Address && !ip.isLoopbackAddress() && !ip.isLinkLocalAddress())
-                    return ip.getHostAddress();
-            }
-        } catch (SecurityException error) {
-            Log.w(TAG, "Network address access was denied.", error);
+        } catch (Exception error) {
+            Log.w(TAG, "Could not enumerate local network addresses.", error);
         }
         return null;
     }
