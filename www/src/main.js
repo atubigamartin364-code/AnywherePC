@@ -472,7 +472,7 @@ function ensureFeatureCenters() {
  const status=id=>root.querySelector("#"+id);
  const escHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const userNow=async()=>{const {data:{user},error}=await client.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in again.");return user;};
- const fillDevices=()=>{for(const id of ["fcSecurityDevice","fcCommandDevice"]){const el=status(id);el.innerHTML="";devices.forEach(d=>el.add(new Option(d.device_name||d.id,d.id)));if(!devices.length)el.add(new Option("Register a device first",""));}};
+ const fillDevices=()=>{const ordered=[...devices].sort((a,b)=>Number(isOnline(b))-Number(isOnline(a)));for(const id of ["fcSecurityDevice","fcCommandDevice"]){const el=status(id),previous=el.value;el.innerHTML="";ordered.forEach(d=>el.add(new Option((d.device_name||d.id)+(isOnline(d)?" · ONLINE":" · OFFLINE"),d.id)));if(!ordered.length)el.add(new Option("Register a device first",""));if(ordered.some(d=>String(d.id)===String(previous)))el.value=previous;else if(ordered.length)el.value=String(ordered[0].id);}};
  const loadLatest=async()=>{
   const user=await userNow();
   const [loc,events,notes,clips,handoffs]=await Promise.all([
