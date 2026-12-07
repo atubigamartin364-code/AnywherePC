@@ -71,12 +71,6 @@ Deno.serve(async (req: Request) => {
     if (usageReadError) throw usageReadError;
     if ((count || 0) >= 30) return reply({ error: "You've reached the current limit of 30 AI tutor requests per 24 hours. Try again later." }, 429);
 
-    const { error: usageWriteError } = await supabase.from("edu_ai_usage").insert({
-      user_id: user.id,
-      prompt_chars: promptChars,
-    });
-    if (usageWriteError) throw usageWriteError;
-
     let payload: any = {};
     let response: Response;
     let model: string;
@@ -133,10 +127,17 @@ Deno.serve(async (req: Request) => {
         code: payload?.error?.status || payload?.error?.code || null,
         message: typeof payload?.error?.message === "string" ? payload.error.message.slice(0, 500) : null,
       }));
+      const providerMessage = typeof payload?.error?.message === "string"
+        ? payload.error.message.slice(0, 300)
+        : "The request was rejected. Check the API key, model access, and provider quota.";
+      const providerCode = String(payload?.error?.code || payload?.error?.status || "").toLowerCase();
+      const quotaExhausted = response.status === 429 ||
+        /insufficient_quota|credit_balance_exhausted|resource_exhausted|quota/.test(providerCode + " " + providerMessage.toLowerCase());
       return reply({
-        error: provider + " API error (" + response.status + "): " +
-          (typeof payload?.error?.message === "string" ? payload.error.message.slice(0, 300) : "The request was rejected. Check the API key, model access, and free-tier quota."),
-      }, 502);
+        error: provider + " API error (" + response.status + "): " + providerMessage,
+        code: quotaExhausted ? "AI_PROVIDER_QUOTA_EXHAUSTED" : "AI_PROVIDER_ERROR",
+        provider,
+      }, quotaExhausted ? 503 : 502);
     }
 
     const sources: { title: string; url: string }[] = [];
@@ -187,6 +188,13 @@ Deno.serve(async (req: Request) => {
       console.error("AI tutor returned no text", JSON.stringify({ provider, model, status: payload?.status || null }));
       return reply({ error: provider + " returned an empty answer. Please try again." }, 502);
     }
+
+    // Count only successful AI completions; provider failures must not consume the learner's daily request allowance.
+    const { error: usageWriteError } = await supabase.from("edu_ai_usage").insert({
+      user_id: user.id,
+      prompt_chars: promptChars,
+    });
+    if (usageWriteError) throw usageWriteError;
 
     return reply({ answer: answer.trim(), model, provider, sources: sources.slice(0, 10), search_used: sources.length > 0 });
   } catch (error) {
