@@ -21,7 +21,8 @@ export function initEduVault(client) {
   #apcEduVault .ev-panel{border:1px solid var(--line);border-radius:15px;background:#0e1b2d;padding:17px;margin-top:12px}
   #apcEduVault input,#apcEduVault select,#apcEduVault textarea{width:100%;min-height:44px;padding:11px 13px;margin:5px 0 11px;border-radius:10px;border:1px solid #344966;background:#091626;color:var(--text);font:inherit}
   #apcEduVault textarea{min-height:92px;resize:vertical}
-  #apcEduVault label{display:block;font-size:12px;color:var(--muted);font-weight:700}\n  #apcEduVault input[type=checkbox]{width:auto;min-height:0}
+  #apcEduVault label{display:block;font-size:12px;color:var(--muted);font-weight:700}
+  #apcEduVault input[type=checkbox]{width:auto;min-height:0}
   #apcEduVault .ev-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   #apcEduVault .ev-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
   #apcEduVault .ev-card{border:1px solid var(--line);border-radius:13px;background:#14243a;padding:15px;min-width:0}
