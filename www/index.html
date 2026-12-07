@@ -189,6 +189,46 @@ footer a{color:#087f72!important}
  .hero{padding-top:30px}
 }
 
+
+/* Unified AnywherePC workspace layout */
+#dashboard{display:flex;flex-direction:column;gap:16px}
+#dashboard>.topline{order:0}
+#apcGlobalSearch{order:1;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:14px 16px;background:#fff;border:1px solid #dce4ee;border-radius:14px;box-shadow:0 4px 16px rgba(24,43,66,.05)}
+#apcGlobalSearch label{font-size:12px;font-weight:750;color:#304a64}
+#apcSearchInput{width:100%;min-height:48px;padding:12px 16px;border:1px solid #cbd7e4;border-radius:11px;background:#f8fafc;color:#17283d;outline:none}
+#apcSearchInput:focus{border-color:#087f72;box-shadow:0 0 0 3px #087f7218}
+#apcSearchResults{display:flex;gap:8px;flex-wrap:wrap}
+#apcSearchResults button{background:#edf6f5;color:#175e59;border:1px solid #c8e1dd;box-shadow:none;font-size:12px;padding:8px 11px}
+#apcDashboardNav{order:2;position:sticky;top:70px;display:flex;gap:8px;flex-wrap:wrap;padding:10px;background:rgba(243,246,250,.97);border:1px solid #dce4ee;border-radius:13px;z-index:8}
+#apcDashboardNav a{background:#fff;color:#304a64;border:1px solid #d7e1eb;padding:9px 13px;border-radius:9px;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap}
+#apcDashboardNav a:hover{color:#087f72;border-color:#087f72}
+#dashboard>.stats{order:3}
+#dashboard>.layout{order:4}
+#dashboard>#pageError{order:5}
+#dashboard #apcFeatureCenters{order:6;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important;margin:0!important}
+#dashboard #apcFeatureCenters .fc{min-width:0;padding:19px!important;border:1px solid #dce4ee!important;border-radius:14px!important;background:#fff!important;box-shadow:0 5px 18px rgba(24,43,66,.055)!important}
+#dashboard #apcFeatureCenters .fc p{color:#63758b!important}
+#dashboard #apcFeatureCenters .fc h3{color:#1b3551!important}
+#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations,#dashboard #apcStudyCenter,#dashboard #apcEduVault,#dashboard #apcCloudPanel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel{order:7;margin:0 0 12px!important;max-width:none!important;background:#fff!important;color:#17283d!important;border:1px solid #dce4ee!important;border-radius:14px!important;box-shadow:0 5px 18px rgba(24,43,66,.055)!important}
+#anywherepcPairing h2,#anywherepcInvitations h2,#anywherepcInvitations h3{color:#1b3551!important}
+#anywherepcPairing p,#anywherepcInvitations p{color:#63758b!important}
+#anywherepcPairing label{color:#304a64!important}
+#anywherepcPairing input,#anywherepcPairing select,#anywherepcInvitations input{background:#f8fafc!important;color:#17283d!important;border:1px solid #d3deea!important}
+#anywherepcPairing button,#anywherepcInvitations button{background:#087f72!important;color:#fff!important}
+#anywherepcInvitations #apcIncoming>div{background:#f8fafc!important;border-color:#dce4ee!important}
+#anywherepcInvitations #apcIncoming button:last-of-type{background:#a83e48!important}
+#apcAppSettings{position:fixed;inset:0;z-index:30;background:rgba(16,36,59,.42);display:none;align-items:center;justify-content:center;padding:18px}
+#apcAppSettings.open{display:flex}
+#apcAppSettings .settings-card{width:min(560px,100%);max-height:85vh;overflow:auto;background:#fff;border:1px solid #dce4ee;border-radius:18px;padding:22px;box-shadow:0 24px 70px #10243b35;color:#17283d}
+#apcAppSettings h2{margin:0 0 6px;color:#172d46}
+#apcAppSettings .setting-row{padding:14px 0;border-bottom:1px solid #e5ebf2}
+#apcAppSettings .setting-row p{margin:6px 0 0;color:#63758b;font-size:13px;line-height:1.55}
+#apcAppSettings .setting-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#apcAppSettings button{min-height:42px}
+#apcAppSettings .close-settings{background:#e8eef5;color:#213a55}
+@media(max-width:900px){#dashboard #apcFeatureCenters{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:640px){#dashboard{gap:11px}#apcDashboardNav{top:64px;flex-wrap:nowrap;overflow-x:auto}#apcDashboardNav a{flex:0 0 auto}#dashboard #apcFeatureCenters{grid-template-columns:1fr!important}#dashboard>.topline{padding:16px!important}#apcGlobalSearch{padding:12px}#apcAppSettings .settings-card{padding:17px}}
+
 </style>
 </head>
 <body>
@@ -215,7 +255,7 @@ footer a{color:#087f72!important}
  <div id="authError" class="error"></div><p class="fine">Your account is protected by secure authentication.</p>
 </section>
 <section id="dashboard" class="hidden">
- <div class="topline"><div><div class="eyebrow">Your account</div><h2>Device command center</h2><div class="muted">Monitor your registered Android phones and Windows computers.</div></div><div class="actions"><button type="button" onclick="window.location.href='./register.html'">Register device</button><button id="refresh">Refresh data</button><button id="settings" class="secondary" type="button">Connection status</button></div></div>
+ <div class="topline"><div><div class="eyebrow">Your account</div><h2>Device command center</h2><div class="muted">Monitor your registered Android phones and Windows computers.</div></div><div class="actions"><button type="button" onclick="window.location.href='./register.html'">Register device</button><button id="refresh">Refresh data</button><button id="settings" class="secondary" type="button">Settings</button></div></div>
  <section class="stats"><div class="stat"><div class="label">Registered devices</div><div class="num" id="totalDevices">—</div><div class="hint">Linked to your account</div></div><div class="stat"><div class="label">Online</div><div class="num" id="onlineDevices">—</div><div class="hint">Heartbeat within 2 minutes</div></div><div class="stat"><div class="label">Offline</div><div class="num" id="offlineDevices">—</div><div class="hint">No recent heartbeat</div></div><div class="stat"><div class="label">Last sync</div><div class="num" id="lastSync" style="font-size:18px">—</div><div class="hint">Dashboard refresh time</div></div></section>
  <div class="layout"><section class="panel"><div class="panelhead"><h3>Your devices</h3><span class="muted" id="deviceCount">0 devices</span></div><div id="deviceList" class="device-list"><div class="empty">Loading devices…</div></div></section><section><div class="panel"><div class="panelhead"><h3 id="detailTitle">Device details</h3><span id="detailStatus" class="pill unknown">Waiting</span></div><div id="detailMeta" class="muted" style="font-size:12px;margin-bottom:14px">Select a device to inspect telemetry.</div><div id="metrics" class="metrics"><div class="empty" style="grid-column:1/-1">No device selected.</div></div><div style="margin-top:14px" class="notice" id="heartbeat">Heartbeat details will appear here.</div></div><div class="panel"><h3 style="margin:0 0 10px">Platform readiness</h3><div class="notice">Android and Windows agents can report to the same Supabase device table. A Windows agent must be installed and its device record registered before it appears here. Owner-approved ring and screen-lock commands are available on compatible agents. Android wipe requests require confirmation on the target phone.</div></div></section></div><div id="pageError" class="error"></div>
 </section>
