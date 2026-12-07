@@ -7,6 +7,7 @@ import os
 import platform
 import socket
 import time
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -346,8 +347,27 @@ def main():
         print('Activity History:', 'ON (foreground process names only)' if activity_enabled else 'OFF')
     print('Monitoring, reminders and optional Activity History started. Press Ctrl+C to stop.')
 
-    last_activity_sync = time.time()
-    last_activity_sample = time.monotonic()
+    activity_thread_stop = threading.Event()
+
+    def activity_sampler():
+        last_sample = time.monotonic()
+        last_sync = time.time()
+        while not activity_thread_stop.wait(5):
+            now = time.monotonic()
+            elapsed = max(1, min(10, int(now - last_sample)))
+            last_sample = now
+            try:
+                state = record_foreground_usage(elapsed)
+                if time.time() - last_sync >= 300:
+                    if sync_activity_summary(state):
+                        last_sync = time.time()
+            except Exception as activity_error:
+                print('Activity history sampler error:', activity_error)
+
+    if activity_enabled:
+        threading.Thread(target=activity_sampler, name='AnywherePC-ActivitySampler', daemon=True).start()
+        print('Activity sampler: every 5 seconds; cloud sync: every 5 minutes.')
+
     while True:
         try:
             body = telemetry()
@@ -366,18 +386,6 @@ def main():
             poll_commands()
             if not legacy_win7:
                 poll_study_reminders()
-            if activity_enabled:
-                sample_now = time.monotonic()
-                elapsed_seconds = max(1, int(sample_now - last_activity_sample))
-                last_activity_sample = sample_now
-                activity_state = record_foreground_usage(elapsed_seconds)
-                if time.time() - last_activity_sync >= 900:
-                    try:
-                        if sync_activity_summary(activity_state):
-                            last_activity_sync = time.time()
-                    except Exception as activity_error:
-                        print('Activity history sync error:', activity_error)
-
             print(
                 f"Heartbeat successful | "
                 f"CPU {body['cpu_usage_percent']}% | "
