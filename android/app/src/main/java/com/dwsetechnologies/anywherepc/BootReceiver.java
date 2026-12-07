@@ -15,6 +15,7 @@ public final class BootReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
                 && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) return;
+        StudyAlarmPlugin.restore(context);
         if (!DeviceCredentialStore.isMonitoringEnabled(context)) return;
 
         Intent service = new Intent(context, DeviceMonitoringService.class);
