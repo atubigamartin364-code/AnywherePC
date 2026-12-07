@@ -384,6 +384,38 @@ main{width:min(1480px,calc(100% - 36px))!important;max-width:1480px!important}
 #apcMenuToggle{position:fixed!important;z-index:30!important}
 @media(min-width:851px){#apcMenuToggle{top:88px!important;left:14px!important}}
 @media(max-width:850px){#apcMenuToggle{top:76px!important;left:9px!important}}
+
+/* DWSE sapphire-only final theme lock: eliminate legacy light surfaces and native light controls */
+:root{color-scheme:dark!important;--bg:#041326;--panel:#0b2745;--panel2:#10365b;--line:#315f89;--text:#f3f8ff;--muted:#bed1e5;--mint:#62c7ee;--blue:#4ba5f5;--shadow:0 16px 38px #0008}
+html,body{background-color:#041326!important;color:#f3f8ff!important}
+body{background-image:radial-gradient(ellipse at 78% 4%,rgba(24,112,202,.42),transparent 40%),radial-gradient(ellipse at 8% 88%,rgba(0,151,196,.2),transparent 36%),linear-gradient(145deg,#061c38 0%,#08264a 48%,#031326 100%)!important}
+#landing,#auth,#dashboard,#apcActivityCentre,#apcFeatureCenters,.apc-feature-view{color:#f3f8ff}
+#landing .hero h2,#landing h2,#landing b,#auth h2,#dashboard h2,#dashboard h3{color:#f5f9ff}
+.auth-card,.panel,.stat,.device,.metric,.feature,.preview,.preview-card,.empty,
+#apcGlobalSearch,#apcActivityCentre,#apcFeatureCenters .fc,
+#apcFilesPanel,#apcStreamPanel,#anywherepcPairing,#anywherepcInvitations{
+ background:linear-gradient(145deg,#10365f 0%,#0a294b 58%,#071e39 100%)!important;
+ color:#f1f7ff!important;border-color:#315f89!important;
+ box-shadow:0 14px 34px #0006,inset 0 1px #ffffff12!important
+}
+input,select,textarea,option,
+.field input,#apcFilesPanel input,#apcStreamPanel input,
+#anywherepcPairing input,#anywherepcInvitations input,
+#apcFeatureCenters input,#apcFeatureCenters textarea,#apcFeatureCenters select{
+ color:#f5f9ff!important;background:#061d37!important;
+ border:1px solid #4779a5!important;color-scheme:dark!important
+}
+input::placeholder,textarea::placeholder{color:#9fb8d2!important;opacity:1}
+button{color:#fff}
+.secondary,.ghost{background:linear-gradient(145deg,#164a79,#0b3157)!important;color:#f5f9ff!important;border:1px solid #4779a5!important}
+.muted,.fine,.feature p,.deviceinfo,.stat .label,.stat .hint,
+.metric .label,#apcActivityCentre p,#apcActivityCentre small{color:#bfd2e6!important}
+#apcActivityCentre .ac-group,#apcActivityCentre .ac-event{background:#082541!important;color:#f1f7ff!important;border-color:#315f89!important}
+#apcActivityCentre select{background:#061d37!important;color:#fff!important}
+#apcDashboardNav{background:rgba(4,19,38,.96)!important;border-color:#315f89!important}
+#apcDashboardNav a{background:#0c3155!important;color:#eaf5ff!important;border-color:#376b98!important}
+#apcSideMenu{background:linear-gradient(160deg,#0c3158,#061a32 68%,#031326)!important}
+
 </style>
 </head>
 <body>
