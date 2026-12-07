@@ -16,10 +16,10 @@ import com.getcapacitor.annotation.*;
 })
 public class DeviceRecoveryPlugin extends Plugin {
  @PluginMethod public void startRecovery(PluginCall call){
-  boolean location=call.getBoolean("locationEnabled",false),ble=call.getBoolean("bleEnabled",false);
+  boolean location=call.getBoolean("locationEnabled",false),ble=call.getBoolean("bleEnabled",false),encounterLocation=call.getBoolean("encounterLocationEnabled",false);
   if(!location&&!ble){call.reject("Enable at least one recovery feature.");return;}
   java.util.ArrayList<String> needed=new java.util.ArrayList<>();
-  if(location&&!hasPermission("fine")&&!hasPermission("coarse")){needed.add("fine");needed.add("coarse");}
+  if((location||encounterLocation)&&!hasPermission("fine")&&!hasPermission("coarse")){needed.add("fine");needed.add("coarse");}
   if(ble&&Build.VERSION.SDK_INT<31&&!hasPermission("fine")&&!hasPermission("coarse")){needed.add("fine");needed.add("coarse");}
   if(ble&&Build.VERSION.SDK_INT>=31){
    if(!hasPermission("scan"))needed.add("scan");
@@ -27,7 +27,7 @@ public class DeviceRecoveryPlugin extends Plugin {
    if(!hasPermission("connect"))needed.add("connect");
   }
   if(!needed.isEmpty()){requestPermissionForAliases(needed.toArray(new String[0]),call,"recoveryPermissionCallback");return;}
-  launch(call,location,ble);
+  launch(call,location,ble,encounterLocation);
  }
  @PermissionCallback private void recoveryPermissionCallback(PluginCall call){
   boolean location=call.getBoolean("locationEnabled",false),ble=call.getBoolean("bleEnabled",false);
@@ -36,14 +36,14 @@ public class DeviceRecoveryPlugin extends Plugin {
   if(ble&&Build.VERSION.SDK_INT>=31&&(!hasPermission("scan")||!hasPermission("advertise")||!hasPermission("connect"))){call.reject("Bluetooth permission denied.");return;}
   launch(call,location,ble);
  }
- private void launch(PluginCall call,boolean location,boolean ble){
+ private void launch(PluginCall call,boolean location,boolean ble,boolean encounterLocation){
   try{
    String requested=call.getString("deviceId","");
    org.json.JSONObject saved=DeviceCredentialStore.load(getContext());
    if(saved==null||!requested.equals(saved.optString("device_id")))throw new IllegalStateException("Selected device is not the registered device on this phone.");
-   Intent i=new Intent(getContext(),DeviceRecoveryService.class).putExtra("location_enabled",location).putExtra("ble_enabled",ble);
+   Intent i=new Intent(getContext(),DeviceRecoveryService.class).putExtra("location_enabled",location).putExtra("ble_enabled",ble).putExtra("encounter_location_enabled",encounterLocation);
    ContextCompat.startForegroundService(getContext(),i);
-   JSObject out=new JSObject();out.put("started",true);out.put("locationEnabled",location);out.put("bleEnabled",ble);call.resolve(out);
+   JSObject out=new JSObject();out.put("started",true);out.put("locationEnabled",location);out.put("bleEnabled",ble);out.put("encounterLocationEnabled",encounterLocation);call.resolve(out);
   }catch(Exception e){call.reject("Could not start recovery: "+e.getMessage());}
  }
  @PluginMethod public void stopRecovery(PluginCall call){
