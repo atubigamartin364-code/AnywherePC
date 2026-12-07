@@ -40,16 +40,16 @@ alter table public.device_activity_events enable row level security;
 
 drop policy if exists "activity_preferences_owner_all" on public.device_activity_preferences;
 create policy "activity_preferences_owner_all" on public.device_activity_preferences
-for all to authenticated using ((select auth.uid()) = user_id)
-with check ((select auth.uid()) = user_id);
+for all to authenticated using ((select auth.uid()) = user_id and exists (select 1 from public.device_records d where d.id=device_id and d.user_id=(select auth.uid())))
+with check ((select auth.uid()) = user_id and exists (select 1 from public.device_records d where d.id=device_id and d.user_id=(select auth.uid())));
 
 drop policy if exists "activity_events_owner_select" on public.device_activity_events;
 create policy "activity_events_owner_select" on public.device_activity_events
-for select to authenticated using ((select auth.uid()) = user_id);
+for select to authenticated using ((select auth.uid()) = user_id and exists (select 1 from public.device_records d where d.id=device_id and d.user_id=(select auth.uid())));
 
 drop policy if exists "activity_events_owner_insert" on public.device_activity_events;
 create policy "activity_events_owner_insert" on public.device_activity_events
-for insert to authenticated with check ((select auth.uid()) = user_id);
+for insert to authenticated with check ((select auth.uid()) = user_id and exists (select 1 from public.device_records d where d.id=device_id and d.user_id=(select auth.uid())));
 
 drop policy if exists "activity_events_owner_delete" on public.device_activity_events;
 create policy "activity_events_owner_delete" on public.device_activity_events
