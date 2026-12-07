@@ -1,6 +1,8 @@
 package com.dwsetechnologies.anywherepc;
 
 import android.content.Intent;
+import android.provider.Settings;
+import android.net.Uri;
 import android.os.Build;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.*;
@@ -66,6 +68,33 @@ public class DeviceMonitoringPlugin extends Plugin {
         Intent intent = new Intent(getContext(), DeviceMonitoringService.class).setAction("STOP");
         getContext().startService(intent);
         call.resolve();
+    }
+
+
+    /** Opens Android's battery-optimization allow-list so the owner can exempt AnywherePC. */
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject result = new JSObject();
+            result.put("opened", true);
+            call.resolve(result);
+        } catch (Exception firstError) {
+            try {
+                Intent appDetails = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getContext().getPackageName()));
+                appDetails.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(appDetails);
+                JSObject result = new JSObject();
+                result.put("opened", true);
+                result.put("fallback", "app_details");
+                call.resolve(result);
+            } catch (Exception secondError) {
+                call.reject("Could not open Android background settings: " + secondError.getMessage());
+            }
+        }
     }
 
     @PluginMethod
