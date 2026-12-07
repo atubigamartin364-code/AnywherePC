@@ -1,7 +1,7 @@
 package com.dwsetechnologies.anywherepc;
 
 import android.content.Intent;
-import android.os.Bundle;
+import android.os.Bundle;\nimport android.os.Build;
 import android.util.Log;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
@@ -17,7 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceAdminPlugin.class);
         registerPlugin(StudyAlarmPlugin.class);
         registerPlugin(UsageHistoryPlugin.class);
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState);\n\n        // Request the visible monitoring notification permission during first launch.\n        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {\n            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7301);\n        }
 
         // Resume only a monitoring session the device owner previously enabled.
         // This avoids requiring Termux or a manual reconnect after reopening the app.
