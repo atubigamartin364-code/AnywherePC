@@ -508,21 +508,25 @@ Please try one of these:
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
       const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Answer received · web sources checked.":"Answer received.";
     }catch(e){
-      let message=String(e?.message||e);
+      let message=String(e?.message||e), failureCode="";
       try{
         if(e?.context && typeof e.context.clone==="function"){
           const detail=await e.context.clone().json();
           if(typeof detail?.error==="string")message=detail.error;
+          if(typeof detail?.code==="string")failureCode=detail.code;
         }
       }catch(_ignored){}
       const providerUnavailable=/503|502|429|not configured|failed to send|network|fetch|edge function|quota|credit|insufficient|api error|provider|rate.?limit/i.test(message);
       if(providerUnavailable){
         const answer=offlineStudyAnswer(contextualQuestion,context);
         chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
-        const quota=/quota|credit|insufficient|429|rate.?limit/i.test(message);
-        status("evTutorStatus").textContent=quota
-          ?"Free offline study mode is active. The connected AI provider has exhausted its API quota/credits; restore provider access to re-enable online AI and web search."
-          :"Free offline study mode is active. Online AI/web search is temporarily unavailable; this offline answer is not live AI or a verified past paper.";
+        const dailyLimit=failureCode==="EDU_DAILY_LIMIT";
+        const quota=failureCode==="AI_PROVIDER_QUOTA_EXHAUSTED" || /credit|insufficient|provider.*quota/i.test(message);
+        status("evTutorStatus").textContent=dailyLimit
+          ?"Free offline study mode is active. You have reached the 30 successful online AI requests per 24 hours; the limit resets automatically."
+          :quota
+            ?"Free offline study mode is active. The connected AI provider has exhausted its API quota/credits; restore provider access to re-enable online AI and web search."
+            :"Free offline study mode is active. Online AI/web search is temporarily unavailable; this offline answer is not live AI or a verified past paper.";
       }else{
         status("evTutorStatus").textContent=message;
         const answer="The tutor could not complete that request: "+message+"\n\nYour question has not been lost. Please retry, or use Free Offline Study Mode for the topics built into this device.";
