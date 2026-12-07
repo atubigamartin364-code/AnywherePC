@@ -229,6 +229,78 @@ footer a{color:#087f72!important}
 @media(max-width:900px){#dashboard #apcFeatureCenters{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:640px){#dashboard{gap:11px}#apcDashboardNav{top:64px;flex-wrap:nowrap;overflow-x:auto}#apcDashboardNav a{flex:0 0 auto}#dashboard #apcFeatureCenters{grid-template-columns:1fr!important}#dashboard>.topline{padding:16px!important}#apcGlobalSearch{padding:12px}#apcAppSettings .settings-card{padding:17px}}
 
+
+/* AnywherePC blue command workspace — visual system v2 */
+:root{color-scheme:dark;--bg:#071a31;--panel:#102943;--panel2:#153653;--line:#244969;--text:#edf6ff;--muted:#a8bfd5;--mint:#4de0cf;--blue:#64a9ff;--red:#ff777e;--shadow:0 16px 38px rgba(0,8,24,.24)}
+html{background:#071a31}
+body{background:radial-gradient(ellipse at 10% -8%,rgba(28,105,170,.42),transparent 36%),radial-gradient(ellipse at 100% 18%,rgba(18,77,131,.22),transparent 32%),linear-gradient(145deg,#071a31 0%,#0a2039 55%,#08182d 100%);color:var(--text)}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.16;background-image:linear-gradient(rgba(100,169,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(100,169,255,.09) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+header{background:rgba(6,22,41,.92);border-bottom:1px solid #244665;backdrop-filter:blur(16px);box-shadow:0 10px 30px #020c1a66}
+.brand .logo{background:linear-gradient(145deg,#53e0d0,#5c9ef3);color:#08213a;border:1px solid #9bece2;box-shadow:0 0 22px #51dcca28}
+.brand small{color:#9dbbd6}
+main{max-width:1540px}
+#dashboard{position:relative;display:flex;flex-direction:column;gap:18px}
+#dashboard .topline{position:relative;overflow:hidden;min-height:148px;padding:26px 28px;border:1px solid #2b5276;border-radius:22px;background:linear-gradient(112deg,#12385a 0%,#0d2b49 55%,#0a2039 100%);box-shadow:0 20px 46px #020c1a66}
+#dashboard .topline:after{content:"";position:absolute;right:5%;top:-70px;width:360px;height:260px;pointer-events:none;opacity:.34;background:radial-gradient(ellipse at 45% 45%,transparent 38%,#5daaff 39%,transparent 40%),radial-gradient(ellipse at 50% 50%,transparent 56%,#55d8d0 57%,transparent 58%);transform:rotate(-18deg)}
+#dashboard .topline h2{color:#f4f9ff;font-size:clamp(25px,3vw,34px);letter-spacing:-.8px}
+#dashboard .topline .muted{color:#bdd0e3}
+#dashboard .topline .actions{position:relative;z-index:1;display:flex;gap:9px;flex-wrap:wrap}
+button{background:linear-gradient(135deg,#147e91,#126a88);color:#fff;border:1px solid #318ba0;border-radius:10px;box-shadow:0 5px 15px #00152955;font-weight:700}
+button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.secondary{background:#173b5b;border:1px solid #315b7b;color:#e3f1ff}
+.ghost{background:transparent;border:1px solid #3a6588;color:#d8eaff}
+#dashboard .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0}
+#dashboard .stat{background:linear-gradient(145deg,#12314e,#0e2741);border:1px solid #254b6b;border-radius:16px;padding:18px;box-shadow:var(--shadow);min-width:0}
+#dashboard .stat .num{color:#e9f6ff;font-size:28px}
+#dashboard .stat:nth-child(2) .num{color:#54e0bd}
+#dashboard .stat:nth-child(3) .num{color:#ff858b}
+#dashboard .stat .label,#dashboard .stat .hint{color:#a8bfd5}
+#dashboard .layout{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(340px,.96fr);gap:16px;align-items:start}
+#dashboard .panel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations,#dashboard #apcFeatureCenters .fc{background:linear-gradient(150deg,#12314e,#0e2741)!important;color:#edf6ff!important;border:1px solid #274d6d!important;border-radius:17px!important;box-shadow:var(--shadow)!important}
+#dashboard .panel h3,#dashboard #apcFilesPanel h2,#dashboard #apcStreamPanel h2,#dashboard #anywherepcPairing h2,#dashboard #anywherepcInvitations h2,#apcFeatureCenters h3{color:#f0f7ff!important}
+#dashboard .device{background:#0d2741;border:1px solid #274c6c;color:#edf6ff}
+#dashboard .device:hover,#dashboard .device.selected{background:#153b58;border-color:#48cbbf}
+#dashboard .deviceinfo,#dashboard .metric .label,#dashboard .panel .muted{color:#a8bfd5}
+#dashboard .metric{background:#0b223a;border:1px solid #254a69;color:#f1f7ff}
+#dashboard .notice,.notice{background:#153653;color:#c5d8e9;border:1px solid #2a5274}
+#dashboard .pill.online{background:#123e3b;color:#65e3c5}
+#dashboard .pill.offline{background:#4b2935;color:#ff9aa0}
+#dashboard .pill.unknown{background:#4a3b24;color:#ffd28a}
+#apcGlobalSearch{order:1;padding:13px 16px;background:#0c2741;border:1px solid #2a5274;border-radius:15px;box-shadow:var(--shadow)}
+#apcGlobalSearch label{color:#b9d2e8}
+#apcSearchInput{background:#071d33;color:#f0f7ff;border:1px solid #315c7e;border-radius:11px;min-height:48px}
+#apcSearchInput::placeholder{color:#86a5c0}
+#apcSearchResults button{background:#173c5a;border:1px solid #34678b;color:#dff5ff}
+#apcDashboardNav{display:none!important}
+#apcMenuShade{position:fixed;inset:0;background:#020b18aa;z-index:40;opacity:0;pointer-events:none;transition:opacity .22s}
+#apcMenuShade.open{opacity:1;pointer-events:auto}
+#apcSideMenu{position:fixed;z-index:41;left:0;top:0;bottom:0;width:min(340px,88vw);padding:22px 17px 28px;background:linear-gradient(165deg,#102f4e,#081c32 78%);border-right:1px solid #315878;box-shadow:22px 0 60px #020b1880;transform:translateX(-105%);transition:transform .25s ease;overflow-y:auto}
+#apcSideMenu.open{transform:translateX(0)}
+#apcSideMenu .menu-brand{display:flex;align-items:center;gap:11px;padding:4px 5px 20px;border-bottom:1px solid #274866;margin-bottom:15px}
+#apcSideMenu .menu-logo{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#53e0d0,#5c9ef3);color:#09213a;font-weight:900}
+#apcSideMenu .menu-caption{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#79a9d0;font-weight:800;margin:19px 9px 7px}
+#apcSideMenu a,#apcSideMenu button.menu-item{display:flex;align-items:center;gap:12px;width:100%;min-height:43px;padding:10px 12px;margin:3px 0;border-radius:10px;background:transparent;border:1px solid transparent;color:#dcecff;text-decoration:none;text-align:left;font-size:13px;font-weight:650;box-shadow:none}
+#apcSideMenu a:hover,#apcSideMenu button.menu-item:hover{background:#194262;border-color:#32698d;transform:none}
+#apcSideMenu .menu-icon{width:24px;text-align:center;font-size:16px}
+#apcMenuToggle{position:fixed;z-index:35;left:13px;top:82px;width:47px;height:47px;border-radius:14px;background:linear-gradient(145deg,#164d76,#0c3454);border:1px solid #39719a;color:#e9f7ff;font-size:21px;box-shadow:0 9px 24px #020c1a66}
+#dashboard .topline{padding-left:75px}
+#dashboard #apcFeatureCenters{display:grid!important;grid-template-columns:1fr!important;gap:16px!important;margin:0!important}
+#apcFeatureCenters .fc-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+#apcFeatureCenters .fc-group-title{grid-column:1/-1;margin:3px 2px -2px;padding:0 0 9px;border-bottom:1px solid #294d6c;color:#8fb9dc;font-size:11px;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
+#apcFeatureCenters .fc{min-width:0;padding:19px!important}
+#apcFeatureCenters .fc p{color:#a8bfd5!important}
+#apcFeatureCenters .fc input,#apcFeatureCenters .fc textarea,#apcFeatureCenters .fc select,#anywherepcPairing input,#anywherepcPairing select,#anywherepcInvitations input{background:#081f36!important;color:#f0f7ff!important;border:1px solid #315878!important;border-radius:10px!important}
+#apcFeatureCenters .fcstatus{color:#b9cee1}
+#apcAppSettings .settings-card{background:#102d49;color:#edf6ff;border-color:#315778}
+#apcAppSettings h2{color:#f1f8ff}
+#apcAppSettings .setting-row{border-color:#294d6c}
+#apcAppSettings .setting-row p{color:#b1c7dc}
+#apcAppSettings .close-settings{background:#214664;color:#edf6ff}
+#apcFilesPanel p,#apcStreamPanel p,#anywherepcPairing p,#anywherepcInvitations p{color:#b1c7dc}
+#apcInvitations #apcIncoming>div,#anywherepcInvitations #apcIncoming>div{background:#0c2741!important;border-color:#2b5272!important}
+@media(max-width:980px){#dashboard .layout{grid-template-columns:1fr}#apcFeatureCenters .fc-group{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#apcMenuToggle{top:72px;left:10px;width:43px;height:43px}#dashboard .topline{padding:18px 16px 18px 65px;min-height:120px}#dashboard .topline:after{right:-130px;opacity:.18}#dashboard .topline .actions{margin-top:12px}#dashboard .stats{gap:8px}#dashboard .stat{padding:13px;min-height:90px}#dashboard .stat .num{font-size:22px}#apcFeatureCenters .fc-group{grid-template-columns:1fr}#apcGlobalSearch{padding:12px}#apcAppSettings .settings-card{padding:17px}}
+
 </style>
 </head>
 <body>
