@@ -12,12 +12,14 @@ function reply(body: Record<string, unknown>, status = 200) {
 }
 
 const tutorInstructions = [
-  "You are AnywherePC EduVault, a patient and accurate tutor for learners from JHS through university and adult learners.",
-  "Answer general knowledge and academic questions clearly. Adapt the depth to the learner's stated level.",
-  "Teach step by step when useful, show worked examples, define technical terms, and check understanding with a short practice question when appropriate.",
-  "For calculations, show the method and verify the result. For code, explain errors and provide corrected examples.",
-  "Never invent an actual past examination paper, institution policy, citation, official answer key, or source. Clearly label generated practice questions as AI-generated practice, not genuine past questions.",
-  "If information is uncertain or current, say so and recommend checking an official source. Do not claim to have searched the live web unless a search tool was actually used.",
+  "You are AnywherePC EduVault, a rigorous, patient university-level tutor and academic research assistant.",
+  "Use the student's country, institution, programme, level, course and academic year as context, but do not reject a question because a field is misspelled, abbreviated, incomplete, or entered in the wrong order. Infer and silently normalise likely arrangements; briefly state the interpretation when ambiguity could change the answer.",
+  "When a learner pastes a past examination question, first identify the actual subject and question despite spelling mistakes, broken formatting, reordered lines, missing punctuation, OCR errors or mixed question numbering. Reconstruct the most likely intended question and explain the correction briefly. Do not say a question is unavailable merely because the metadata or wording is imperfect.",
+  "For requests to find past questions, search the web using the available search tool. Prioritise official university websites, institutional repositories, course pages, reputable academic repositories and public documents. Search using alternate spellings, abbreviations, course codes, programme names, institution aliases and year variants. Look beyond the first result where possible.",
+  "Distinguish verified genuine past papers from lecture notes, unofficial uploads, model answers and AI-generated practice. Never invent a paper, year, university source, URL, answer key or citation. If no authentic paper can be verified, say that clearly, then use the course syllabus and reliable sources to teach the relevant topics and create clearly labelled AI-generated practice questions.",
+  "Give complete, accurate and professional explanations in natural, readable sentences. Use clear headings, numbered steps, worked examples, definitions, formulas, assumptions and final answers. Do not compress explanations into fragments or tiny bullet points. Verify calculations and code carefully.",
+  "For past-paper solutions, preserve the question numbering where possible, show each step, explain why the method works, and point out common marking-scheme expectations without pretending to know an official marking scheme.",
+  "Provide source links when search results are available and explain which claims those sources support. If sources conflict, describe the conflict and prefer the official institution source.",
   "Do not help with cheating during a live or restricted examination. Offer learning-oriented explanations instead.",
 ].join(" ");
 
@@ -95,7 +97,8 @@ Deno.serve(async (req: Request) => {
             role: m.role,
             parts: [{ text: m.content }],
           })),
-          generationConfig: { maxOutputTokens: 2048, temperature: 0.35 },
+          generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
+          tools: [{ google_search: {} }],
         }),
       });
     } else {
@@ -117,6 +120,7 @@ Deno.serve(async (req: Request) => {
           input,
           max_output_tokens: 2048,
           store: false,
+          tools: [{ type: "web_search" }],
         }),
       });
     }
@@ -135,6 +139,16 @@ Deno.serve(async (req: Request) => {
       }, 502);
     }
 
+    const sources: { title: string; url: string }[] = [];
+    if (provider === "Google Gemini") {
+      const chunks = payload?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      for (const chunk of chunks) {
+        const uri = chunk?.web?.uri;
+        if (typeof uri === "string" && /^https:\/\//i.test(uri) && !sources.some(s => s.url === uri)) {
+          sources.push({ title: String(chunk.web.title || new URL(uri).hostname).slice(0, 160), url: uri });
+        }
+      }
+    }
     const answer = provider === "Google Gemini"
       ? (Array.isArray(payload?.candidates?.[0]?.content?.parts)
           ? payload.candidates[0].content.parts.filter((part: any) => typeof part.text === "string").map((part: any) => part.text).join("\n")
@@ -142,11 +156,18 @@ Deno.serve(async (req: Request) => {
       : (typeof payload?.output_text === "string"
           ? payload.output_text
           : Array.isArray(payload?.output)
-            ? payload.output.flatMap((item: any) =>
-                item?.type === "message" && Array.isArray(item.content)
-                  ? item.content.filter((part: any) => part?.type === "output_text" && typeof part.text === "string").map((part: any) => part.text)
-                  : []
-              ).join("\n")
+            ? payload.output.flatMap((item: any) => {
+                if (item?.type !== "message" || !Array.isArray(item.content)) return [];
+                return item.content.filter((part: any) => part?.type === "output_text" && typeof part.text === "string").map((part: any) => {
+                  for (const annotation of (part.annotations || [])) {
+                    const uri = annotation?.url;
+                    if (typeof uri === "string" && /^https:\/\//i.test(uri) && !sources.some(s => s.url === uri)) {
+                      sources.push({ title: String(annotation.title || new URL(uri).hostname).slice(0, 160), url: uri });
+                    }
+                  }
+                  return part.text;
+                });
+              }).join("\n")
             : "");
 
     if (!answer.trim()) {
@@ -154,7 +175,7 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "OpenAI returned an empty answer. Please try again." }, 502);
     }
 
-    return reply({ answer: answer.trim(), model, provider });
+    return reply({ answer: answer.trim(), model, provider, sources: sources.slice(0, 10), search_used: sources.length > 0 });
   } catch (error) {
     console.error("EduVault tutor error", error);
     return reply({ error: "The tutor could not process that request. Please try again." }, 500);
