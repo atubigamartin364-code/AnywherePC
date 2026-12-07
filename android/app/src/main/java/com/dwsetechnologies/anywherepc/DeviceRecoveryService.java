@@ -70,7 +70,7 @@ public class DeviceRecoveryService extends Service {
       if(bleEnabled){try{startBle();}catch(Exception bleError){bleEnabled=false;Log.w(TAG,"Bluetooth recovery unavailable; location may continue.",bleError);}}
       if(!locationEnabled&&!encounterLocationEnabled&&!bleEnabled){stopRecovery();stopSelf();return START_NOT_STICKY;}
       if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFY_ID,notification(),
-        locationEnabled?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        (locationEnabled||encounterLocationEnabled)?android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION:android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
       NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
       if(nm!=null)nm.notify(NOTIFY_ID,notification());
       scheduleFlush();
@@ -83,7 +83,7 @@ public class DeviceRecoveryService extends Service {
     PendingIntent stopPi=PendingIntent.getService(this,2191,stop,flags);
     Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
     return b.setSmallIcon(R.drawable.anywherepc_status_icon).setContentTitle("AnywherePC recovery is active")
-      .setContentText((locationEnabled?"Owner-approved location":"")+(locationEnabled&&bleEnabled?" + ":"")+(bleEnabled?"Bluetooth encounter scanning":""))
+      .setContentText((locationEnabled?"Owner-approved location":encounterLocationEnabled?"GPS context for BLE encounters":"")+((locationEnabled||encounterLocationEnabled)&&bleEnabled?" + ":"")+(bleEnabled?"Bluetooth encounter scanning":""))
       .setOngoing(true).addAction(android.R.drawable.ic_media_pause,"Stop recovery",stopPi).build();
   }
   private void startLocation(){
