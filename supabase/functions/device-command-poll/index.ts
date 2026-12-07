@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     if (!auth.startsWith("Bearer ")) return respond({ error: "Device token required" }, 401);
     const token = auth.slice(7);
     const url = Deno.env.get("SUPABASE_URL");
-    const secret = Deno.env.get("ANYWHEREPC_SECRET_KEY");
+    const secret = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("ANYWHEREPC_SECRET_KEY"));
     if (!url || !secret) return respond({ error: "Server configuration missing" }, 500);
     const admin = createClient(url, secret);
     const body = await req.json();
