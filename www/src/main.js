@@ -128,7 +128,7 @@ function renderList() {
  }
  $("deviceList").innerHTML = devices.map(row => {
   const on = isOnline(row);
-  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div><button type="button" data-token-device="${esc(row.id)}">${isNativeAndroid ? "Start monitoring on this phone" : "Generate device token"}</button></article>`;
+  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div><div class="device-actions"><button type="button" data-token-device="${esc(row.id)}">${isNativeAndroid ? "Start monitoring on this phone" : "Generate device token"}</button><button type="button" class="device-delete" data-delete-device="${esc(row.id)}">Delete device</button></div></article>`;
  }).join("");
  document.querySelectorAll(".device").forEach(el => el.addEventListener("click", () => selectDevice(el.dataset.id)));
   document.querySelectorAll("[data-token-device]").forEach(button =>
@@ -137,8 +137,19 @@ function renderList() {
       generateDeviceToken(button.dataset.tokenDevice);
     })
   );
+ document.querySelectorAll("[data-delete-device]").forEach(button => button.addEventListener("click", event => { event.stopPropagation(); deleteRegisteredDevice(button.dataset.deleteDevice); }));
  if (!devices.some(r => String(r.id) === String(selectedId))) selectDevice(devices[0].id); else selectDevice(selectedId);
 }
+async function deleteRegisteredDevice(deviceId) {
+ const row=devices.find(d=>String(d.id)===String(deviceId)); if(!row)return;
+ if(!confirm("Delete the AnywherePC registration for "+(row.device_name||row.id)+"? This does not erase or factory-reset the physical device."))return;
+ try { const {data:{user},error:userError}=await client.auth.getUser(); if(userError)throw userError; if(!user)throw new Error("Your session has expired. Sign in again.");
+  const {data,error}=await client.from("device_records").delete().eq("id",deviceId).eq("user_id",user.id).select("id");
+  if(error)throw error; if(!data||data.length!==1)throw new Error("No registration was deleted. Check account ownership and permissions.");
+  if(String(selectedId)===String(deviceId))selectedId=null; await loadDevices();
+ } catch(e){alert("Could not delete device: "+errorText(e));}
+}
+
 async function loadDevices() {
  $("refresh").disabled = true; setError("pageError","");
  try {
@@ -653,7 +664,7 @@ function ensureDashboardNavigation() {
   const stats=dashboard.querySelector(".stats");if(stats){stats.id="apcOverview";}
   const settings=$("settings");if(settings)settings.onclick=openAnywherePCSettings;
 }
-function showDashboardFeature(targetId){const dashboard=document.getElementById("dashboard");if(!dashboard)return;const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel"];roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));dashboard.querySelectorAll(":scope > .topline,:scope > #apcGlobalSearch,:scope > .stats,:scope > .layout,:scope > #pageError").forEach(el=>el.classList.remove("apc-view-hidden"));let target=document.getElementById(targetId);if(target){let root=target;while(root.parentElement&&root.parentElement!==dashboard)root=root.parentElement;if(root===dashboard)root=target;root.classList.remove("apc-view-hidden");root.classList.add("apc-feature-view");target.scrollIntoView({behavior:"smooth",block:"start"});}}
+function showDashboardFeature(targetId){const dashboard=document.getElementById("dashboard");if(!dashboard)return;const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));dashboard.querySelectorAll(":scope > .topline,:scope > #apcGlobalSearch,:scope > .stats,:scope > .layout,:scope > #pageError").forEach(el=>el.classList.remove("apc-view-hidden"));const deviceLayout=dashboard.querySelector(":scope > .layout");if(deviceLayout)deviceLayout.classList.toggle("apc-view-hidden",targetId==="apcOverview");let target=document.getElementById(targetId);if(target){let root=target;while(root.parentElement&&root.parentElement!==dashboard)root=root.parentElement;if(root===dashboard)root=target;root.classList.remove("apc-view-hidden");root.classList.add("apc-feature-view");target.scrollIntoView({behavior:"smooth",block:"start"});}}
 function openAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.add("open");document.getElementById("apcMenuShade")?.classList.add("open");}
 function closeAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.remove("open");document.getElementById("apcMenuShade")?.classList.remove("open");}
 
@@ -718,7 +729,7 @@ async function ensureNativeDeviceMonitoring() {
 function startDashboard() {
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   show("dashboard");
-  ["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));
+  ["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
   $("logout").classList.remove("hidden");
   $("headerLogin").classList.add("hidden");
 
