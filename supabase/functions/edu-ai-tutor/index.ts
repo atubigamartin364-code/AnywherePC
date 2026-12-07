@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
     // Search three free public scholarly indexes. No API keys, paid search credits or billing.
     const lastQuestion = clean.filter((m: any) => m.role === "user").slice(-1)[0]?.content || "";
     const research = body.mode === "it_support" ? { sources: [], providers: [] } : await retrieveResearch(lastQuestion);
-    const researchContext = research.sources.length
+    const researchContext = body.mode === "it_support" ? "" : research.sources.length
       ? "\n\nRESEARCH RECORDS RETRIEVED FOR THIS QUESTION (metadata/abstracts, not full-paper verification):\n" +
         research.sources.map((s, i) => (i + 1) + ". " + s.title + (s.year ? " (" + s.year + ")" : "") + " — " + s.provider + "\nURL: " + s.url + (s.abstract ? "\nAbstract/excerpt: " + s.abstract : "\nNo abstract was supplied by the index.")).join("\n\n") +
         "\nUse records only where relevant. Do not claim to have read a full paper unless full text was retrieved. Cite only exact source URLs. Explain uncertainty and distinguish metadata from evidence."
