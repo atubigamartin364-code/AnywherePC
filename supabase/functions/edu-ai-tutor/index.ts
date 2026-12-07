@@ -15,7 +15,7 @@ const tutorInstructions = [
   "You are AnywherePC EduVault, a rigorous, patient university-level tutor and academic research assistant.",
   "Use the student's country, institution, programme, level, course and academic year as context, but do not reject a question because a field is misspelled, abbreviated, incomplete, or entered in the wrong order. Infer and silently normalise likely arrangements; briefly state the interpretation when ambiguity could change the answer.",
   "When a learner pastes a past examination question, first identify the actual subject and question despite spelling mistakes, broken formatting, reordered lines, missing punctuation, OCR errors or mixed question numbering. Reconstruct the most likely intended question and explain the correction briefly. Do not say a question is unavailable merely because the metadata or wording is imperfect.",
-  "For requests to find past questions, search the web using the available search tool. Prioritise official university websites, institutional repositories, course pages, reputable academic repositories and public documents. Search using alternate spellings, abbreviations, course codes, programme names, institution aliases and year variants. Look beyond the first result where possible.",
+  "Do not claim to have searched the live web or invent source links. If live web search is unavailable, clearly say that you cannot verify a past paper in this session, then teach from established subject knowledge and label practice questions as AI-generated.",
   "Distinguish verified genuine past papers from lecture notes, unofficial uploads, model answers and AI-generated practice. Never invent a paper, year, university source, URL, answer key or citation. If no authentic paper can be verified, say that clearly, then use the course syllabus and reliable sources to teach the relevant topics and create clearly labelled AI-generated practice questions.",
   "Give complete, accurate and professional explanations in natural, readable sentences. Use clear headings, numbered steps, worked examples, definitions, formulas, assumptions and final answers. Do not compress explanations into fragments or tiny bullet points. Verify calculations and code carefully.",
   "For past-paper solutions, preserve the question numbering where possible, show each step, explain why the method works, and point out common marking-scheme expectations without pretending to know an official marking scheme.",
@@ -45,9 +45,8 @@ Deno.serve(async (req: Request) => {
     if (authError || !user) return reply({ error: "Your sign-in session is invalid or expired." }, 401);
 
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
-    const openaiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!geminiKey && !openaiKey) {
-      return reply({ error: "AI tutor is not configured. Add GEMINI_API_KEY (free-tier Google AI Studio) or OPENAI_API_KEY to Supabase Edge Function secrets." }, 503);
+    if (!geminiKey) {
+      return reply({ error: "Online AI is not configured. Offline study mode remains available. Add a Google AI Studio free-tier GEMINI_API_KEY when one is available." }, 503);
     }
 
     const body = await req.json().catch(() => ({}));
@@ -73,80 +72,26 @@ Deno.serve(async (req: Request) => {
 
     let payload: any = {};
     let response: Response;
-    let model: string;
-    let provider: string;
+    const provider = "Google Gemini";
+    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
 
-    if (geminiKey) {
-      provider = "Google Gemini";
-      model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash";
-      response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": geminiKey,
-        },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: tutorInstructions }] },
-          contents: clean.map((m: any) => ({
-            role: m.role,
-            parts: [{ text: m.content }],
-          })),
-          generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
-          tools: [{ google_search: {} }],
-        }),
-      });
-      // If Gemini is configured but unavailable, fall back to the configured OpenAI provider.
-      if (!response.ok && openaiKey) {
-        const geminiFailure = await response.clone().json().catch(() => ({}));
-        console.error("Gemini tutor provider unavailable; trying OpenAI", JSON.stringify({
-          status: response.status,
-          code: geminiFailure?.error?.status || geminiFailure?.error?.code || null,
-        }));
-        provider = "OpenAI";
-        model = Deno.env.get("EDU_AI_MODEL") || "gpt-6.2-sol";
-        const input = clean.map((m: any) => ({
-          role: m.role === "model" ? "assistant" : "user",
-          content: [{ type: "input_text", text: m.content }],
-        }));
-        response = await fetch("https://api.openai.com/v1/responses", {
-          method: "POST",
-          headers: {
-            "Authorization": "Bearer " + openaiKey,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model,
-            instructions: tutorInstructions,
-            input,
-            max_output_tokens: 2048,
-            store: false,
-            tools: [{ type: "web_search" }],
-          }),
-        });
-      }
-    } else {
-      provider = "OpenAI";
-      model = Deno.env.get("EDU_AI_MODEL") || "gpt-6.2-sol";
-      const input = clean.map((m: any) => ({
-        role: m.role === "model" ? "assistant" : "user",
-        content: [{ type: "input_text", text: m.content }],
-      }));
-      response = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + openaiKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          instructions: tutorInstructions,
-          input,
-          max_output_tokens: 2048,
-          store: false,
-          tools: [{ type: "web_search" }],
-        }),
-      });
-    }
+    // Use only the free-tier text generation endpoint. Do not invoke paid
+    // OpenAI fallback or paid Google Search grounding.
+    response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": geminiKey,
+      },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: tutorInstructions }] },
+        contents: clean.map((m: any) => ({
+          role: m.role,
+          parts: [{ text: m.content }],
+        })),
+        generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
+      }),
+    });
 
     payload = await response.json().catch(() => ({}));
     if (!response.ok) {
