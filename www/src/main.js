@@ -3,6 +3,7 @@ import { initCloudStorage } from "./cloud-storage.js";
 import { initRemoteStreaming } from "./remote-stream.js";
 import { initStudyCenter } from "./study-center.js";
 import { initEduVault } from "./edu-vault.js";
+import { initActivityCentre } from "./activity-centre.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const NativeLocation = registerPlugin("DeviceLocation");
@@ -681,6 +682,7 @@ function startDashboard() {
       ["Study center", () => initStudyCenter(client)],
       ["EduVault", () => initEduVault(client)],
       ["Device tools", ensureFeatureCenters],
+      ["Activity Centre", () => initActivityCentre(client)],
       ["Device pairing", ensurePairingPanel],
       ["Device invitations", ensureInvitationPanel],
       ["Dashboard navigation", ensureDashboardNavigation]
@@ -688,7 +690,7 @@ function startDashboard() {
     for (const [name, initialize] of modules) {
       try {
         Promise.resolve(initialize()).then(() => {
-          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "Device tools":"apcFeatureCenters", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
+          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "Device tools":"apcFeatureCenters", "Activity Centre":"apcActivityCentre", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
           if (featureId) document.getElementById(featureId)?.classList.add("apc-view-hidden");
         }).catch(error => console.error("AnywherePC feature failed to initialize:", name, error));
       } catch (error) {
