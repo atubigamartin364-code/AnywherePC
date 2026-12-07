@@ -586,8 +586,20 @@ function ensureFeatureCenters() {
    const commandType=status("fcCommandType").value;
    const target=devices.find(d=>String(d.id)===String(id));
    if(commandType==="wipe_request" && platform(target)!=="Android")throw new Error("Remote wipe requests are supported only for Android devices. Windows wipe is not available.");
-   const {error}=await client.from("device_commands").insert({user_id:user.id,device_id:id,command_type:commandType,payload:{requested_by:"owner"}});
-   if(error)throw error;out.textContent=status("fcCommandType").value==="wipe_request"?"Wipe request queued. Android will show a warning and require the person holding that phone to confirm. Windows wipe is not supported.":"Command queued. A compatible online agent with the required device permissions is needed to execute it.";
+   const {data:queued,error}=await client.from("device_commands").insert({user_id:user.id,device_id:id,command_type:commandType,payload:{requested_by:"owner"}}).select("id").single();
+   if(error)throw error;
+   out.textContent="Command saved. Waiting for the selected device agent…";
+   let latest="queued";
+   for(let attempt=0;attempt<4;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    const {data:state,error:stateError}=await client.from("device_commands").select("status,completed_at").eq("id",queued.id).eq("user_id",user.id).maybeSingle();
+    if(stateError)throw stateError;
+    if(!state)throw new Error("Command record could not be found.");
+    latest=state.status;
+    if(["completed","failed","awaiting_confirmation","delivered","cancelled"].includes(latest))break;
+   }
+   const labels={queued:"Command is saved but has not reached the device. Check that its agent is running and online.",delivered:"Command delivered to the device agent. Waiting for execution confirmation.",completed:"Command completed successfully.",failed:"The device agent reported that the command failed.",awaiting_confirmation:"The device received the request and is waiting for on-device confirmation.",cancelled:"The command was cancelled."};
+   out.textContent=commandType==="wipe_request"&&latest==="queued"?"Wipe request saved. The Android agent must be online before the phone can display the confirmation request.":(labels[latest]||"Command status: "+latest);
   }catch(e){out.textContent=e.message;}
  };
  status("fcSyncSave").onclick=async()=>{try{const user=await userNow(),title=status("fcSyncTitle").value.trim(),content=status("fcSyncContent").value.trim();if(!title||!content)throw new Error("Enter a title and content.");const {error}=await client.from("device_sync_items").insert({user_id:user.id,title,content,item_type:/^https?:\/\//i.test(content)?"link":"note"});if(error)throw error;status("fcSyncTitle").value="";status("fcSyncContent").value="";await loadLatest();}catch(e){status("fcSyncItems").textContent=e.message;}};
