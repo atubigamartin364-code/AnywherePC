@@ -175,6 +175,96 @@ def poll_study_reminders():
         state_file.write_text(json.dumps(seen), encoding='utf-8')
 
 
+
+def activity_storage():
+    root = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'AnywherePC'
+    root.mkdir(parents=True, exist_ok=True)
+    return root, root / 'settings.json', root / 'activity_summary.json'
+
+
+def activity_consent():
+    root, settings_path, _ = activity_storage()
+    override = os.environ.get('ANYWHEREPC_ACTIVITY_HISTORY', '').strip().lower()
+    if override in ('1', 'true', 'yes', 'on'):
+        return True
+    if override in ('0', 'false', 'no', 'off'):
+        return False
+    try:
+        settings = json.loads(settings_path.read_text(encoding='utf-8'))
+        if 'activity_history' in settings:
+            return settings['activity_history'] is True
+    except (OSError, ValueError):
+        pass
+    answer = input(
+        'Enable visible Activity History? This records foreground app names and estimated time only; '
+        'no window titles, messages, keystrokes or screen contents. [y/N]: '
+    ).strip().lower()
+    enabled = answer == 'y'
+    settings_path.write_text(json.dumps({'activity_history': enabled}), encoding='utf-8')
+    return enabled
+
+
+def foreground_process_name():
+    if os.name != 'nt':
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return None
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if not pid.value or pid.value == os.getpid():
+            return None
+        name = psutil.Process(pid.value).name()
+        if name.lower() in {'explorer.exe', 'python.exe', 'py.exe', 'powershell.exe', 'cmd.exe', 'conhost.exe'}:
+            return None
+        return os.path.basename(name)[:100]
+    except Exception:
+        return None
+
+
+def record_foreground_usage(seconds):
+    root, _, state_path = activity_storage()
+    today = datetime.now(timezone.utc).date().isoformat()
+    try:
+        state = json.loads(state_path.read_text(encoding='utf-8'))
+        if state.get('date') != today:
+            state = {'date': today, 'apps': {}, 'last_sync': 0}
+    except (OSError, ValueError):
+        state = {'date': today, 'apps': {}, 'last_sync': 0}
+    app = foreground_process_name()
+    if app:
+        item = state['apps'].setdefault(app, {'foreground_seconds': 0, 'last_used_at': None})
+        item['foreground_seconds'] = min(86400, int(item.get('foreground_seconds', 0)) + max(1, int(seconds)))
+        item['last_used_at'] = datetime.now(timezone.utc).isoformat()
+    state_path.write_text(json.dumps(state), encoding='utf-8')
+    return state
+
+
+def sync_activity_summary(state):
+    if not state.get('apps'):
+        return False
+    headers = {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + DEVICE_TOKEN,
+        'Content-Type': 'application/json'
+    }
+    apps = [
+        {'app': name, 'foreground_ms': int(item.get('foreground_seconds', 0)) * 1000,
+         'last_used_at': item.get('last_used_at')}
+        for name, item in state.get('apps', {}).items()
+    ]
+    endpoint = SUPABASE_URL + '/functions/v1/device-activity-sync'
+    result = request_json(endpoint, 'POST', headers, {
+        'device_id': DEVICE_ID, 'consent': True, 'apps': apps
+    })
+    print('Activity summary synced:', result.get('saved_apps', 0), 'applications.')
+    return True
+
+
 def main():
     global SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN
 
@@ -198,8 +288,11 @@ def main():
         raise SystemExit('All four settings are required.')
 
     print('AnywherePC Windows device-token authentication enabled.')
-    print('Monitoring and Windows study reminder polling started. Press Ctrl+C to stop.')
+    activity_enabled = activity_consent()
+    print('Activity History:', 'ON (foreground process names only)' if activity_enabled else 'OFF')
+    print('Monitoring, reminders and optional Activity History started. Press Ctrl+C to stop.')
 
+    last_activity_sync = time.time()
     while True:
         try:
             body = telemetry()
@@ -217,6 +310,14 @@ def main():
 
             poll_commands()
             poll_study_reminders()
+            if activity_enabled:
+                activity_state = record_foreground_usage(INTERVAL)
+                if time.time() - last_activity_sync >= 900:
+                    try:
+                        if sync_activity_summary(activity_state):
+                            last_activity_sync = time.time()
+                    except Exception as activity_error:
+                        print('Activity history sync error:', activity_error)
 
             print(
                 f"Heartbeat successful | "
