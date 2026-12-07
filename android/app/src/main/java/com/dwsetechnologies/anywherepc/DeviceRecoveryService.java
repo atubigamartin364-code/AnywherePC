@@ -208,6 +208,18 @@ public class DeviceRecoveryService extends Service {
       for(int i=0;i<q.length();i++){
         JSONObject item=q.getJSONObject(i);
         JSONObject payload=new JSONObject(item.toString());
+        if(!payload.has("area_name")){
+          try{
+            Geocoder geocoder=new Geocoder(this,java.util.Locale.getDefault());
+            List<Address> addresses=geocoder.getFromLocation(payload.getDouble("latitude"),payload.getDouble("longitude"),1);
+            if(addresses!=null&&!addresses.isEmpty()){
+              Address a=addresses.get(0);java.util.LinkedHashSet<String> parts=new java.util.LinkedHashSet<>();
+              String[] candidates={a.getSubLocality(),a.getLocality(),a.getSubAdminArea(),a.getAdminArea(),a.getCountryName()};
+              for(String part:candidates)if(part!=null&&!part.trim().isEmpty())parts.add(part.trim());
+              if(!parts.isEmpty()){String area=android.text.TextUtils.join(", ",parts);payload.put("area_name",area);item.put("area_name",area);}
+            }
+          }catch(Exception geocodeError){Log.d(TAG,"Area-name lookup unavailable; coordinates will still be saved.");}
+        }
         if(!post("/functions/v1/device-location-report",payload))remaining.put(item);
       }
       p.edit().putString("locations",remaining.toString()).apply();
