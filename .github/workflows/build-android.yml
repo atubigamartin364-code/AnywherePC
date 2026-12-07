@@ -1,5 +1,6 @@
 name: Build AnywherePC Android APK
 
+# Rebuild the beta release after correcting repository contents write permission.
 on:
   workflow_dispatch:
   push:
@@ -68,7 +69,7 @@ jobs:
           mkdir -p android/app/src/main/java/com/dwsetechnologies/anywherepc
           cp /tmp/anywherepc-native/java/*.java android/app/src/main/java/com/dwsetechnologies/anywherepc/
           grep -q "io.github.webrtc-sdk:android" android/app/build.gradle || \
-            sed -i "/dependencies {/a\    implementation 'io.github.webrtc-sdk:android:150.7871.04'" android/app/build.gradle
+            sed -i "/dependencies {/a\\    implementation 'io.github.webrtc-sdk:android:150.7871.04'" android/app/build.gradle
 
       - name: Sync Capacitor plugins and web assets
         run: npx cap sync android
