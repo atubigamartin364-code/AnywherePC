@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const NativeStudyAlarms = registerPlugin("StudyAlarms");
 const NativeUsageHistory = registerPlugin("UsageHistory");
+const NativeMonitoring = registerPlugin("DeviceMonitoring");
 const BUCKET = "user-files";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -180,11 +181,17 @@ export function initStudyCenter(client) {
       const days=Number(el("apcActivityDays").value)||1,summary=await NativeUsageHistory.getSummary({days});
       const user=await userNow(),dateKey=new Date(summary.period_end).toISOString().slice(0,10),key="android-"+dateKey+"-"+days;
       const metadata={summary_key:key,summary_date:dateKey,period_start:new Date(summary.period_start).toISOString(),period_end:new Date(summary.period_end).toISOString(),days,apps:summary.apps||[],source:"android_usage_stats",consent:true};
+      let deviceId=null;
+      try{const identity=await NativeMonitoring.getDeviceIdentity();deviceId=identity?.installation_id||null;}catch(_){}
+      if(!deviceId)throw new Error("Could not identify this Android installation. Register this phone in My Devices before syncing activity.");
+      const {data:registered,error:deviceError}=await client.from("device_records").select("id").eq("id",deviceId).eq("user_id",user.id).maybeSingle();
+      if(deviceError)throw deviceError;
+      if(!registered)throw new Error("This Android phone is not registered to the signed-in account. Refresh My Devices and try again.");
       const {data:existing,error:findError}=await client.from("device_sync_items").select("id").eq("user_id",user.id).eq("item_type","activity_history").eq("metadata->>summary_key",key).maybeSingle();
       if(findError)throw findError;
       const result=existing
-        ? await client.from("device_sync_items").update({title:"Android app usage summary",metadata,updated_at:new Date().toISOString()}).eq("id",existing.id)
-        : await client.from("device_sync_items").insert({user_id:user.id,item_type:"activity_history",title:"Android app usage summary",metadata});
+        ? await client.from("device_sync_items").update({device_id:deviceId,title:"Android app usage summary",metadata,updated_at:new Date().toISOString()}).eq("id",existing.id)
+        : await client.from("device_sync_items").insert({user_id:user.id,device_id:deviceId,item_type:"activity_history",title:"Android app usage summary",metadata});
       if(result.error)throw result.error;
       await client.from("device_sync_items").delete().eq("user_id",user.id).eq("item_type","activity_history").lt("created_at",new Date(Date.now()-7*86400000).toISOString());
       activityStatus.textContent="Activity summary saved privately. Only app names and usage durations were synced.";
