@@ -42,8 +42,8 @@ Deno.serve(async (req: Request) => {
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
     if (authError || !user) return reply({ error: "Your sign-in session is invalid or expired." }, 401);
 
-    const apiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!apiKey) return reply({ error: "The EduVault Gemini service key is not configured. Add GEMINI_API_KEY to Supabase Edge Function secrets." }, 503);
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
+    if (!apiKey) return reply({ error: "The EduVault OpenAI service key is not configured. Add OPENAI_API_KEY to Supabase Edge Function secrets." }, 503);
 
     const body = await req.json().catch(() => ({}));
     const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
@@ -72,52 +72,53 @@ Deno.serve(async (req: Request) => {
     });
     if (usageWriteError) throw usageWriteError;
 
-    const model = Deno.env.get("EDU_AI_MODEL") || "gemini-3.1-flash-lite";
-    const contents = clean.map((m: any) => ({
+    const model = Deno.env.get("EDU_AI_MODEL") || "gpt-6-sol";
+    const input = clean.map((m: any) => ({
       role: m.role,
-      parts: [{ text: m.content }],
+      content: [{ type: "input_text", text: m.content }],
     }));
 
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-      {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": apiKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: tutorInstructions }] },
-          contents,
-          generationConfig: { temperature: 0.5, maxOutputTokens: 2048 },
-        }),
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + apiKey,
+        "Content-Type": "application/json",
       },
-    );
+      body: JSON.stringify({
+        model,
+        instructions: tutorInstructions,
+        input,
+        max_output_tokens: 2048,
+        store: false,
+      }),
+    });
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      console.error("Gemini API error", JSON.stringify({
+      console.error("OpenAI API error", JSON.stringify({
         status: response.status,
         code: payload?.error?.status || null,
         message: typeof payload?.error?.message === "string" ? payload.error.message.slice(0, 500) : null,
       }));
       return reply({
-        error: "Gemini API error (" + response.status + "): " +
+        error: "OpenAI API error (" + response.status + "): " +
           (typeof payload?.error?.message === "string" ? payload.error.message.slice(0, 300) : "The request was rejected. Check the API key, model access, and free-tier quota."),
       }, 502);
     }
 
-    const answer = Array.isArray(payload?.candidates)
-      ? payload.candidates.flatMap((candidate: any) =>
-          Array.isArray(candidate?.content?.parts)
-            ? candidate.content.parts.filter((part: any) => typeof part?.text === "string").map((part: any) => part.text)
-            : []
-        ).join("\n")
-      : "";
+    const answer = typeof payload?.output_text === "string"
+      ? payload.output_text
+      : Array.isArray(payload?.output)
+        ? payload.output.flatMap((item: any) =>
+            item?.type === "message" && Array.isArray(item.content)
+              ? item.content.filter((part: any) => part?.type === "output_text" && typeof part.text === "string").map((part: any) => part.text)
+              : []
+          ).join("\n")
+        : "";
 
     if (!answer.trim()) {
-      console.error("Gemini returned no text", JSON.stringify({ finishReason: payload?.candidates?.[0]?.finishReason || null }));
-      return reply({ error: "The AI tutor returned an empty answer. Please try again." }, 502);
+      console.error("OpenAI returned no text", JSON.stringify({ status: payload?.status || null }));
+      return reply({ error: "OpenAI returned an empty answer. Please try again." }, 502);
     }
 
     return reply({ answer: answer.trim(), model });
