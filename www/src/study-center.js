@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const NativeStudyAlarms = registerPlugin("StudyAlarms");
+const NativeUsageHistory = registerPlugin("UsageHistory");
 const BUCKET = "user-files";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -40,6 +41,18 @@ export function initStudyCenter(client) {
     <select id="apcReminderFile"><option value="">No attached file</option></select>
     <button id="apcSaveReminder">Save reminder</button><button id="apcEnableNotifications" class="secondary">Enable notifications</button>
     <div id="apcReminderStatus" class="study-status" aria-live="polite"></div><div id="apcReminderList" class="study-list"><div class="study-empty">Your reminders will appear here.</div></div>
+  </section>
+  <section class="study-card" id="apcActivityHistory" style="grid-column:1/-1">
+    <div class="eyebrow">PRIVATE · OPT-IN · 7-DAY RETENTION</div><h3>🕘 Activity History & Recovery</h3>
+    <p>Android can summarise which apps were used and for how long. It does not collect messages, passwords, keystrokes, screen contents or window titles. Collection is OFF until you opt in and grant Android Usage Access. Sync is user-initiated in this release.</p>
+    <label style="display:flex;gap:10px;align-items:flex-start"><input id="apcActivityConsent" type="checkbox" style="width:auto;min-height:0;margin:3px 0 0"><span>I understand this saves app names and usage durations to my private AnywherePC account for recovery across my signed-in devices.</span></label>
+    <select id="apcActivityDays"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option></select>
+    <button id="apcActivityPermission" class="secondary">Grant Android Usage Access</button>
+    <button id="apcActivitySync">Sync activity summary</button>
+    <button id="apcActivityPause" class="secondary">Pause collection</button>
+    <button id="apcActivityDelete" class="danger">Delete my activity history</button>
+    <div id="apcActivityStatus" class="study-status" aria-live="polite"></div>
+    <div id="apcActivityList" class="study-list"><div class="study-empty">No activity summaries saved.</div></div>
   </section>`;
   const dashboard = document.getElementById("dashboard");
   (dashboard || document.querySelector("main")).appendChild(root);
@@ -132,6 +145,59 @@ export function initStudyCenter(client) {
       await loadReminders();
     }catch(e){el("apcReminderStatus").textContent=e.message;}finally{button.disabled=false;}
   };
+
+  const activityStatus=el("apcActivityStatus");
+  const activityOptIn=()=>localStorage.getItem("apcActivityHistoryOptIn")==="true";
+  el("apcActivityConsent").checked=activityOptIn();
+  async function loadActivityHistory(){
+    const user=await userNow();
+    const {data,error}=await client.from("device_sync_items").select("id,title,metadata,created_at,device_id")
+      .eq("user_id",user.id).eq("item_type","activity_history")
+      .gte("created_at",new Date(Date.now()-7*86400000).toISOString())
+      .order("created_at",{ascending:false}).limit(30);
+    if(error)throw error;
+    const list=el("apcActivityList");list.innerHTML="";
+    if(!data?.length){list.innerHTML='<div class="study-empty">No activity summaries saved in the last 7 days.</div>';return;}
+    for(const row of data){
+      const m=row.metadata||{},box=document.createElement("div");box.className="study-row";
+      const info=document.createElement("div");
+      const apps=(m.apps||[]).slice(0,8).map(a=>esc(a.app)+" — "+Math.round((Number(a.foreground_ms)||0)/60000)+" min").join("<br>");
+      info.innerHTML="<b>"+esc(row.title||"App usage summary")+"</b><small>"+esc(m.summary_date||"")+(row.device_id?" · Device activity":" · Account activity")+"</small><small>"+(apps||"No app usage recorded")+"</small>";
+      box.append(info);list.append(box);
+    }
+  }
+  el("apcActivityPermission").onclick=async()=>{
+    if(!Capacitor.isNativePlatform()){activityStatus.textContent="Usage Access is available in the Android app. Windows history requires the Windows agent opt-in.";return;}
+    try{const s=await NativeUsageHistory.permissionStatus();if(s.granted){activityStatus.textContent="Android Usage Access is already granted.";return;}await NativeUsageHistory.requestAccess();activityStatus.textContent="Enable AnywherePC under Usage Access in Android Settings, then return and sync.";}catch(e){activityStatus.textContent=e.message||String(e);}
+  };
+  el("apcActivitySync").onclick=async()=>{
+    const button=el("apcActivitySync");button.disabled=true;
+    try{
+      if(!el("apcActivityConsent").checked)throw new Error("Tick the consent box before enabling activity history.");
+      if(!Capacitor.isNativePlatform())throw new Error("Android app usage summaries are currently available in the Android app. Windows history is controlled by the Windows agent.");
+      localStorage.setItem("apcActivityHistoryOptIn","true");
+      const permission=await NativeUsageHistory.permissionStatus();if(!permission.granted)throw new Error("Grant Android Usage Access first.");
+      const days=Number(el("apcActivityDays").value)||1,summary=await NativeUsageHistory.getSummary({days});
+      const user=await userNow(),dateKey=new Date(summary.period_end).toISOString().slice(0,10),key="android-"+dateKey+"-"+days;
+      const metadata={summary_key:key,summary_date:dateKey,period_start:new Date(summary.period_start).toISOString(),period_end:new Date(summary.period_end).toISOString(),days,apps:summary.apps||[],source:"android_usage_stats",consent:true};
+      const {data:existing,error:findError}=await client.from("device_sync_items").select("id").eq("user_id",user.id).eq("item_type","activity_history").eq("metadata->>summary_key",key).maybeSingle();
+      if(findError)throw findError;
+      const result=existing
+        ? await client.from("device_sync_items").update({title:"Android app usage summary",metadata,updated_at:new Date().toISOString()}).eq("id",existing.id)
+        : await client.from("device_sync_items").insert({user_id:user.id,item_type:"activity_history",title:"Android app usage summary",metadata});
+      if(result.error)throw result.error;
+      await client.from("device_sync_items").delete().eq("user_id",user.id).eq("item_type","activity_history").lt("created_at",new Date(Date.now()-7*86400000).toISOString());
+      activityStatus.textContent="Activity summary saved privately. Only app names and usage durations were synced.";
+      await loadActivityHistory();
+    }catch(e){activityStatus.textContent=e.message||String(e);}finally{button.disabled=false;}
+  };
+  el("apcActivityConsent").onchange=()=>{if(!el("apcActivityConsent").checked){localStorage.removeItem("apcActivityHistoryOptIn");activityStatus.textContent="Collection paused on this device. Previously saved history remains until you delete it.";}};
+  el("apcActivityPause").onclick=()=>{localStorage.removeItem("apcActivityHistoryOptIn");el("apcActivityConsent").checked=false;activityStatus.textContent="Collection paused on this device. Previously saved history remains in your account."};
+  el("apcActivityDelete").onclick=async()=>{
+    if(!confirm("Permanently delete all activity history saved in your AnywherePC account?"))return;
+    try{const user=await userNow();const {error}=await client.from("device_sync_items").delete().eq("user_id",user.id).eq("item_type","activity_history");if(error)throw error;localStorage.removeItem("apcActivityHistoryOptIn");el("apcActivityConsent").checked=false;activityStatus.textContent="Your saved activity history was deleted.";await loadActivityHistory();}catch(e){activityStatus.textContent=e.message;}
+  };
+  loadActivityHistory().catch(e=>activityStatus.textContent=e.message);
   Promise.all([loadFiles(),loadReminders()]).catch(e=>{el("apcFileStatus").textContent=e.message;});
   if(reminderTimer)clearInterval(reminderTimer);
   reminderTimer=setInterval(checkDueReminders,60000);
