@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081321">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#10243b">
+<meta name="color-scheme" content="light">
 <meta name="description" content="AnywherePC by DWSE Technologies — your devices, one place. Secure device visibility and control.">
 <title>AnywherePC | DWSE Technologies</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -99,6 +99,95 @@ button,.field input,#apcFilesPanel input,#apcStreamPanel input{min-height:44px}
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 @media(hover:none){#dashboard .device:hover{background:var(--panel2);transform:none}}
+
+
+/* Classic professional interface refresh — DWSE Technologies */
+:root{
+ color-scheme:light;
+ --bg:#f3f6fa;--panel:#ffffff;--panel2:#f7f9fc;--line:#dce4ee;
+ --text:#17283d;--muted:#63758b;--mint:#087f72;--blue:#245b91;
+ --red:#b54747;--amber:#986515;--shadow:0 8px 26px rgba(24,43,66,.07);
+ --panel-elev:0 8px 26px rgba(24,43,66,.07)
+}
+body{background:#f3f6fa;color:var(--text);font-family:Inter,"Segoe UI",system-ui,Arial,sans-serif}
+header{height:70px;background:#10243b;border-bottom:1px solid #233b56;box-shadow:0 4px 16px #10243b18}
+.brand h1{color:#fff;font-weight:750;letter-spacing:-.45px}
+.brand small{color:#b9c9d9}
+.brand .logo{background:#e7f2f2;color:#125d58;box-shadow:none;border:1px solid #c6dfdc}
+#authState{color:#c2d2e2!important}
+main{max-width:1480px;padding:30px clamp(16px,3vw,42px) 48px}
+.hero{padding:42px 0 38px;gap:48px}
+.hero h2{color:#142b45;font-size:clamp(38px,5vw,62px);letter-spacing:-2px}
+.hero h2 span{color:#087f72}
+.hero p{color:#5f7186}
+.eyebrow{color:#087f72}
+.preview{background:#fff;border:1px solid #dce4ee;box-shadow:0 18px 42px #17324d12;transform:none}
+.preview-card,.feature,.stat,.panel,.device,.metric{background:#fff;border-color:#dce4ee;color:#17283d}
+.preview-card small,.feature p,.stat .label,.stat .hint,.deviceinfo,.metric .label{color:#63758b}
+.preview-card strong{color:#17283d}
+.feature{box-shadow:0 5px 18px #17324d08}
+.auth-card{background:#fff;border-color:#dce4ee;box-shadow:0 16px 40px #17324d12}
+.field input{background:#f7f9fc;color:#17283d;border-color:#d4deea}
+button{background:#087f72;color:#fff;border-radius:9px;box-shadow:none}
+button:hover{filter:brightness(.96)}
+.secondary{background:#e8eef5;color:#213a55}
+.ghost{background:#fff;border-color:#cbd7e4;color:#29445f}
+.danger{background:#a83e48;color:#fff}
+#dashboard .topline{background:#fff;border:1px solid #dce4ee;border-radius:15px;box-shadow:var(--shadow);padding:23px 25px}
+#dashboard .topline h2{color:#172d46}
+#dashboard .stats{gap:14px;margin:16px 0 20px}
+#dashboard .stat{background:#fff;border:1px solid #dce4ee;border-radius:14px;box-shadow:var(--shadow);min-height:112px;padding:19px}
+#dashboard .stat .num{color:#183653}
+#dashboard .stat:nth-child(2) .num{color:#087f72}
+#dashboard .stat:nth-child(3) .num{color:#b54747}
+#dashboard .layout{grid-template-columns:minmax(0,1.08fr) minmax(340px,.92fr);gap:18px}
+#dashboard .panel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations,#apcFeatureCenters .fc{
+ background:#fff!important;color:#17283d!important;border:1px solid #dce4ee!important;
+ border-radius:15px!important;box-shadow:var(--shadow)!important
+}
+#dashboard .panel h3,#dashboard #apcFilesPanel h2,#dashboard #apcStreamPanel h2,
+#dashboard #anywherepcPairing h2,#dashboard #anywherepcInvitations h2,
+#apcFeatureCenters .fc h3{color:#1b3551}
+#dashboard .device{background:#f8fafc;border:1px solid #dce4ee}
+#dashboard .device:hover,#dashboard .device.selected{background:#eef7f6;border-color:#78b9b0}
+#dashboard .device.selected{box-shadow:inset 3px 0 #087f72}
+#dashboard .metric{background:#f7f9fc;border:1px solid #e1e8f0}
+#dashboard .notice,.notice{background:#f0f5f9;color:#53677d;border:1px solid #dce5ee}
+#dashboard .pill.online{background:#e3f4ef;color:#08745f}
+#dashboard .pill.offline{background:#faeaea;color:#a83e48}
+#dashboard .pill.unknown{background:#fff4df;color:#8c621a}
+#apcDashboardNav{top:70px;background:rgba(243,246,250,.96);border:1px solid #dce4ee;border-radius:13px;box-shadow:0 5px 18px #17324d0b}
+#apcDashboardNav a{background:#fff;border:1px solid #d7e1eb;color:#304a64}
+#apcDashboardNav a:hover{background:#edf6f5;border-color:#79b9b0;color:#087f72}
+#apcFeatureCenters{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important;margin:18px 0!important}
+#apcFeatureCenters .fc{padding:21px!important;min-width:0}
+#apcFeatureCenters .fc p{color:#65778b!important;line-height:1.65!important}
+#apcFeatureCenters .fc input,#apcFeatureCenters .fc textarea,#apcFeatureCenters .fc select,
+#apcFilesPanel input,#apcStreamPanel input,#anywherepcPairing input,#anywherepcPairing select,#anywherepcInvitations input{
+ background:#f8fafc!important;color:#17283d!important;border:1px solid #d3deea!important;border-radius:9px!important
+}
+#anywherepcPairing p,#anywherepcInvitations p{color:#63758b!important}
+#anywherepcPairing hr,#anywherepcInvitations hr{border-color:#dce4ee!important}
+#anywherepcInvitations #apcIncoming>div{background:#f8fafc!important;border-color:#dce4ee!important}
+#anywherepcInvitations #apcIncoming button:first-of-type{background:#087f72!important}
+#anywherepcInvitations #apcIncoming button:last-of-type{background:#a83e48!important}
+#apcStreamPanel video{background:#10243b!important}
+.empty{color:#63758b;border-color:#ccd8e5}
+footer{color:#718197}
+footer a{color:#087f72!important}
+#anywherepcInvitations{max-width:1480px!important;margin:18px auto!important}
+@media(max-width:1000px){#dashboard .layout{grid-template-columns:1fr}#apcFeatureCenters{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:680px){
+ main{padding:18px 13px 34px}
+ header{height:64px}
+ #apcDashboardNav{top:64px}
+ #dashboard .topline{padding:17px}
+ #dashboard .stats{gap:9px}
+ #dashboard .stat{min-height:96px;padding:13px}
+ #dashboard .panel,#dashboard #apcFilesPanel,#dashboard #apcStreamPanel,#dashboard #anywherepcPairing,#dashboard #anywherepcInvitations,#apcFeatureCenters .fc{padding:16px!important}
+ #apcFeatureCenters{grid-template-columns:1fr!important}
+ .hero{padding-top:30px}
+}
 
 </style>
 </head>
