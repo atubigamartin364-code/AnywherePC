@@ -279,8 +279,18 @@ export function initRemoteStreaming(client) {
 
   $("apcShare").onclick = async () => {
     try {
-      if (!navigator.mediaDevices?.getDisplayMedia)
-        throw new Error("This browser does not support screen capture. Use a supported desktop browser.");
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        const ua = navigator.userAgent || "";
+        const androidBrowser = /Android/i.test(ua) && !isNativeAndroid;
+        const iosBrowser = /iPhone|iPad|iPod/i.test(ua) && !isNativeAndroid;
+        if (androidBrowser) {
+          throw new Error("You are using AnywherePC in a mobile browser. Android browser tabs cannot share the device screen here. Open the installed AnywherePC Android app, sign in, approve the active session, then use 'Start Android capture' and approve the Android screen-recording prompt.");
+        }
+        if (iosBrowser) {
+          throw new Error("This mobile browser does not expose screen capture to AnywherePC. Use a supported desktop browser or a supported native app.");
+        }
+        throw new Error("Screen capture is unavailable in this browser or page context. Open AnywherePC over HTTPS in a supported desktop browser and allow screen sharing.");
+      }
 
       status("Requesting screen-sharing permission...");
       await setup();
