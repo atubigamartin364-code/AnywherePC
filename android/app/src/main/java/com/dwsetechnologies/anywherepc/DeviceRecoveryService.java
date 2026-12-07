@@ -147,14 +147,18 @@ public class DeviceRecoveryService extends Service {
       JSONObject body=new JSONObject();body.put("action","publish");body.put("device_id",deviceId);body.put("beacon_hash",beaconHash);body.put("ttl_minutes",1440);
       post("/functions/v1/device-ble-recovery",body);
       AdvertiseSettings settings=new AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_POWER)
-        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW).setConnectable(false).setTimeout(0).build();
+        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW).setConnectable(true).setTimeout(0).build();
+      // Keep the 128-bit service UUID in the primary packet and put the 16-byte
+      // rotating identifier in the scan response to stay within legacy 31-byte limits.
       AdvertiseData data=new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(SERVICE_UUID))
+        .setIncludeDeviceName(false).build();
+      AdvertiseData response=new AdvertiseData.Builder()
         .addServiceData(new ParcelUuid(SERVICE_UUID),raw).setIncludeDeviceName(false).build();
       advertiseCallback=new AdvertiseCallback(){
         @Override public void onStartSuccess(AdvertiseSettings s){Log.i(TAG,"Rotating recovery beacon active");}
         @Override public void onStartFailure(int e){Log.w(TAG,"BLE advertise failed: "+e);}
       };
-      advertiser.startAdvertising(settings,data,advertiseCallback);
+      advertiser.startAdvertising(settings,data,response,advertiseCallback);
     }catch(Exception e){Log.w(TAG,"Beacon rotation failed",e);}
   }
   private void scheduleFlush(){
