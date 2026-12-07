@@ -47,14 +47,21 @@ public class UsageHistoryPlugin extends Plugin {
         if(stats!=null)for(UsageStats item:stats){
             String pkg=item.getPackageName();
             if(pkg==null||pkg.equals(getContext().getPackageName()))continue;
-            long[] row=totals.computeIfAbsent(pkg,k->new long[]{0,0});
+            long[] row=totals.get(pkg);
+            if(row==null){row=new long[]{0,0};totals.put(pkg,row);}
             row[0]+=item.getTotalTimeInForeground();
             row[1]=Math.max(row[1],item.getLastTimeUsed());
         }
         PackageManager pm=getContext().getPackageManager();
         List<Map.Entry<String,long[]>> entries=new ArrayList<>(totals.entrySet());
-        entries.removeIf(e->e.getValue()[0]<60000L);
-        entries.sort((a,b)->Long.compare(b.getValue()[0],a.getValue()[0]));
+        for(Iterator<Map.Entry<String,long[]>> it=entries.iterator();it.hasNext();){
+            if(it.next().getValue()[0]<60000L)it.remove();
+        }
+        Collections.sort(entries,new Comparator<Map.Entry<String,long[]>>(){
+            @Override public int compare(Map.Entry<String,long[]> a,Map.Entry<String,long[]> b){
+                return Long.compare(b.getValue()[0],a.getValue()[0]);
+            }
+        });
         JSArray apps=new JSArray();
         for(int i=0;i<Math.min(40,entries.size());i++){
             Map.Entry<String,long[]> e=entries.get(i);
