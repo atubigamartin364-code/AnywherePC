@@ -99,7 +99,7 @@ public class DeviceRecoveryService extends Service {
     };
     boolean fine=checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
     String provider=fine&&locations.isProviderEnabled(LocationManager.GPS_PROVIDER)?LocationManager.GPS_PROVIDER:LocationManager.NETWORK_PROVIDER;
-    locations.requestLocationUpdates(provider,300000L,25f,locationListener,Looper.getMainLooper());
+    locations.requestLocationUpdates(provider,60000L,15f,locationListener,Looper.getMainLooper());
     Location last=locations.getLastKnownLocation(provider);if(last!=null)saveLocation(last);
   }
   private void saveLocation(Location l){
