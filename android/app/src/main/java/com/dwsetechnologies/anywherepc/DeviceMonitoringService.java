@@ -16,6 +16,7 @@ import org.json.JSONObject;
 public class DeviceMonitoringService extends Service {
     private static final String TAG = "AnywherePCMonitor";
     private static final String CHANNEL = "anywherepc_monitoring";
+    private static final String ALERT_CHANNEL = "anywherepc_alerts";
     private static final int NOTIFICATION_ID = 2101;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private volatile boolean running = false;
@@ -32,6 +33,10 @@ public class DeviceMonitoringService extends Service {
                 CHANNEL, "AnywherePC device monitoring", NotificationManager.IMPORTANCE_LOW);
             channel.setDescription("Visible status for user-started device monitoring.");
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
+            NotificationChannel alerts = new NotificationChannel(ALERT_CHANNEL, "AnywherePC security alerts", NotificationManager.IMPORTANCE_HIGH);
+            alerts.setDescription("Important owner-approved device security and action alerts.");
+            alerts.enableVibration(true);
+            getSystemService(NotificationManager.class).createNotificationChannel(alerts);
         }
     }
 
@@ -211,7 +216,7 @@ public class DeviceMonitoringService extends Service {
         PendingIntent action = PendingIntent.getActivity(this, 2105, confirm,
             PendingIntent.FLAG_UPDATE_CURRENT | immutable);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
-            ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+            ? new Notification.Builder(this, ALERT_CHANNEL) : new Notification.Builder(this);
         Notification notification = builder
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("AnywherePC: erase request needs your approval")
