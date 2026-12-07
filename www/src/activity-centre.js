@@ -53,7 +53,7 @@ export function initActivityCentre(client) {
     <h3 style="font-size:16px;margin:0 0 6px">Recent app activity</h3>
     <p class="ac-muted">Shows foreground app events returned by Android. It cannot read private app contents, messages, passwords or keystrokes.</p>
     <div class="ac-row"><button id="acGrant" class="secondary">Grant / check Usage Access</button><span id="acPermission" class="ac-muted">Checking permission…</span></div>
-    <div id="acTimeline" class="ac-timeline"><div class="ac-muted">Select a device and refresh.</div></div>
+    <div id="acUsageSummary" class="ac-timeline"></div><div id="acTimeline" class="ac-timeline"><div class="ac-muted">Select a device and refresh.</div></div>
   `;
   const dashboard=document.getElementById("dashboard")||document.querySelector("main");
   dashboard.appendChild(root);
@@ -109,6 +109,9 @@ export function initActivityCentre(client) {
     if(!enabled.has("app_usage")&&!enabled.has("screen_time")){
       el("acTimeline").innerHTML='<div class="ac-muted">App Timeline and Screen Time are currently off for this device.</div>';return;
     }
+    const summary=await NativeUsageHistory.getSummary({days:1});
+    const topApps=(summary.apps||[]).slice(0,8);
+    el("acUsageSummary").innerHTML=topApps.length?'<h4 style="margin:8px 0">Today’s screen time</h4>'+topApps.map(app=>`<div class="ac-event"><b>${esc(app.app)}</b><span class="ac-muted">${fmtDuration(app.foreground_ms)}</span></div>`).join(""):'<div class="ac-muted">No screen-time totals available yet.</div>';
     const result=await NativeUsageHistory.getEvents({hours:24});
     const events=result.events||[];
     const rows=events.map(ev=>{
