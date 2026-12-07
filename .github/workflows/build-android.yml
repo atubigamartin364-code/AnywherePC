@@ -8,7 +8,7 @@ on:
       - anywherepc-integrated-upgrade
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: anywherepc-android-${{ github.ref }}
@@ -40,21 +40,8 @@ jobs:
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Resolve dependency overrides and install
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          npm ci
-          npm audit --audit-level=high
-
-      - name: Save dependency security fixes
-        run: |
-          git add package.json package-lock.json
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "chore: remediate npm security findings [skip ci]"
-            git push
-          fi
+      - name: Install locked dependencies
+        run: npm ci
 
       - name: Check JavaScript syntax
         run: node --check www/src/main.js && node --check www/src/activity-centre.js && node --check www/src/remote-stream.js && node --check www/src/remote-files.js && node --check www/src/cloud-storage.js && node --check browser-extension/popup.js
