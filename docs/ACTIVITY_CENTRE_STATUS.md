@@ -16,6 +16,10 @@ Every category is off by default and saved per user and device. Pausing collecti
 - Android activity events are deduplicated using a per-device idempotency key and the dashboard limits history reads to the most recent 7 days and 100 events per refresh.
 - Windows foreground-app history remains explicitly opt-in in the Windows agent. It records process names and estimated foreground duration only; it does not record window titles, screen contents, keystrokes, messages or passwords.
 - Device Health records only threshold crossings (low battery, low free storage, high reported battery temperature) when Device Health is enabled.
+- Continue Anywhere displays saved user-created handoffs for the selected device; app-internal state restoration remains app-dependent.
+- Security History displays recorded device-security events for the selected device; it does not claim to show every account sign-in.
+- Location History displays owner-authorized location reports only when the separate location-sharing feature has already saved them.
+- Screen Sessions displays remote-access session history for the account when that category is enabled.
 - Connection History records a reconnection event when a new heartbeat follows a gap greater than two minutes, and only when Connection History is enabled.
 - The dashboard exposes a user-controlled delete action for the selected device's recent activity events and Windows summaries.
 
@@ -30,7 +34,7 @@ Every category is off by default and saved per user and device. Pausing collecti
 
 ## Not yet active
 
-Web History, Continue Anywhere automatic checkpoints, Account History, Call History, Notifications, File Activity, Photos & Videos, Screen Sessions and any additional integrations remain clearly marked as unavailable until their platform-specific, permission-based implementation is delivered and tested. Preferences for these categories do not activate collection.
+Web History, Call History, Notifications, File Activity and Photos & Videos remain marked as unavailable until their platform-specific, permission-based integrations are delivered and tested. Continue Anywhere is limited to user-created handoffs; it does not restore arbitrary app-internal state. Security History is limited to device-security events, not a complete account sign-in audit. Preferences for unavailable categories do not activate collection.
 
 ## Verification limits
 
