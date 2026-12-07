@@ -23,6 +23,53 @@ const tutorInstructions = [
   "Do not help with cheating during a live or restricted examination. Offer learning-oriented explanations instead.",
 ].join(" ");
 
+
+type ResearchSource = { title: string; url: string; provider: string; year?: number | null; abstract?: string };
+async function getJson(url: string): Promise<any> {
+  const response = await fetch(url, { headers: { "Accept": "application/json", "User-Agent": "EduVaultAcademicTutor/1.0 (educational research)" }, signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error("Research provider returned " + response.status);
+  return await response.json();
+}
+function abstractFromInvertedIndex(index: Record<string, number[]> | null | undefined): string {
+  if (!index || typeof index !== "object") return "";
+  const words: string[] = [];
+  for (const [word, positions] of Object.entries(index)) for (const position of positions || []) words[position] = word;
+  return words.filter(Boolean).join(" ").slice(0, 1800);
+}
+async function retrieveResearch(question: string): Promise<{ sources: ResearchSource[]; providers: string[] }> {
+  const query = question.replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 220);
+  if (query.length < 12) return { sources: [], providers: [] };
+  const enc = encodeURIComponent(query);
+  const tasks = [
+    (async () => {
+      const data = await getJson("https://api.openalex.org/works?search=" + enc + "&per-page=4&select=id,doi,title,publication_year,primary_location,cited_by_count,abstract_inverted_index");
+      return (data.results || []).map((x: any) => ({ title: x.title || "Untitled research work", url: x.doi ? (String(x.doi).startsWith("http") ? x.doi : "https://doi.org/" + String(x.doi).replace(/^doi:/i, "")) : (x.primary_location?.landing_page_url || x.id), provider: "OpenAlex", year: x.publication_year || null, abstract: abstractFromInvertedIndex(x.abstract_inverted_index) }));
+    })(),
+    (async () => {
+      const data = await getJson("https://api.crossref.org/works?query.bibliographic=" + enc + "&rows=4&select=DOI,title,published,abstract,URL");
+      return (data.message?.items || []).map((x: any) => ({ title: Array.isArray(x.title) ? x.title[0] : "Untitled publication", url: x.DOI ? "https://doi.org/" + x.DOI : x.URL, provider: "Crossref", year: x.published?.["date-parts"]?.[0]?.[0] || null, abstract: String(x.abstract || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 1800) }));
+    })(),
+    (async () => {
+      const data = await getJson("https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=" + enc + "&format=json&pageSize=4&resultType=core");
+      return (data.resultList?.result || []).map((x: any) => ({ title: x.title || "Untitled biomedical publication", url: x.doi ? "https://doi.org/" + x.doi : (x.pmid ? "https://pubmed.ncbi.nlm.nih.gov/" + x.pmid + "/" : "https://europepmc.org/article/MED/" + x.id), provider: "Europe PMC / PubMed", year: Number(x.pubYear) || null, abstract: String(x.abstractText || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 1800) }));
+    })(),
+  ];
+  const settled = await Promise.allSettled(tasks);
+  const sources: ResearchSource[] = [];
+  const providers: string[] = [];
+  for (let i = 0; i < settled.length; i++) {
+    const result = settled[i];
+    if (result.status !== "fulfilled") continue;
+    providers.push(["OpenAlex", "Crossref", "Europe PMC / PubMed"][i]);
+    for (const item of result.value) {
+      if (!item.title || !item.url || !/^https:\/\//i.test(item.url)) continue;
+      if (sources.some(s => s.url.toLowerCase() === item.url.toLowerCase() || s.title.toLowerCase() === item.title.toLowerCase())) continue;
+      sources.push({ ...item, title: String(item.title).slice(0, 220) });
+    }
+  }
+  return { sources: sources.slice(0, 8), providers };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
@@ -77,6 +124,19 @@ Deno.serve(async (req: Request) => {
 
     // Use only the free-tier text generation endpoint. Do not invoke paid
     // OpenAI fallback or paid Google Search grounding.
+    // Search three free public scholarly indexes. No API keys, paid search credits or billing.
+    const lastQuestion = clean.filter((m: any) => m.role === "user").slice(-1)[0]?.content || "";
+    const research = await retrieveResearch(lastQuestion);
+    const researchContext = research.sources.length
+      ? "\n\nRESEARCH RECORDS RETRIEVED FOR THIS QUESTION (metadata/abstracts, not full-paper verification):\n" +
+        research.sources.map((s, i) => (i + 1) + ". " + s.title + (s.year ? " (" + s.year + ")" : "") + " — " + s.provider + "\nURL: " + s.url + (s.abstract ? "\nAbstract/excerpt: " + s.abstract : "\nNo abstract was supplied by the index.")).join("\n\n") +
+        "\nUse records only where relevant. Do not claim to have read a full paper unless full text was retrieved. Cite only exact source URLs. Explain uncertainty and distinguish metadata from evidence."
+      : "\n\nNo academic research records were returned. Do not invent citations or claim external verification. Answer from established knowledge and note that external sources could not be retrieved.";
+    const geminiContents = clean.map((m: any, index: number) => ({
+      role: m.role,
+      parts: [{ text: m.content + (index === clean.length - 1 ? researchContext : "") }],
+    }));
+
     response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
       method: "POST",
       headers: {
@@ -85,10 +145,7 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         system_instruction: { parts: [{ text: tutorInstructions }] },
-        contents: clean.map((m: any) => ({
-          role: m.role,
-          parts: [{ text: m.content }],
-        })),
+        contents: geminiContents,
         generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
       }),
     });
@@ -114,29 +171,7 @@ Deno.serve(async (req: Request) => {
       }, quotaExhausted ? 503 : 502);
     }
 
-    const sources: { title: string; url: string }[] = [];
-    if (provider === "OpenAI" && Array.isArray(payload?.output)) {
-      for (const item of payload.output) {
-        if (item?.type !== "message" || !Array.isArray(item.content)) continue;
-        for (const part of item.content) {
-          for (const annotation of (part?.annotations || [])) {
-            const uri = annotation?.url;
-            if (typeof uri === "string" && /^https:\/\//i.test(uri) && !sources.some(s => s.url === uri)) {
-              sources.push({ title: String(annotation.title || new URL(uri).hostname).slice(0, 160), url: uri });
-            }
-          }
-        }
-      }
-    }
-    if (provider === "Google Gemini") {
-      const chunks = payload?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-      for (const chunk of chunks) {
-        const uri = chunk?.web?.uri;
-        if (typeof uri === "string" && /^https:\/\//i.test(uri) && !sources.some(s => s.url === uri)) {
-          sources.push({ title: String(chunk.web.title || new URL(uri).hostname).slice(0, 160), url: uri });
-        }
-      }
-    }
+    const sources: ResearchSource[] = research.sources;
     const answer = provider === "Google Gemini"
       ? (Array.isArray(payload?.candidates?.[0]?.content?.parts)
           ? payload.candidates[0].content.parts.filter((part: any) => typeof part.text === "string").map((part: any) => part.text).join("\n")
@@ -170,7 +205,12 @@ Deno.serve(async (req: Request) => {
     });
     if (usageWriteError) throw usageWriteError;
 
-    return reply({ answer: answer.trim(), model, provider, sources: sources.slice(0, 10), search_used: sources.length > 0 });
+    return reply({
+      answer: answer.trim(), model, provider,
+      sources: sources.slice(0, 8),
+      search_used: sources.length > 0,
+      research: { enabled: true, status: sources.length ? "sources_found" : "no_sources_found", providers_responded: research.providers, source_count: sources.length, cost: "free_public_apis_no_api_key" },
+    });
   } catch (error) {
     console.error("EduVault tutor error", error);
     return reply({ error: "The tutor could not process that request. Please try again." }, 500);
