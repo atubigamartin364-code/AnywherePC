@@ -309,6 +309,7 @@ def main():
     print('Monitoring, reminders and optional Activity History started. Press Ctrl+C to stop.')
 
     last_activity_sync = time.time()
+    last_activity_sample = time.monotonic()
     while True:
         try:
             body = telemetry()
@@ -327,7 +328,10 @@ def main():
             poll_commands()
             poll_study_reminders()
             if activity_enabled:
-                activity_state = record_foreground_usage(INTERVAL)
+                sample_now = time.monotonic()
+                elapsed_seconds = max(1, int(sample_now - last_activity_sample))
+                last_activity_sample = sample_now
+                activity_state = record_foreground_usage(elapsed_seconds)
                 if time.time() - last_activity_sync >= 900:
                     try:
                         if sync_activity_summary(activity_state):
