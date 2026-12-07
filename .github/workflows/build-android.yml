@@ -121,3 +121,27 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
+
+      - name: Prepare public beta APK
+        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AnywherePC.apk
+
+      - name: Publish or update public Android beta release
+        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: android-beta
+          name: AnywherePC Android Beta
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          body: |
+            Public beta build of AnywherePC by DWSE Technologies.
+
+            This is an installable Android DEBUG APK for testing, not a Google Play production release. Install only if you trust the publisher. Sign in with your AnywherePC account. Android will ask for notification and other required runtime permissions. Battery optimisation and manufacturer auto-start settings may still need manual approval.
+
+            Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
+          files: AnywherePC.apk
