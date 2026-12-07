@@ -37,6 +37,7 @@ public class DeviceRecoveryService extends Service {
   private boolean bleEnabled;
   private boolean running;
   private String beaconHash="";
+  private final java.util.Map<String,Long> seenBeacons=new java.util.HashMap<>();
   private Runnable rotateTask;
   private Runnable flushTask;
 
@@ -122,10 +123,14 @@ public class DeviceRecoveryService extends Service {
         if(data==null||data.length!=16)return;
         String observed=hex(data);
         if(observed.equals(beaconHash))return;
+        long now=System.currentTimeMillis(),last=seenBeacons.containsKey(observed)?seenBeacons.get(observed):0L;
+        if(now-last<30000L)return;
+        seenBeacons.put(observed,now);
+        if(seenBeacons.size()>500)seenBeacons.clear();
         JSONObject body=new JSONObject();
-        try{body.put("action","encounter");body.put("device_id",deviceId);body.put("beacon_hash",observed);body.put("rssi",result.getRssi());}
+        try{body.put("action","encounter");body.put("device_id",deviceId);body.put("beacon_hash",observed);body.put("rssi",result.getRssi());body.put("detected_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).format(new java.util.Date(now)));}
         catch(Exception ignored){return;}
-        post("/functions/v1/device-ble-recovery",body);
+        queueBleOperation(body);
       }
       @Override public void onScanFailed(int error){Log.w(TAG,"BLE scan failed: "+error);}
     };
@@ -153,8 +158,29 @@ public class DeviceRecoveryService extends Service {
     }catch(Exception e){Log.w(TAG,"Beacon rotation failed",e);}
   }
   private void scheduleFlush(){
-    flushTask=new Runnable(){public void run(){if(!running)return;flushLocations();handler.postDelayed(this,60000L);}};
+    flushTask=new Runnable(){public void run(){if(!running)return;flushLocations();flushBleOperations();handler.postDelayed(this,60000L);}};
     handler.postDelayed(flushTask,60000L);
+  }
+  private synchronized void queueBleOperation(JSONObject operation){
+    if(post("/functions/v1/device-ble-recovery",operation))return;
+    try{
+      SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
+      JSONArray q=new JSONArray(p.getString("ble_ops","[]"));q.put(operation);
+      while(q.length()>300)q.remove(0);
+      p.edit().putString("ble_ops",q.toString()).apply();
+    }catch(Exception e){Log.w(TAG,"Could not queue BLE recovery report",e);}
+  }
+  private synchronized void flushBleOperations(){
+    try{
+      SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
+      JSONArray q=new JSONArray(p.getString("ble_ops","[]"));if(q.length()==0)return;
+      JSONArray remaining=new JSONArray();
+      for(int i=0;i<q.length();i++){
+        JSONObject operation=q.getJSONObject(i);
+        if(!post("/functions/v1/device-ble-recovery",operation))remaining.put(operation);
+      }
+      p.edit().putString("ble_ops",remaining.toString()).apply();
+    }catch(Exception e){Log.w(TAG,"BLE recovery queue flush failed",e);}
   }
   private synchronized void flushLocations(){
     try{
@@ -176,8 +202,14 @@ public class DeviceRecoveryService extends Service {
       c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("apikey",anon);c.setRequestProperty("Authorization","Bearer "+token);
       byte[] bytes=body.toString().getBytes("UTF-8");c.setFixedLengthStreamingMode(bytes.length);
       try(OutputStream out=c.getOutputStream()){out.write(bytes);}int code=c.getResponseCode();
-      InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();if(in!=null)in.close();
-      return code>=200&&code<300;
+      InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+      StringBuilder response=new StringBuilder();
+      if(in!=null){try(BufferedReader reader=new BufferedReader(new InputStreamReader(in,"UTF-8"))){String line;while((line=reader.readLine())!=null)response.append(line);}}
+      if(code<200||code>=300)return false;
+      if("encounter".equals(body.optString("action"))){
+        try{JSONObject parsed=new JSONObject(response.toString());if(parsed.has("matched")&&!parsed.optBoolean("matched"))return false;}catch(Exception ignored){}
+      }
+      return true;
     }catch(Exception e){return false;}finally{if(c!=null)c.disconnect();}
   }
   private static String hex(byte[] a){StringBuilder s=new StringBuilder();for(byte b:a)s.append(String.format(java.util.Locale.US,"%02x",b&255));return s.toString();}
