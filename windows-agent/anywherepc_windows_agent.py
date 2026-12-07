@@ -230,21 +230,31 @@ def foreground_process_name():
         return None
 
 
-def record_foreground_usage(seconds):
-    root, _, state_path = activity_storage()
+def load_activity_state():
+    _, _, state_path = activity_storage()
     today = datetime.now(timezone.utc).date().isoformat()
     try:
         state = json.loads(state_path.read_text(encoding='utf-8'))
-        if state.get('date') != today:
-            state = {'date': today, 'apps': {}, 'last_sync': 0}
+        if not isinstance(state, dict) or state.get('date') != today:
+            raise ValueError('New activity day')
     except (OSError, ValueError):
         state = {'date': today, 'apps': {}, 'last_sync': 0}
+    if not isinstance(state.get('apps'), dict):
+        state['apps'] = {}
+    return state
+
+
+def save_activity_state(state):
+    _, _, state_path = activity_storage()
+    state_path.write_text(json.dumps(state, separators=(',', ':')), encoding='utf-8')
+
+
+def record_foreground_usage(seconds, state):
     app = foreground_process_name()
     if app:
         item = state['apps'].setdefault(app, {'foreground_seconds': 0, 'last_used_at': None})
         item['foreground_seconds'] = min(86400, int(item.get('foreground_seconds', 0)) + max(1, int(seconds)))
         item['last_used_at'] = datetime.now(timezone.utc).isoformat()
-    state_path.write_text(json.dumps(state), encoding='utf-8')
     return state
 
 
@@ -351,16 +361,24 @@ def main():
 
     def activity_sampler():
         last_sample = time.monotonic()
+        last_persist = time.time()
         last_sync = time.time()
+        state = load_activity_state()
         while not activity_thread_stop.wait(5):
             now = time.monotonic()
             elapsed = max(1, min(10, int(now - last_sample)))
             last_sample = now
             try:
-                state = record_foreground_usage(elapsed)
-                if time.time() - last_sync >= 300:
+                record_foreground_usage(elapsed, state)
+                wall = time.time()
+                # Keep sampling responsive without writing to disk every five seconds.
+                if wall - last_persist >= 60:
+                    save_activity_state(state)
+                    last_persist = wall
+                if wall - last_sync >= 300:
+                    save_activity_state(state)
                     if sync_activity_summary(state):
-                        last_sync = time.time()
+                        last_sync = wall
             except Exception as activity_error:
                 print('Activity history sampler error:', activity_error)
 
