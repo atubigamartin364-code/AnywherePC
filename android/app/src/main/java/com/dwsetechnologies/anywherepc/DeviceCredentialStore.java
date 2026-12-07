@@ -58,7 +58,14 @@ final class DeviceCredentialStore {
         return new String(cipher.doFinal(encrypted), java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    static String getInstallationId(Context context) {\n        SharedPreferences prefs = context.getSharedPreferences("anywherepc_installation", Context.MODE_PRIVATE);\n        String id = prefs.getString("installation_id", null);\n        if (id == null) { id = java.util.UUID.randomUUID().toString(); prefs.edit().putString("installation_id", id).commit(); }\n        return id;\n    }\n\n    static void save(Context context, String deviceId, String token, String url, String anonKey) throws Exception {
+    static String getInstallationId(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences("anywherepc_installation", Context.MODE_PRIVATE);
+        String id = prefs.getString("installation_id", null);
+        if (id == null) { id = java.util.UUID.randomUUID().toString(); prefs.edit().putString("installation_id", id).commit(); }
+        return id;
+    }
+
+    static void save(Context context, String deviceId, String token, String url, String anonKey) throws Exception {
         SharedPreferences.Editor edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
         edit.putString("device_id", encrypt(deviceId));
         edit.putString("device_token", encrypt(token));
