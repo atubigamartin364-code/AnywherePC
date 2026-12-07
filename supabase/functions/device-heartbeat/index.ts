@@ -81,6 +81,9 @@ Deno.serve(async (req) => {
       local_ip: body.local_ip ?? null,
       uptime_seconds: body.uptime_seconds ?? null,
       metrics_updated_at: now,
+      ...(typeof body.agent_version === "string" ? { agent_version: body.agent_version.slice(0, 40) } : {}),
+      ...(typeof body.device_type === "string" ? { device_type: body.device_type.slice(0, 40) } : {}),
+      ...(typeof body.operating_system === "string" ? { operating_system: body.operating_system.slice(0, 120) } : {}),
     };
 
     const { data: device, error: updateError } = await admin
