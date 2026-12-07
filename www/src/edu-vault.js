@@ -62,7 +62,7 @@ export function initEduVault(client) {
       <p class="ev-small">Only approved resources appear in the shared archive. Student submissions remain private to the uploader until reviewed.</p>
     </section>
     <section class="ev-panel hidden" data-panel="tutor">
-      <div class="eyebrow">GENERAL AI · EDUCATION · STEP-BY-STEP TUTORING</div>
+      <div class="eyebrow">ONLINE AI WHEN CONFIGURED · FREE OFFLINE STUDY MODE ALWAYS AVAILABLE</div>
       <h3>Ask anything. Learn at your level.</h3>
       <p>Ask about mathematics, science, programming, technology, business, writing or general knowledge. Request examples, worked solutions, quizzes or simpler explanations.</p>
       <div class="ev-context"><div class="ev-context-title">Academic context · personalise your answer</div><div class="ev-grid">
@@ -205,6 +205,162 @@ export function initEduVault(client) {
     }
     flush();closeList();return out||"<p>"+inline(value)+"</p>";
   }
+  // Free, browser-only fallback. It is deliberately labelled as study support, not generative AI or a source of authentic past papers.
+  function offlineStudyAnswer(question, context){
+    const q=String(question||"").toLowerCase();
+    const course=String(context||"").toLowerCase();
+    const bit115=/bit\\s*115|critical thinking|logic|reasoning|argument|fallac|premise|conclusion|syllogism|validity|soundness/.test(q+" "+course);
+    if(bit115){
+      if(/fallac/.test(q)) return `## Free Offline Study Mode — BIT 115: Critical Thinking
+
+A **fallacy** is an error in reasoning that makes an argument weak or misleading. A fallacy can sound persuasive while failing to provide good support for its conclusion.
+
+### Common fallacies
+1. **Ad hominem:** attacking the person instead of addressing the argument.
+   Example: “Your view on the assignment is wrong because you are lazy.”
+2. **Hasty generalisation:** drawing a broad conclusion from too few examples.
+   Example: “Two students failed; therefore the whole class is weak.”
+3. **Straw man:** changing someone's actual argument into an easier one to attack.
+4. **False dilemma:** presenting only two choices when more options exist.
+5. **Appeal to authority:** treating a claim as true only because an authority said it, without adequate evidence.
+6. **Bandwagon:** claiming something is correct because many people believe it.
+7. **Post hoc (false cause):** assuming that because one event happened before another, it caused it.
+
+### How to identify a fallacy
+- Identify the conclusion.
+- Find the reason offered to support it.
+- Ask whether the reason is relevant and sufficient.
+- Check whether the speaker attacks a person, overgeneralises, assumes causation or hides other options.
+
+### Practice — AI-generated, not an authentic TaTU past question
+A student says: “Everyone in my group uses this answer, so it must be correct.” Identify the fallacy and explain why.
+**Answer:** Bandwagon. Popularity alone does not prove that an answer is correct.
+
+${"Try next: premises and conclusions, validity and soundness, deductive and inductive reasoning, or argument evaluation."}`;
+      if(/premise|conclusion|argument/.test(q)) return `## Free Offline Study Mode — BIT 115: Critical Thinking
+
+An **argument** is a set of statements in which one or more statements support another statement.
+
+- **Premise:** a reason or evidence offered in support of a claim.
+- **Conclusion:** the claim that the premises are intended to establish.
+- **Indicator words:** “because”, “since”, and “for” often introduce premises; “therefore”, “thus”, and “so” often introduce conclusions. These words are clues, not absolute rules.
+
+### Worked example
+“All humans are mortal. Ama is human. Therefore, Ama is mortal.”
+
+1. Premise 1: All humans are mortal.
+2. Premise 2: Ama is human.
+3. Conclusion: Ama is mortal.
+
+### How to analyse an argument
+1. Read the whole passage.
+2. Ask what the writer wants you to accept.
+3. Identify the reasons supporting that claim.
+4. Check whether the reasons are relevant and sufficient.
+5. Look for hidden assumptions or fallacies.
+
+### Practice — AI-generated, not an authentic TaTU past question
+“Students should attend lectures because regular attendance helps them understand course material.” Identify the conclusion and premise.
+**Answer:** Conclusion: students should attend lectures. Premise: regular attendance helps them understand course material.`;
+      if(/valid|sound|deduct/.test(q)) return `## Free Offline Study Mode — BIT 115: Critical Thinking
+
+### Deductive reasoning
+Deductive reasoning aims to make the conclusion follow necessarily from the premises. If the form is valid and the premises are true, the conclusion must be true.
+
+**Example**
+- All registered students have student IDs.
+- Kojo is a registered student.
+- Therefore, Kojo has a student ID.
+
+### Validity
+An argument is **valid** when it is impossible for all its premises to be true while its conclusion is false. Validity concerns the logical structure, not whether the premises are actually true.
+
+### Soundness
+A deductive argument is **sound** when it is valid and all its premises are true.
+
+**Remember:** every sound argument is valid, but a valid argument is not necessarily sound.
+
+### Practice — AI-generated, not an authentic TaTU past question
+“All birds can fly. A penguin is a bird. Therefore, a penguin can fly.”
+**Answer:** The structure is valid, but the argument is unsound because the first premise is false and penguins cannot fly.`;
+      if(/induct/.test(q)) return `## Free Offline Study Mode — BIT 115: Critical Thinking
+
+**Inductive reasoning** uses observations or examples to support a conclusion that is probable rather than logically guaranteed.
+
+Example: “The buses I observed on this route arrived late this week; therefore, buses on this route are probably often late.”
+
+### Strength of an inductive argument
+An inductive argument is stronger when:
+- The sample is large enough.
+- The sample represents the wider group.
+- Evidence is accurate and current.
+- Alternative explanations are considered.
+
+**Difference:** deductive reasoning aims at necessity; inductive reasoning aims at probability.
+
+### Practice — AI-generated, not an authentic TaTU past question
+A researcher interviews 8 students from one class and concludes that every student in the university prefers online lectures. What is the weakness?
+**Answer:** The sample may be too small and unrepresentative to support a conclusion about the whole university.`;
+      if(/syllog|logic|truth table|proposition/.test(q)) return `## Free Offline Study Mode — BIT 115: Logic
+
+A **proposition** is a declarative statement that can be true or false.
+
+A **syllogism** is a deductive argument commonly made up of two premises and a conclusion.
+
+**Example**
+- All programmers solve problems.
+- Esi is a programmer.
+- Therefore, Esi solves problems.
+
+### Basic logical connectives
+- NOT (¬P): reverses the truth value of P.
+- AND (P ∧ Q): true only when both P and Q are true.
+- OR (P ∨ Q): true when at least one of P or Q is true (inclusive OR).
+- IF...THEN (P → Q): false only when P is true and Q is false.
+
+### Practice — AI-generated, not an authentic TaTU past question
+If P is true and Q is false, what is the value of P AND Q?
+**Answer:** False, because an AND statement requires both parts to be true.`;
+      return `## Free Offline Study Mode — BIT 115: Critical Thinking
+
+Critical thinking is the disciplined process of analysing information, evaluating evidence, identifying assumptions and reaching reasoned conclusions.
+
+### Core skills
+1. **Interpretation:** understand what a statement or problem means.
+2. **Analysis:** identify claims, reasons and relationships.
+3. **Evaluation:** judge the quality and reliability of evidence.
+4. **Inference:** draw a conclusion supported by available information.
+5. **Explanation:** give clear reasons for your judgement.
+6. **Self-correction:** recognise and correct errors in your own thinking.
+
+### A practical method
+- State the issue clearly.
+- Separate facts from opinions.
+- Identify assumptions.
+- Check the source and quality of evidence.
+- Consider alternative explanations.
+- Reach a conclusion that does not go beyond the evidence.
+
+### Practice — AI-generated, not an authentic TaTU past question
+A social media post claims that a new study method guarantees every student a distinction. What should a critical thinker check?
+**Answer:** The original study, sample size, research method, evidence, possible bias and whether the claim is exaggerated.
+
+This is a general BIT 115 learning foundation, not a verified TaTU 2025/2026 syllabus or past paper. Ask a focused question or paste your lecturer's notes for a more precise explanation.`;
+    }
+    return `## Free Offline Study Mode
+
+The online AI service is not configured, so this response is generated from a small built-in study guide rather than a live AI model or web search.
+
+I can still help with structured learning, but I do not have enough built-in material to answer this topic reliably yet.
+
+Please try one of these:
+- Paste the exact question or a paragraph from your notes.
+- Ask for a definition, worked example, revision outline or practice quiz.
+- Choose a topic such as BIT 115 critical thinking, arguments, premises and conclusions, fallacies, validity, soundness, deductive reasoning or inductive reasoning.
+
+**Important:** Any practice questions I provide in this offline mode are newly generated study exercises, not authentic TaTU past examination questions. I cannot verify current web sources while offline.`;
+  }
+
   function addChat(role,text){
     const item=document.createElement("div");item.className="ev-msg "+role;
     if(role==="assistant")item.innerHTML=formatTutorText(text);else item.textContent=text;
@@ -298,7 +454,18 @@ export function initEduVault(client) {
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
       const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Answer received · web sources checked.":"Answer received.";
-    }catch(e){status("evTutorStatus").textContent=e.message;addChat("assistant","I couldn't reach the AI tutor just now. "+e.message);}
+    }catch(e){
+      const message=String(e?.message||e);
+      if(/503|not configured|failed to send|network|fetch|edge function/i.test(message)){
+        const answer=offlineStudyAnswer(contextualQuestion,context);
+        chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
+        status("evTutorStatus").textContent="Free offline study mode · no API key or payment required. Online AI and web search are unavailable.";
+      }else{
+        status("evTutorStatus").textContent=message;
+        const answer="The online tutor is unavailable: "+message+"\n\nYou can still ask about BIT 115 foundations, including arguments, premises, conclusions, fallacies, validity, soundness and reasoning, using Free Offline Study Mode when the connection is unavailable.";
+        addChat("assistant",answer);
+      }
+    }
     finally{button.disabled=false;}
   };
   status("evQuestion").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();status("evAsk").click();}});
