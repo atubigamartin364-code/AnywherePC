@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceMonitoringPlugin.class);
         registerPlugin(DeviceLocationPlugin.class);
         registerPlugin(DeviceAdminPlugin.class);
+        registerPlugin(StudyAlarmPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
