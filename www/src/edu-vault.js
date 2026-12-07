@@ -137,11 +137,11 @@ export function initEduVault(client) {
   function resourceRelevance(row, queryTerms){
     const values=[row.title,row.institution,row.country,row.institution_type,row.subject,row.course_code,row.programme,row.level,row.academic_year,row.semester,row.exam_type,row.resource_type,row.description].filter(Boolean);
     let hay=normaliseSearch(values.join(" "));
-    const aliases={"tatu":["tamale","technical","university"],"tamale":["tatu"],"kstu":["kumasi","technical","university"],"kumasi":["kstu"],"btech":["bachelor","technology"],"it":["information","technology"],"ict":["information","communication","technology"]};
+    const aliases={"tatu":"tamale technical university","tamale":"tatu","kstu":"kumasi technical university","kumasi":"kstu","btech":"bachelor technology","it":"information technology","ict":"information communication technology"};
     let score=0,matched=0;
     const words=hay.split(" ");
     for(const term of queryTerms){
-      const alternatives=[term,...(aliases[term]||[])];
+      const alternatives=[term,aliases[term]].filter(Boolean);
       let best=99,exact=false;
       for(const candidate of alternatives){
         if(hay.includes(candidate)){exact=true;break;}
