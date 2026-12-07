@@ -48,12 +48,28 @@ def telemetry():
     disk = psutil.disk_usage(os.environ.get('SystemDrive', 'C:') + '\\')
     battery = psutil.sensors_battery()
     net = psutil.net_if_stats()
-    connected = any(x.isup for x in net.values())
+    addresses = psutil.net_if_addrs()
+    active_names = [name for name, stats in net.items() if stats.isup]
+    connected = bool(active_names)
 
-    try:
-        local_ip = socket.gethostbyname(socket.gethostname())
-    except OSError:
-        local_ip = None
+    local_ip = None
+    for name in active_names:
+        for address in addresses.get(name, []):
+            if address.family == socket.AF_INET:
+                candidate = address.address
+                if candidate and not candidate.startswith(('127.', '169.254.')):
+                    local_ip = candidate
+                    break
+        if local_ip:
+            break
+
+    interface_names = ' '.join(active_names).lower()
+    if any(tag in interface_names for tag in ('wi-fi', 'wifi', 'wlan', 'wireless')):
+        network_type = 'wifi'
+    elif any(tag in interface_names for tag in ('ethernet', 'local area connection')):
+        network_type = 'ethernet'
+    else:
+        network_type = 'other' if connected else 'disconnected'
 
     return {
         'device_id': DEVICE_ID,
@@ -71,13 +87,13 @@ def telemetry():
         'storage_free_mb': round(disk.free / 1048576),
         'cpu_usage_percent': psutil.cpu_percent(interval=1),
         'cpu_model': platform.processor() or platform.machine(),
-        'network_type': 'ethernet_or_wifi' if connected else 'disconnected',
+        'network_type': network_type,
         'network_connected': connected,
         'local_ip': local_ip,
         'uptime_seconds': int(time.time() - psutil.boot_time()),
         'operating_system': platform.platform(),
         'device_type': 'windows',
-        'agent_version': '2.1.0',
+        'agent_version': '2.2.0',
         'metrics_updated_at': datetime.now(timezone.utc).isoformat()
     }
 
@@ -350,11 +366,10 @@ def main():
 
     print('AnywherePC Windows device-token authentication enabled.')
     legacy_win7 = os.name == 'nt' and platform.release() == '7'
-    activity_enabled = False if legacy_win7 else activity_consent()
+    activity_enabled = activity_consent()
     if legacy_win7:
-        print('Windows 7 compatibility mode: Activity History and desktop notifications are disabled.')
-    else:
-        print('Activity History:', 'ON (foreground process names only)' if activity_enabled else 'OFF')
+        print('Windows 7 compatibility mode: foreground-app Activity History is available with consent; desktop study notifications are disabled.')
+    print('Activity History:', 'ON (foreground process names only)' if activity_enabled else 'OFF')
     print('Monitoring, reminders and optional Activity History started. Press Ctrl+C to stop.')
 
     activity_thread_stop = threading.Event()
