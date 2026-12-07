@@ -107,7 +107,7 @@ public class DeviceRecoveryService extends Service {
       JSONArray q=new JSONArray(p.getString("locations","[]"));q.put(item);
       while(q.length()>100)q.remove(0);
       p.edit().putString("locations",q.toString()).apply();
-      flushLocations();
+      flushLocationsAsync();
     }catch(Exception e){Log.w(TAG,"Could not queue location",e);}
   }
   private void startBle(){
@@ -167,18 +167,20 @@ public class DeviceRecoveryService extends Service {
     }catch(Exception e){Log.w(TAG,"Beacon rotation failed",e);}
   }
   private void scheduleFlush(){
-    flushTask=new Runnable(){public void run(){if(!running)return;flushLocations();flushBleOperations();handler.postDelayed(this,60000L);}};
+    flushTask=new Runnable(){public void run(){if(!running)return;flushLocationsAsync();flushBleOperationsAsync();handler.postDelayed(this,60000L);}};
     handler.postDelayed(flushTask,60000L);
   }
   private synchronized void queueBleOperation(JSONObject operation){
-    if(post("/functions/v1/device-ble-recovery",operation))return;
     try{
       SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
       JSONArray q=new JSONArray(p.getString("ble_ops","[]"));q.put(operation);
       while(q.length()>300)q.remove(0);
       p.edit().putString("ble_ops",q.toString()).apply();
+      flushBleOperationsAsync();
     }catch(Exception e){Log.w(TAG,"Could not queue BLE recovery report",e);}
   }
+  private void flushLocationsAsync(){new Thread(this::flushLocations,"AnywherePC-LocationUpload").start();}
+  private void flushBleOperationsAsync(){new Thread(this::flushBleOperations,"AnywherePC-BLEUpload").start();}
   private synchronized void flushBleOperations(){
     try{
       SharedPreferences p=getSharedPreferences("anywherepc_recovery_queue",MODE_PRIVATE);
