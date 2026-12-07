@@ -173,7 +173,7 @@ export function initEduVault(client) {
   }
   async function syncConversationToCloud(item){
     if(!historyUserId || !item?.id || !item.messages?.length)return;
-    const row={id:item.id,user_id:historyUserId,item_type:"edu_ai_conversation",title:item.title||"AI Tutor conversation",content:JSON.stringify(item.messages),metadata:{conversation_id:item.id,message_count:item.messages.length,updated_at:item.updatedAt||new Date().toISOString()}};
+    const row={id:item.id,user_id:historyUserId,item_type:"edu_ai_conversation",title:item.title||"AI Tutor conversation",content:JSON.stringify(item.messages),updated_at:new Date().toISOString(),metadata:{conversation_id:item.id,message_count:item.messages.length,updated_at:item.updatedAt||new Date().toISOString()}};
     const {error}=await client.from("device_sync_items").upsert(row,{onConflict:"id"});
     if(error)status("evTutorStatus").textContent="Saved on this device; cloud history sync is temporarily unavailable.";
   }
