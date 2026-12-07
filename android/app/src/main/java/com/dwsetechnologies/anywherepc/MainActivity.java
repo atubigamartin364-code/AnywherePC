@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenCapturePlugin.class);
         registerPlugin(DeviceMonitoringPlugin.class);
         registerPlugin(DeviceLocationPlugin.class);
+        registerPlugin(DeviceRecoveryPlugin.class);
         registerPlugin(DeviceAdminPlugin.class);
         registerPlugin(StudyAlarmPlugin.class);
         registerPlugin(UsageHistoryPlugin.class);
