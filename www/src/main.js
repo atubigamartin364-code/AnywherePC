@@ -529,13 +529,62 @@ function ensureFeatureCenters() {
  window.apcRefreshFeatureDeviceSelects=fillDevices;fillDevices();loadLatest().catch(e=>status("fcLocationStatus").textContent="Feature data unavailable: "+e.message);
 }
 
+
+function openAnywherePCSettings(){document.getElementById("apcAppSettings")?.classList.add("open");}
+function openPhoneSystemSettings(){
+ if(isNativeAndroid){try{window.location.href="intent:#Intent;action=android.settings.SETTINGS;end";}catch(e){alert("Open Android Settings manually, then choose Apps > AnywherePC > Notifications and Battery.");}}
+ else {alert("Phone system settings can only be opened from the installed Android app. On your phone, open Settings > Apps > AnywherePC.");}
+}
+
 function ensureDashboardNavigation() {
   const dashboard = document.getElementById("dashboard");
   if (!dashboard || document.getElementById("apcDashboardNav")) return;
   const nav = document.createElement("nav");
   nav.id = "apcDashboardNav";
   nav.setAttribute("aria-label", "Dashboard sections");
-  nav.innerHTML = `<a href="#apcOverview">▦ Overview</a><a href="#apcFeatureCenters">⚙ Tools</a><a href="#apcStudyCenter">📚 Study & files</a><a href="#apcEduVault">🎓 EduVault</a><a href="#apcCloudPanel">☁ Cloud files</a><a href="#apcFilesPanel">⇄ File transfer</a><a href="#apcStreamPanel">▣ Screen sharing</a><a href="#anywherepcPairing">♧ Device access</a>`;
+  nav.innerHTML = `<a href="#apcOverview">Overview</a><a href="#apcFeatureCenters">Device tools</a><a href="#apcStudyCenter">Study centre</a><a href="#apcEduVault">EduVault</a><a href="#apcCloudPanel">Cloud files</a><a href="#apcFilesPanel">File transfer</a><a href="#apcStreamPanel">Screen sharing</a><a href="#anywherepcPairing">Device access</a>`;
+
+  const top = dashboard.querySelector(".topline");
+  if (top && !document.getElementById("apcGlobalSearch")) {
+    const search = document.createElement("section");
+    search.id = "apcGlobalSearch";
+    search.innerHTML = '<label for="apcSearchInput">Search AnywherePC features, device controls and settings</label><input id="apcSearchInput" type="search" placeholder="Try: battery, phone settings, notifications, lock, files, study..." autocomplete="off"><div id="apcSearchResults" aria-live="polite"></div>';
+    top.after(search);
+    const input = search.querySelector("#apcSearchInput"), results = search.querySelector("#apcSearchResults");
+    const quick = [
+      {label:"Phone system settings",terms:"phone settings android device settings",action:openPhoneSystemSettings},
+      {label:"App settings",terms:"app settings appearance notifications connection",action:openAnywherePCSettings},
+      {label:"Notification help",terms:"notifications background alerts notification permissions",action:()=>{openAnywherePCSettings();setTimeout(()=>document.getElementById("apcNotificationInfo")?.scrollIntoView({behavior:"smooth",block:"center"}),80)}}
+    ];
+    input.addEventListener("input",()=>{
+      const q=input.value.trim().toLowerCase(); results.replaceChildren();
+      if(!q){results.innerHTML='<span class="muted" style="font-size:12px">Search across the tools and open a matching section.</span>';return;}
+      const candidates=[...document.querySelectorAll("#dashboard .fc,#dashboard .panel,#dashboard [id^='apc']")];
+      const seen=new Set(); let count=0;
+      for(const node of candidates){
+        if(!node.id||seen.has(node)||node.id==="apcGlobalSearch"||node.id==="apcDashboardNav")continue;
+        const label=(node.innerText||node.textContent||"").replace(/\\s+/g," ").trim();
+        if(label.toLowerCase().includes(q)){
+          seen.add(node);const b=document.createElement("button");b.type="button";b.textContent=(label.slice(0,58)||node.id);
+          b.onclick=()=>node.scrollIntoView({behavior:"smooth",block:"start"});results.append(b);if(++count>=7)break;
+        }
+      }
+      for(const item of quick){if(item.terms.includes(q)||q.split(/\\s+/).some(w=>w.length>2&&item.terms.includes(w))){const b=document.createElement("button");b.type="button";b.textContent=item.label;b.onclick=item.action;results.append(b);}}
+      if(!results.children.length)results.textContent="No matching section found. Try a shorter keyword.";
+    });
+    results.innerHTML='<span class="muted" style="font-size:12px">Search across the tools and open a matching section.</span>';
+  }
+  if (!document.getElementById("apcAppSettings")) {
+    const modal=document.createElement("div");modal.id="apcAppSettings";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.setAttribute("aria-label","AnywherePC settings");
+    modal.innerHTML='<div class="settings-card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="eyebrow">DWSE TECHNOLOGIES</div><h2>AnywherePC settings</h2><div class="muted" style="font-size:13px">Application preferences and device shortcuts</div></div><button class="close-settings" id="apcCloseSettings" type="button">Close</button></div><div class="setting-row"><strong>Appearance</strong><p>Classic professional light interface. Cards and tools are grouped into clear sections and adapt to your screen size.</p></div><div class="setting-row"><strong>Phone system settings</strong><p>Open Android settings to review app notifications, battery restrictions and background activity permissions.</p><button id="apcOpenPhoneSettings" class="secondary" type="button">Open phone settings</button></div><div class="setting-row" id="apcNotificationInfo"><strong>Background notifications</strong><p>Device alerts currently depend on the AnywherePC monitoring service polling the cloud. If Android stops that service, commands cannot be received until it restarts. True alerts while the app is fully stopped require Firebase Cloud Messaging (FCM) push setup.</p><p>Allow AnywherePC notifications and set battery usage to Unrestricted/No restrictions where Android offers that option.</p></div><div class="setting-row"><strong>Cloud connection</strong><p>Check whether your signed-in session is valid.</p><button id="apcCheckConnection" type="button">Check connection</button><div id="apcSettingsStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div></div>';
+    document.body.append(modal);
+    modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("open")});
+    modal.querySelector("#apcCloseSettings").onclick=()=>modal.classList.remove("open");
+    modal.querySelector("#apcOpenPhoneSettings").onclick=openPhoneSystemSettings;
+    modal.querySelector("#apcCheckConnection").onclick=async()=>{const out=modal.querySelector("#apcSettingsStatus");out.textContent="Checking...";try{const {data:{session},error}=await client.auth.getSession();if(error)throw error;out.textContent=session?"Connected · signed-in session is valid.":"No active session. Sign in again."; }catch(e){out.textContent="Connection check failed: "+errorText(e)}};
+  }
+  $("settings").onclick=openAnywherePCSettings;
+
   const stats = dashboard.querySelector(".stats");
   if (stats) { stats.id = "apcOverview"; stats.before(nav); }
 }
