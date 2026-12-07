@@ -1,3 +1,5 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+const NativeStudyAlarms = registerPlugin("StudyAlarms");
 const BUCKET = "user-files";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -30,7 +32,7 @@ export function initStudyCenter(client) {
   </section>
   <section class="study-card" id="apcStudyPlanner">
     <div class="eyebrow">STUDY PLANNER · SYNCHRONISED REMINDERS</div><h3>⏰ Study & Submission Alarms</h3>
-    <p>Create a study alarm or assignment deadline. Link a saved file, then receive an in-app/browser notification when the reminder is due. Allow notifications when prompted.</p>
+    <p>Create study sessions and submission deadlines. On Android, alarms are saved to the phone and restored after reboot. On web/Windows, notifications require AnywherePC to be running.</p>
     <input id="apcReminderTitle" maxlength="100" placeholder="e.g. Submit Programming assignment">
     <label class="muted" for="apcReminderWhen">Reminder date and time</label><input id="apcReminderWhen" type="datetime-local">
     <select id="apcReminderType"><option value="study">Study session</option><option value="submission">Assignment submission</option><option value="general">General reminder</option></select>
@@ -72,20 +74,21 @@ export function initStudyCenter(client) {
     if(error)throw error;
     const list=el("apcReminderList");list.innerHTML="";
     if(!data?.length){list.innerHTML='<div class="study-empty">No study alarms or deadlines yet.</div>';return;}
+    if(Capacitor.isNativePlatform()) { for (const item of data||[]) { const m=item.metadata||{}; if(!m.completed_at && m.alarm_at && new Date(m.alarm_at).getTime()>Date.now()) { try { await NativeStudyAlarms.schedule({id:String(item.id),title:item.title,at:new Date(m.alarm_at).getTime()}); } catch(e) { el("apcReminderStatus").textContent="Native alarm setup: "+(e.message||e); } } } }
     data.forEach(item=>{
       const m=item.metadata||{},row=document.createElement("div");row.className="study-row";
       const info=document.createElement("div");info.innerHTML="<b>"+esc(item.title)+"</b><small>"+esc(m.kind||"Reminder")+" · "+esc(new Date(m.alarm_at).toLocaleString())+" · "+esc(m.repeat||"none")+(m.attached_path?" · File attached":"")+"</small>";
       const actions=document.createElement("div"),done=document.createElement("button"),del=document.createElement("button");
       done.className="secondary";done.textContent=m.completed_at?"Completed":"Complete";done.disabled=!!m.completed_at;
       del.className="danger";del.textContent="Delete";
-      done.onclick=async()=>{try{const {error}=await client.from("device_sync_items").update({metadata:{...m,completed_at:new Date().toISOString()}}).eq("id",item.id);if(error)throw error;await loadReminders();}catch(e){el("apcReminderStatus").textContent=e.message;}};
-      del.onclick=async()=>{try{const {error}=await client.from("device_sync_items").delete().eq("id",item.id);if(error)throw error;await loadReminders();}catch(e){el("apcReminderStatus").textContent=e.message;}};
+      done.onclick=async()=>{try{if(Capacitor.isNativePlatform())await NativeStudyAlarms.cancel({id:String(item.id)});const {error}=await client.from("device_sync_items").update({metadata:{...m,completed_at:new Date().toISOString()}}).eq("id",item.id);if(error)throw error;await loadReminders();}catch(e){el("apcReminderStatus").textContent=e.message;}};
+      del.onclick=async()=>{try{if(Capacitor.isNativePlatform())await NativeStudyAlarms.cancel({id:String(item.id)});const {error}=await client.from("device_sync_items").delete().eq("id",item.id);if(error)throw error;await loadReminders();}catch(e){el("apcReminderStatus").textContent=e.message;}};
       actions.append(done,del);row.append(info,actions);list.append(row);
     });
   }
 
   async function checkDueReminders() {
-    if(document.hidden || !("Notification" in window) || Notification.permission!=="granted")return;
+    if (!("Notification" in window) || Notification.permission!=="granted")return;
     try {
       const user=await userNow(),nowIso=new Date().toISOString();
       const {data,error}=await client.from("device_sync_items").select("id,title,metadata").eq("user_id",user.id).eq("item_type","study_reminder").lte("metadata->>alarm_at",nowIso).limit(20);
@@ -122,8 +125,9 @@ export function initStudyCenter(client) {
       const title=el("apcReminderTitle").value.trim(),when=el("apcReminderWhen").value,at=new Date(when);
       if(!title||!when||!Number.isFinite(at.getTime())||at.getTime()<=Date.now())throw new Error("Enter a title and a future date/time.");
       const user=await userNow(),kind=el("apcReminderType").selectedOptions[0].text,repeat=el("apcReminderRepeat").value,attached_path=el("apcReminderFile").value||null;
-      const {error}=await client.from("device_sync_items").insert({user_id:user.id,item_type:"study_reminder",title,content:null,metadata:{kind,alarm_at:at.toISOString(),repeat,attached_path,completed_at:null}});
+      const {data:created,error}=await client.from("device_sync_items").insert({user_id:user.id,item_type:"study_reminder",title,content:null,metadata:{kind,alarm_at:at.toISOString(),repeat,attached_path,completed_at:null}}).select("id").single();
       if(error)throw error;
+      if(Capacitor.isNativePlatform()) await NativeStudyAlarms.schedule({id:String(created.id),title,at:at.getTime()});
       el("apcReminderTitle").value="";el("apcReminderStatus").textContent="Reminder saved and synchronised to your account. Enable notifications on each device where you want alerts.";
       await loadReminders();
     }catch(e){el("apcReminderStatus").textContent=e.message;}finally{button.disabled=false;}
