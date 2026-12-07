@@ -87,8 +87,8 @@ export function initStudyCenter(client) {
   async function checkDueReminders() {
     if(document.hidden || !("Notification" in window) || Notification.permission!=="granted")return;
     try {
-      const user=await userNow(),now=Date.now(),from=new Date(now-65000).toISOString(),to=new Date(now+5000).toISOString();
-      const {data,error}=await client.from("device_sync_items").select("id,title,metadata").eq("user_id",user.id).eq("item_type","study_reminder").gte("metadata->>alarm_at",from).lte("metadata->>alarm_at",to).limit(20);
+      const user=await userNow(),nowIso=new Date().toISOString();
+      const {data,error}=await client.from("device_sync_items").select("id,title,metadata").eq("user_id",user.id).eq("item_type","study_reminder").lte("metadata->>alarm_at",nowIso).limit(20);
       if(error)throw error;
       for(const item of data||[]){
         const m=item.metadata||{};if(m.completed_at||m.notified_at)continue;
