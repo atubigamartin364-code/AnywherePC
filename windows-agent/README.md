@@ -48,7 +48,7 @@ The installer uses the pinned legacy dependencies in `requirements-win7.txt`, th
 
 After the first successful run, close the agent with Ctrl+C and run `install-autostart-win7.bat` to add a visible, minimized startup entry for the current Windows user. Remove `AnywherePC Agent.bat` from the user's Startup folder to disable automatic startup. The PC must be powered on, signed in and connected to the internet. Windows 7 may not receive current security updates; this compatibility path does not make it secure or guarantee Supabase connectivity on an outdated installation.
 
-On Windows 7, toast notifications and optional Activity History are not supported by this compatibility setup. Heartbeat telemetry and supported owner-approved commands (refresh, ring and lock screen) are the test scope. The PC's own heartbeat is independent of the Android phone and its Termux session.
+On Windows 7, foreground-app Activity History is available only after the user explicitly opts in at first run; it records process names and estimated foreground duration, not window titles or content. Desktop toast notifications remain disabled in this legacy setup. Heartbeat telemetry and supported owner-approved commands (refresh, ring and lock screen) are the compatibility test scope. The PC's own heartbeat is independent of the Android phone and its Termux session.
 
 ## Owner-approved Windows screen sharing (experimental)
 
