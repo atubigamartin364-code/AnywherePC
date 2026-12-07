@@ -58,6 +58,17 @@ export function initActivityCentre(client) {
       #apcActivityCentre .ac-muted{color:#63758b;font-size:12px;line-height:1.5}
       #apcActivityCentre button{min-height:40px}
       @media(max-width:700px){#apcActivityCentre .ac-groups{grid-template-columns:1fr}#apcActivityCentre{padding:15px!important}#apcActivityCentre .ac-event{align-items:flex-start;flex-direction:column}}
+      /* Sapphire Activity Centre: keep every nested surface dark and readable. */
+      #apcActivityCentre{background:linear-gradient(145deg,#103e68,#092846)!important;color:#eaf5ff!important;border:1px solid #285579!important}
+      #apcActivityCentre .ac-group{background:linear-gradient(145deg,#123f67,#092846)!important;border:1px solid #285579!important;color:#eaf5ff}
+      #apcActivityCentre .ac-group h3{color:#edf7ff!important}
+      #apcActivityCentre .ac-choice{border-top-color:#285579!important}
+      #apcActivityCentre .ac-choice small,#apcActivityCentre .ac-muted{color:#b3cce2!important}
+      #apcActivityCentre .ac-badge{background:#123b5d!important;color:#c7e5fa!important}
+      #apcActivityCentre .ac-badge.ready{background:#123f39!important;color:#8ce0ba!important}
+      #apcActivityCentre select{background:#061d34!important;color:#f2f8ff!important;border-color:#39729b!important}
+      #apcActivityCentre .ac-event{background:#0b2b49!important;color:#eaf5ff!important;border-color:#285579!important}
+      #apcActivityCentre hr{border-top-color:#285579!important}
     </style>
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
       <div><div style="font-size:11px;font-weight:800;letter-spacing:.14em;color:#087f72;text-transform:uppercase">Activity & Continuity</div><h2 style="margin:6px 0;font-size:23px">Activity Centre</h2><p class="ac-muted">Activities are grouped by purpose. Each device has its own consent settings; every optional category starts OFF.</p></div>
@@ -166,9 +177,9 @@ export function initActivityCentre(client) {
     if(["app_usage","device_health","connection_events"].some(x=>enabled.has(x))){
       requests.push(client.from("device_activity_events").select("id,category,event_type,app_name,app_package,resource_title,started_at,ended_at,duration_ms,source,metadata").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("started_at",{ascending:false}).limit(100).then(r=>({kind:"events",...r})));
     }
-    if(enabled.has("app_usage")){
-      requests.push(client.from("device_sync_items").select("title,metadata,created_at").eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(7).then(r=>({kind:"windows",...r})));
-    }
+    // Activity summaries were captured only after a separate explicit opt-in.
+    // Read them account-wide because older Android summaries were saved without device_id.
+    requests.push(client.from("device_sync_items").select("title,metadata,created_at,device_id").eq("user_id",user.id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(14).then(r=>({kind:"saved_summaries",...r})));
     if(enabled.has("continue_anywhere")){
       requests.push(client.from("device_handoffs").select("title,handoff_type,status,created_at,expires_at").eq("user_id",user.id).or("source_device_id.eq."+id+",target_device_id.eq."+id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"handoffs",...r})));
     }
@@ -190,10 +201,11 @@ export function initActivityCentre(client) {
           const label=item.app_name||item.resource_title||String(item.event_type||"Activity").replaceAll("_"," ");
           const detail=[item.category.replaceAll("_"," "),stamp(item.started_at),item.duration_ms?fmtDuration(item.duration_ms):"",item.source||"device"].filter(Boolean).join(" · ");
           rows.push({time:new Date(item.started_at||item.created_at||0).getTime(),html:`<div class="ac-event"><div><b>${esc(label)}</b><div class="ac-muted">${esc(detail)}</div></div><span class="ac-badge">${esc(item.category.replaceAll("_"," "))}</span></div>`});
-        }else if(result.kind==="windows"){
+        }else if(result.kind==="saved_summaries"){
+          if(item.metadata?.consent!==true) return;
           const apps=Array.isArray(item.metadata?.apps)?item.metadata.apps:[];
           const detail=apps.slice(0,6).map(app=>esc(app.app||"Application")+" · "+fmtDuration(app.foreground_ms)).join("<br>");
-          rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · 7-day summary</div><div class="ac-muted">${detail||"No application detail saved."}</div></div><span class="ac-badge">Windows summary</span></div>`});
+          rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Windows activity summary")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${apps.length} application(s) · consented summary</div><div class="ac-muted">${detail||"No application detail saved."}</div></div><span class="ac-badge">Windows summary</span></div>`});
         }else if(result.kind==="handoffs"){
           rows.push({time:new Date(item.created_at).getTime(),html:`<div class="ac-event"><div><b>${esc(item.title||"Saved handoff")}</b><div class="ac-muted">${esc(stamp(item.created_at))} · ${esc(item.handoff_type||"handoff")} · ${esc(item.status||"saved")}</div></div><span class="ac-badge">Continue Anywhere</span></div>`});
         }else if(result.kind==="locations"){
