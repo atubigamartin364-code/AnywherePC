@@ -66,7 +66,7 @@ public class DeviceAdminActionActivity extends Activity {
                     dpm.wipeData(0);
                     new Thread(() -> acknowledge("completed"), "AnywherePC-Wipe-Accepted").start();
                     Toast.makeText(this, "Android accepted the wipe request.", Toast.LENGTH_LONG).show();
-                } catch (SecurityException | IllegalStateException error) {
+                } catch (Exception error) {
                     new Thread(() -> acknowledge("failed"), "AnywherePC-Wipe-Failed").start();
                     new AlertDialog.Builder(this)
                         .setTitle("Wipe not permitted")
@@ -104,7 +104,8 @@ public class DeviceAdminActionActivity extends Activity {
             try (OutputStream out = connection.getOutputStream()) {
                 out.write(bytes);
             }
-            return connection.getResponseCode() >= 200 && connection.getResponseCode() < 300;
+            int code = connection.getResponseCode();
+            return code >= 200 && code < 300;
         } catch (Exception error) {
             return false;
         } finally {
