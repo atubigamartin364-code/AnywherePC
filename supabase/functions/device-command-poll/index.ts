@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-device-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -12,9 +12,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
   try {
+    // Device agents use a dedicated header so API gateways do not mistake the
+    // opaque per-device credential for a Supabase user JWT.
+    const tokenHeader = req.headers.get("x-device-token") || "";
     const auth = req.headers.get("Authorization") || "";
-    if (!auth.startsWith("Bearer ")) return respond({ error: "Device token required" }, 401);
-    const token = auth.slice(7);
+    const token = tokenHeader || (auth.startsWith("Bearer ") ? auth.slice(7) : "");
+    if (!token) return respond({ error: "Device token required" }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const secret = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("ANYWHEREPC_SECRET_KEY"));
     if (!url || !secret) return respond({ error: "Server configuration missing" }, 500);
