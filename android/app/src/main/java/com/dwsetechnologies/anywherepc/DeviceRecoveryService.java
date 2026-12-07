@@ -189,7 +189,7 @@ public class DeviceRecoveryService extends Service {
       JSONArray remaining=new JSONArray();
       for(int i=0;i<q.length();i++){
         JSONObject item=q.getJSONObject(i);
-        JSONObject payload=new JSONObject(item.toString());payload.remove("captured_at");
+        JSONObject payload=new JSONObject(item.toString());
         if(!post("/functions/v1/device-location-report",payload))remaining.put(item);
       }
       p.edit().putString("locations",remaining.toString()).apply();
