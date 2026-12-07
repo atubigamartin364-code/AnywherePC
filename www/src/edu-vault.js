@@ -257,8 +257,8 @@ export function initEduVault(client) {
     const question=status("evQuestion").value.trim();if(!question)return;
     const button=status("evAsk");button.disabled=true;status("evTutorStatus").textContent="Thinking...";
     if(!activeConversationId)activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()));
-    const context=[["Country","evTutorCountry"],["University","evTutorUniversity"],["Programme","evTutorProgramme"],["Level","evTutorLevel"],["Course","evTutorCourse"],["Academic year","evTutorYear"]].map(([label,id])=>[label,status(id)?.value?.trim()]).filter(([,value])=>value).map(([label,value])=>label+": "+value).join("\\n");
-    const contextualQuestion=(context?"Academic context:\\n"+context+"\\n\\n":"")+question;
+    const context=[["Country","evTutorCountry"],["University","evTutorUniversity"],["Programme","evTutorProgramme"],["Level","evTutorLevel"],["Course","evTutorCourse"],["Academic year","evTutorYear"]].map(([label,id])=>[label,status(id)?.value?.trim()]).filter(([,value])=>value).map(([label,value])=>label+": "+value).join("\n");
+    const contextualQuestion=(context?"Academic context:\n"+context+"\n\n":"")+question;
     addChat("user",question);chat.push({role:"user",content:contextualQuestion});status("evQuestion").value="";persistConversation();
     try{
       await userNow();
