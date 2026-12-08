@@ -424,15 +424,36 @@ public class DeviceMonitoringService extends Service {
 
     /** Measures only this AnywherePC process; never labels it as whole-device CPU. */
     private Integer readAppCpuUsagePercent() {
-        long cpuStart = android.os.Process.getElapsedCpuTime();
+        // Prefer aggregate CPU time for the complete AnywherePC process. Some
+        // Android 15 vendor builds return an unavailable value for this API;
+        // in that case fall back to the heartbeat worker thread's CPU clock.
+        long processCpuStart = android.os.Process.getElapsedCpuTime();
+        long threadCpuStart = android.os.Debug.threadCpuTimeNanos();
         long wallStart = SystemClock.elapsedRealtime();
-        try { Thread.sleep(300L); }
+        try { Thread.sleep(500L); }
         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return null; }
+
         long wallDelta = SystemClock.elapsedRealtime() - wallStart;
-        long cpuDelta = android.os.Process.getElapsedCpuTime() - cpuStart;
+        long processCpuDelta = android.os.Process.getElapsedCpuTime() - processCpuStart;
+        long threadCpuDelta = android.os.Debug.threadCpuTimeNanos() - threadCpuStart;
         int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
-        if (wallDelta <= 0L || cpuDelta < 0L) return null;
-        return Math.max(0, Math.min(100, Math.round(100f * cpuDelta / (wallDelta * cores))));
+        if (wallDelta <= 0L) return null;
+
+        long cpuDeltaMs;
+        if (processCpuDelta > 0L) {
+            cpuDeltaMs = processCpuDelta;
+        } else if (threadCpuDelta >= 0L) {
+            // This is a conservative fallback (heartbeat thread only), not a
+            // fabricated whole-device CPU reading.
+            cpuDeltaMs = threadCpuDelta / 1_000_000L;
+        } else if (processCpuDelta == 0L) {
+            cpuDeltaMs = 0L;
+        } else {
+            return null;
+        }
+
+        return Math.max(0, Math.min(100,
+            Math.round(100f * cpuDeltaMs / (wallDelta * cores))));
     }
 
     private long[] readCpuCounters() {
