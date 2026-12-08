@@ -54,7 +54,7 @@ $("reportForm").addEventListener("submit",async e=>{
  try{
   const form=new FormData(e.currentTarget),body=Object.fromEntries(form.entries());
   body.owner_attestation=$("ownerAttestation").checked;body.contact_consent=$("contactConsent").checked;body.device_registered=$("deviceRegistered").checked;
-  const response=await fetch(functionUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const response=await fetch(functionUrl,{method:"POST",headers:{"Content-Type":"application/json","apikey":key},body:JSON.stringify(body)});
   const result=await response.json();if(!response.ok)throw new Error(result.error||"Report submission failed.");
   $("reportResult").classList.remove("hidden");$("caseNumber").textContent=result.case_number;$("reportForm").reset();set("reportStatus",result.message||"Report received.");
  }catch(err){set("reportStatus","Submission failed: "+err.message);}
@@ -62,14 +62,14 @@ $("reportForm").addEventListener("submit",async e=>{
 });
 async function loadAdminCases(){
  const {data:{session}}=await client.auth.getSession();if(!session)throw new Error("Sign in first.");
- const response=await fetch(functionUrl,{headers:{Authorization:"Bearer "+session.access_token}});
+ const response=await fetch(functionUrl,{headers:{Authorization:"Bearer "+session.access_token,apikey:key}});
  const result=await response.json();if(!response.ok)throw new Error(result.error||"Admin access denied.");
  const cases=result.cases||[];set("adminIdentity","Administrator: "+(result.admin||"verified"));
  $("adminCases").innerHTML=cases.length?cases.map(c=>'<article class="case"><div class="casehead"><div><b>'+esc(c.case_number)+'</b><div class="muted">'+esc(c.device_make+" "+c.device_model)+" · "+esc(c.country+", "+c.incident_city)+'</div></div><span class="badge">'+esc(c.status)+'</span></div><p><b>Reporter:</b> '+esc(c.reporter_name)+' · '+esc(c.reporter_email||c.reporter_phone||"No contact provided")+'</p><p><b>Incident:</b> '+esc(c.incident_at||"Date not supplied")+' · '+esc(c.incident_area||"Area not supplied")+'</p><p><b>Last known location:</b> '+esc(c.last_known_location||"Not supplied")+'</p><p>'+esc(c.description)+'</p><details><summary>Private device identifiers and case details</summary><p>IMEI: '+esc(c.device_imei||"Not supplied")+'<br>Serial: '+esc(c.device_serial||"Not supplied")+'<br>Phone number: '+esc(c.device_phone_number||"Not supplied")+'<br>Colour: '+esc(c.device_color||"Not supplied")+'<br>Registered in AnywherePC: '+(c.device_registered?"Yes":"No")+'</p></details><label>Admin notes<textarea data-note="'+esc(c.id)+'" rows="2">'+esc(c.admin_notes||"")+'</textarea></label><div class="caseactions"><select data-status="'+esc(c.id)+'"><option value="under_review">Under review</option><option value="accepted">Accept case</option><option value="declined">Decline case</option><option value="more_information">Request more information</option><option value="recovery_in_progress">Recovery in progress</option><option value="recovered">Recovered</option><option value="closed">Close case</option></select><button data-save="'+esc(c.id)+'">Save decision</button></div></article>').join(""):'<p class="muted">No recovery reports have been submitted.</p>';
  $("adminCases").querySelectorAll("[data-status]").forEach(el=>{const item=cases.find(x=>x.id===el.dataset.status);el.value=item?.status==="submitted"?"under_review":item?.status||"under_review";});
  $("adminCases").querySelectorAll("[data-save]").forEach(button=>button.onclick=async()=>{
   button.disabled=true;try{const id=button.dataset.save;const {data:{session}}=await client.auth.getSession();const status=$("adminCases").querySelector('[data-status="'+id+'"]').value;const note=$("adminCases").querySelector('[data-note="'+id+'"]').value;
-  const response=await fetch(functionUrl,{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({id,status,admin_notes:note})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Update failed.");set("adminStatus",result.case.case_number+" updated to "+result.case.status+".");await loadAdminCases();
+  const response=await fetch(functionUrl,{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:key},body:JSON.stringify({id,status,admin_notes:note})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Update failed.");set("adminStatus",result.case.case_number+" updated to "+result.case.status+".");await loadAdminCases();
   }catch(err){set("adminStatus",err.message);}finally{button.disabled=false;}
  });
 }
