@@ -945,7 +945,12 @@ async function signUp() {
  setError("authError",""); $("signupBtn").disabled = true;
  try {
   if (!client) throw new Error("Authentication is not configured.");
-  const {data,error} = await client.auth.signUp({email:$("email").value.trim(),password:$("password").value});
+  const {data:{session},error:sessionError} = await client.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (session) { startDashboard(); setError("authError","You are already signed in. Your existing account will be reused; no new account is needed."); return; }
+  const email = $("email").value.trim();
+  if (!email) throw new Error("Enter an email address. If you already have an AnywherePC account, choose Sign in or Continue with Google instead of Create account.");
+  const {data,error} = await client.auth.signUp({email,password:$("password").value});
   if (error) throw error;
   setError("authError",data.session ? "Account created. You can now sign in." : "Account created. Check your email for a confirmation link, then return here to sign in.");
   setAuthMode("login");
