@@ -546,7 +546,30 @@ Please try one of these:
     }
     finally{button.disabled=false;}
   };
-  status("evQuestion").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!status("evAsk").disabled)status("evAsk").click();}});
+  const submitTutorFromKeyboard = event => {
+    const isEnter = event.key === "Enter" || event.keyCode === 13 || event.which === 13;
+    if (!isEnter || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const send = status("evAsk");
+    if (send && !send.disabled && status("evQuestion").value.trim()) send.click();
+  };
+  status("evQuestion").addEventListener("keydown", submitTutorFromKeyboard);
+  status("evQuestion").addEventListener("keyup", event => {
+    if ((event.key === "Enter" || event.keyCode === 13) && !event.shiftKey) {
+      // Some Android IMEs deliver the action on keyup instead of keydown.
+      const send = status("evAsk");
+      if (send && !send.disabled && status("evQuestion").value.trim()) submitTutorFromKeyboard(event);
+    }
+  });
+  status("evQuestion").addEventListener("beforeinput", event => {
+    // Android WebView keyboards may emit insertLineBreak without a normal Enter key.
+    if (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") {
+      event.preventDefault();
+      const send = status("evAsk");
+      if (send && !send.disabled && status("evQuestion").value.trim()) send.click();
+    }
+  });
   status("evClearChat").onclick=startNewConversation;
   loadConversationHistory().catch(e=>{status("evTutorStatus").textContent="Could not load saved chat history: "+e.message;});
 
