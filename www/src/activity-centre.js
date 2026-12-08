@@ -1,6 +1,8 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 const NativeUsageHistory = registerPlugin("UsageHistory");
+const NativeNotificationHistory = registerPlugin("NotificationHistory");
+const NativeMediaAccess = registerPlugin("MediaAccess");
 const groups = [
   {title:"Apps & productivity",description:"How apps are used and supported work is resumed.",items:[
     ["app_usage","App timeline","Foreground app names and open/close times. No app contents."],
@@ -26,7 +28,7 @@ const groups = [
     ["location_history","Location history","Separate location permission, sharing controls and recovery service."]
   ]}
 ];
-const implemented = new Set(["app_usage","screen_time","continue_anywhere","account_security","device_health","connection_events","screen_sessions","location_history"]);
+const implemented = new Set(["app_usage","screen_time","continue_anywhere","account_security","notification_activity","file_activity","media_activity","device_health","connection_events","screen_sessions","location_history"]);
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDuration = ms => {
   const minutes=Math.max(0,Math.round(Number(ms||0)/60000));
@@ -77,11 +79,11 @@ export function initActivityCentre(client) {
     <div class="ac-row"><label for="acDevice"><b>Device</b></label><select id="acDevice"></select><button id="acRefresh" class="secondary">Refresh activity</button></div>
     <div id="acGroups" class="ac-groups"></div>
     <div class="ac-row"><button id="acSave">Save selections</button><button id="acPause" class="secondary">Pause all</button><button id="acDelete" class="danger">Delete recent activity history</button></div>
-    <p class="ac-muted">Available now: Android App Timeline and current daily Screen Time (requires Android Usage Access); Windows foreground-app summaries (requires the Windows agent consent prompt and app-usage preference); security events; opt-in device-health threshold alerts and reconnection events from heartbeats; screen-session records; and owner-enabled location history. Browser history, call logs, notification-content sync and automatic file/media monitoring remain unavailable.</p>
+    <p class="ac-muted">Available now: Android App Timeline and current daily Screen Time (requires Android Usage Access); Windows foreground-app summaries (requires the Windows agent consent prompt and app-usage preference); security events; opt-in device-health threshold alerts and reconnection events from heartbeats; screen-session records; and owner-enabled location history. Browser history and call history remain unavailable. Notifications record app and event-time metadata only. Files and photos/videos are recorded only after you select them in Android’s system picker; file contents are not uploaded by this activity feature.</p>
     <hr style="border:0;border-top:1px solid #e1e8f0;margin:20px 0">
     <h3 style="font-size:16px;margin:0 0 6px">Recent activity</h3>
     <p class="ac-muted">The timeline combines supported activity records across devices. It never reads private messages, passwords, keystrokes or screen contents.</p>
-    <div class="ac-row"><button id="acGrant" class="secondary">Grant / check Usage Access</button><span id="acPermission" class="ac-muted">Checking permission…</span></div>
+    <div class="ac-row"><button id="acGrant" class="secondary">Grant / check Usage Access</button><button id="acNotificationAccess" class="secondary">Enable notification metadata</button><button id="acSyncNotifications" class="secondary">Sync notification metadata</button><button id="acPickFiles" class="secondary">Select files</button><button id="acPickMedia" class="secondary">Select photos / videos</button><span id="acPermission" class="ac-muted">Checking permission…</span></div>
     <div id="acUsageSummary" class="ac-timeline"></div>
     <div id="acTimeline" class="ac-timeline"><div class="ac-muted">Select a device and refresh.</div></div>
     <hr style="border:0;border-top:1px solid #285579;margin:20px 0">
@@ -140,6 +142,29 @@ export function initActivityCentre(client) {
     if(selected.has("app_usage")||selected.has("screen_time"))await collectUsage();
     else await renderTimeline();
     await renderWorkspaceHistory();
+  };
+  const recordSelectedActivity=async({category,eventType,title="",timestamp=Date.now(),source,metadata={}})=>{
+    const user=await getUser(),deviceId=el("acDevice").value;if(!deviceId)throw new Error("Select a device first.");
+    const {data:prefs,error:pErr}=await client.from("device_activity_preferences").select("enabled").eq("user_id",user.id).eq("device_id",deviceId).eq("category",category).maybeSingle();
+    if(pErr)throw pErr;if(!prefs?.enabled)throw new Error("Enable this activity category and save your selections first.");
+    const when=Number(timestamp)||Date.now();
+    const row={user_id:user.id,device_id:deviceId,category,event_type:eventType,resource_title:String(title||"").slice(0,180)||null,started_at:new Date(when).toISOString(),source,idempotency_key:[category,eventType,title,when].join("|").slice(0,240),metadata:{...metadata,consent_version:2},created_at:new Date().toISOString()};
+    const {error}=await client.from("device_activity_events").upsert(row,{onConflict:"user_id,device_id,idempotency_key",ignoreDuplicates:true});if(error)throw error;
+  };
+  const syncNotificationMetadata=async()=>{
+    if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android")throw new Error("Use the AnywherePC Android app.");
+    const status=await NativeNotificationHistory.permissionStatus();
+    if(!status.granted)throw new Error("Enable AnywherePC in Android Settings → Notification Access, then return and sync.");
+    const result=await NativeNotificationHistory.getEvents(),events=(result.events||[]).slice(-250);
+    for(const event of events)await recordSelectedActivity({category:"notification_activity",eventType:"notification_"+String(event.event_type||"event"),timestamp:event.event_time,source:"android_notification_listener_metadata",metadata:{app_package:event.package_name||"",notification_key_hash:event.notification_key_hash||"",content_captured:false}});
+    setStatus("Synced "+events.length+" notification metadata events. Notification content was not collected.");await renderTimeline();
+  };
+  const pickActivityFiles=async(mediaOnly)=>{
+    if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android")throw new Error("Use the AnywherePC Android app.");
+    const result=mediaOnly?await NativeMediaAccess.pickPhotosAndVideos():await NativeMediaAccess.pickFiles();if(result.cancelled)return;
+    const files=result.files||[],category=mediaOnly?"media_activity":"file_activity";
+    for(const file of files)await recordSelectedActivity({category,eventType:mediaOnly?"media_selected":"file_selected",title:file.name||"User-selected item",source:"android_system_document_picker",metadata:{mime_type:file.mime_type||null,size_bytes:Number(file.size_bytes||0),user_selected:true,file_content_uploaded:false,uri_saved:false}});
+    setStatus("Recorded "+files.length+" user-selected "+(mediaOnly?"photo/video":"file")+" item(s). No file contents were uploaded.");await renderTimeline();
   };
   const syncAndroidUsage=async(user,id)=>{
     const {data:prefs,error:pErr}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
@@ -336,6 +361,10 @@ export function initActivityCentre(client) {
     }catch(e){setStatus("Delete failed: "+e.message);}finally{el("acDelete").disabled=false;}
   };
   el("acRefresh").onclick=async()=>{el("acRefresh").disabled=true;try{await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity refresh failed: "+e.message);}finally{el("acRefresh").disabled=false;}};
+  el("acNotificationAccess").onclick=async()=>{try{if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android")throw new Error("Open AnywherePC on Android.");const p=await NativeNotificationHistory.permissionStatus();if(!p.granted)await NativeNotificationHistory.requestAccess();else el("acPermission").textContent="Notification metadata access is already enabled."; }catch(e){setStatus(e.message);}};
+  el("acSyncNotifications").onclick=async()=>{try{await syncNotificationMetadata();}catch(e){setStatus("Notification sync: "+e.message);}};
+  el("acPickFiles").onclick=async()=>{try{await pickActivityFiles(false);}catch(e){setStatus("File selection: "+e.message);}};
+  el("acPickMedia").onclick=async()=>{try{await pickActivityFiles(true);}catch(e){setStatus("Media selection: "+e.message);}};
   el("acGrant").onclick=async()=>{try{if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android")throw new Error("Open AnywherePC on Android.");const p=await NativeUsageHistory.permissionStatus();if(!p.granted)await NativeUsageHistory.requestAccess();else el("acPermission").textContent="Usage Access is already granted."; }catch(e){el("acPermission").textContent=e.message;}};
   el("acDevice").onchange=async()=>{try{await loadPreferences();await collectUsage();}catch(e){setStatus(e.message);}};
   (async()=>{try{const {data:plan,error:planError}=await client.rpc("get_effective_subscription");if(planError)throw planError;const n=Number(plan?.entitlements?.device_health_history_days??7);retentionDays=Number.isFinite(n)?Math.max(-1,n):7;await deviceList();await loadPreferences();await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity Centre setup: "+e.message);}})();
