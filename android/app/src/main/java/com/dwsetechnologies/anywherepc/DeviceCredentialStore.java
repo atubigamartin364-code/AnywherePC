@@ -61,7 +61,24 @@ final class DeviceCredentialStore {
     static String getInstallationId(Context context) {
         SharedPreferences prefs = context.getSharedPreferences("anywherepc_installation", Context.MODE_PRIVATE);
         String id = prefs.getString("installation_id", null);
-        if (id == null) { id = java.util.UUID.randomUUID().toString(); prefs.edit().putString("installation_id", id).commit(); }
+        if (id == null || id.trim().isEmpty()) {
+            // Android ID is app-scoped on modern Android and survives ordinary
+            // app reinstalls for the same signing key/device/user. Convert it
+            // to an opaque UUID; never upload or persist the raw Android ID.
+            String androidId = android.provider.Settings.Secure.getString(
+                context.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+            if (androidId != null && !androidId.trim().isEmpty()
+                    && !"9774d56d682e549c".equalsIgnoreCase(androidId)) {
+                id = java.util.UUID.nameUUIDFromBytes(
+                    ("com.dwsetechnologies.anywherepc:" + androidId)
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+            } else {
+                id = java.util.UUID.randomUUID().toString();
+            }
+            if (!prefs.edit().putString("installation_id", id).commit()) {
+                throw new IllegalStateException("Could not save this installation identity.");
+            }
+        }
         return id;
     }
 
