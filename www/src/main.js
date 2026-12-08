@@ -7,6 +7,7 @@ import { initAITSupport } from "./ai-it-assistant.js";
 import { initSupportCenter } from "./support-center.js";
 import { initActivityCentre } from "./activity-centre.js";
 import { initDocumentTools } from "./document-tools.js";
+import { initUpdateCenter } from "./update-center.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const NativeLocation = registerPlugin("DeviceLocation");
@@ -16,6 +17,7 @@ const NativeMonitoring = registerPlugin("DeviceMonitoring");
 const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 
 const $ = (id) => document.getElementById(id);
+initUpdateCenter();
 let client = null, devices = [], selectedId = null, refreshTimer = null;
 let featureModulesStarted = false;
 let nativeMonitoringSetup = false;
