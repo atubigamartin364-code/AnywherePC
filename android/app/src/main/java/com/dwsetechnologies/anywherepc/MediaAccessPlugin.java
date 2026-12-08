@@ -1,12 +1,14 @@
 package com.dwsetechnologies.anywherepc;
 
 import android.app.Activity;
+import androidx.activity.result.ActivityResult;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.ActivityCallback;
 
 /**
  * User-mediated media/file selection. Android's system picker grants access
