@@ -96,8 +96,17 @@ public class DeviceMonitoringService extends Service {
                         if (!pollingCommands) {
                             pollingCommands = true;
                             new Thread(() -> {
-                                try { pollCommands(credentials); }
-                                finally { pollingCommands = false; }
+                                try {
+                                    // Load the latest encrypted token for every poll. The dashboard
+                                    // can rotate a device token while this foreground service remains
+                                    // alive; capturing the startup JSON here would leave command
+                                    // polling on a revoked token even though heartbeats use the new one.
+                                    JSONObject latestCredentials = DeviceCredentialStore.load(DeviceMonitoringService.this);
+                                    if (latestCredentials != null) pollCommands(latestCredentials);
+                                    else Log.w(TAG, "Command poll skipped: encrypted device credentials are unavailable.");
+                                } catch (Exception pollError) {
+                                    Log.w(TAG, "Command poll failed; it will retry on the next interval.", pollError);
+                                } finally { pollingCommands = false; }
                             }, "AnywherePC-CommandPoll").start();
                         }
                         // Command checks run once per minute to reduce background wakeups and radio use.
