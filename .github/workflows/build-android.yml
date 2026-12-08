@@ -130,9 +130,56 @@ jobs:
       - name: Check Windows agent syntax
         run: python -m py_compile windows-agent/anywherepc_windows_agent.py
 
-      - name: Run Android lint and compile debug APK plus release bundle
+      - name: Configure production release signing
+        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.ANYWHEREPC_RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANYWHEREPC_RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in RELEASE_KEYSTORE_B64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret for $name."
+              exit 1
+            fi
+          done
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > android/app/anywherepc-release-key.jks
+          test -s android/app/anywherepc-release-key.jks
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/build.gradle")
+          text = path.read_text()
+          if "signingConfigs" in text and "signingConfigs.release" in text:
+              raise SystemExit("Release signing configuration already exists; refusing to duplicate it.")
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file("anywherepc-release-key.jks")
+                      storePassword System.getenv("RELEASE_STORE_PASSWORD")
+                      keyAlias System.getenv("RELEASE_KEY_ALIAS")
+                      keyPassword System.getenv("RELEASE_KEY_PASSWORD")
+                  }
+              }
+
+          """
+          if "buildTypes {" not in text:
+              raise SystemExit("Could not find buildTypes block in generated Android Gradle file.")
+          text = text.replace("    buildTypes {", signing + "    buildTypes {", 1)
+          pattern = r"(buildTypes\s*\{\s*release\s*\{)"
+          text, count = re.subn(pattern, r"\1\n            signingConfig signingConfigs.release", text, count=1)
+          if count != 1:
+              raise SystemExit("Could not attach release signing configuration.")
+          path.write_text(text)
+          PY
+          keytool -list -keystore android/app/anywherepc-release-key.jks -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
+          echo "Production release signing configured."
+
+      - name: Run Android lint and compile debug APK plus signed release APK and bundle
         working-directory: android
-        run: ./gradlew --no-daemon lintDebug assembleDebug bundleRelease
+        run: ./gradlew --no-daemon lintDebug assembleDebug assembleRelease bundleRelease
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -140,6 +187,7 @@ jobs:
           name: AnywherePC-Android-Build-${{ github.sha }}
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
