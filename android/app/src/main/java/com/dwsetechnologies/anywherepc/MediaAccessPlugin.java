@@ -65,7 +65,7 @@ public final class MediaAccessPlugin extends Plugin {
         try {
             int flags = source.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
-                try { getContext().getContentResolver().takePersistableUriPermission(uri, flags); }
+                try { getContext().getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
                 catch (SecurityException ignored) { /* Some providers grant transient access only. */ }
             }
             String name = null;
