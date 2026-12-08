@@ -424,31 +424,42 @@ public class DeviceMonitoringService extends Service {
 
     /** Measures only this AnywherePC process; never labels it as whole-device CPU. */
     private Integer readAppCpuUsagePercent() {
-        // Prefer aggregate CPU time for the complete AnywherePC process. Some
-        // Android 15 vendor builds return an unavailable value for this API;
-        // in that case fall back to the heartbeat worker thread's CPU clock.
-        long processCpuStart = android.os.Process.getElapsedCpuTime();
-        long threadCpuStart = android.os.Debug.threadCpuTimeNanos();
+        // Android 15 vendor builds can disable one or more CPU clocks. Try
+        // process-wide time first, then two independent current-thread clocks.
+        long processStart = android.os.Process.getElapsedCpuTime();
+        long debugThreadStart = android.os.Debug.threadCpuTimeNanos();
+        long systemThreadStart = SystemClock.currentThreadTimeMillis();
         long wallStart = SystemClock.elapsedRealtime();
-        try { Thread.sleep(500L); }
-        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return null; }
+        try { Thread.sleep(750L); }
+        catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
 
         long wallDelta = SystemClock.elapsedRealtime() - wallStart;
-        long processCpuDelta = android.os.Process.getElapsedCpuTime() - processCpuStart;
-        long threadCpuDelta = android.os.Debug.threadCpuTimeNanos() - threadCpuStart;
+        long processDelta = android.os.Process.getElapsedCpuTime() - processStart;
+        long debugThreadEnd = android.os.Debug.threadCpuTimeNanos();
+        long debugThreadDelta = debugThreadEnd >= 0L && debugThreadStart >= 0L
+            ? debugThreadEnd - debugThreadStart : -1L;
+        long systemThreadEnd = SystemClock.currentThreadTimeMillis();
+        long systemThreadDelta = systemThreadEnd >= 0L && systemThreadStart >= 0L
+            ? systemThreadEnd - systemThreadStart : -1L;
         int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
         if (wallDelta <= 0L) return null;
 
+        // A zero process delta can be a valid idle sample, but use a thread
+        // clock when process time is unavailable or does not advance.
         long cpuDeltaMs;
-        if (processCpuDelta > 0L) {
-            cpuDeltaMs = processCpuDelta;
-        } else if (threadCpuDelta >= 0L) {
-            // This is a conservative fallback (heartbeat thread only), not a
-            // fabricated whole-device CPU reading.
-            cpuDeltaMs = threadCpuDelta / 1_000_000L;
-        } else if (processCpuDelta == 0L) {
+        if (processDelta > 0L) {
+            cpuDeltaMs = processDelta;
+        } else if (debugThreadDelta >= 0L) {
+            cpuDeltaMs = debugThreadDelta / 1_000_000L;
+        } else if (systemThreadDelta >= 0L) {
+            cpuDeltaMs = systemThreadDelta;
+        } else if (processStart >= 0L && processDelta == 0L) {
             cpuDeltaMs = 0L;
         } else {
+            Log.w(TAG, "Android did not expose a usable CPU clock for this process.");
             return null;
         }
 
