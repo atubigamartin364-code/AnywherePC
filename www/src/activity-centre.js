@@ -26,7 +26,7 @@ const groups = [
     ["location_history","Location history","Separate location permission, sharing controls and recovery service."]
   ]}
 ];
-const implemented = new Set(["app_usage","screen_time","continue_anywhere","account_security","device_health","connection_events","screen_sessions","location_history"]);
+const implemented = new Set(["app_usage","screen_time","continue_anywhere","account_security","screen_sessions","location_history"]);
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDuration = ms => {
   const minutes=Math.max(0,Math.round(Number(ms||0)/60000));
@@ -84,6 +84,12 @@ export function initActivityCentre(client) {
     <div class="ac-row"><button id="acGrant" class="secondary">Grant / check Usage Access</button><span id="acPermission" class="ac-muted">Checking permission…</span></div>
     <div id="acUsageSummary" class="ac-timeline"></div>
     <div id="acTimeline" class="ac-timeline"><div class="ac-muted">Select a device and refresh.</div></div>
+    <hr style="border:0;border-top:1px solid #285579;margin:20px 0">
+    <h3 style="font-size:16px;margin:0 0 6px">Workspace history &amp; Continue Anywhere</h3>
+    <p class="ac-muted">When Continue Anywhere is enabled, AnywherePC saves supported page visits and links. You can also save a place manually. Saved AI chats and cloud-file records can be reopened here. This is not a full phone activity recorder.</p>
+    <div class="ac-row"><input id="acSaveTitle" type="text" maxlength="180" placeholder="Name this place or work" aria-label="Saved item title"><select id="acSaveKind" aria-label="Saved item type"><option value="page">Page</option><option value="app">App</option><option value="link">Link</option><option value="note">Note</option></select><input id="acSaveTarget" type="text" maxlength="3000" placeholder="Page URL, app link or destination" aria-label="Saved destination"><button id="acSavePlace" type="button">Save place</button><span id="acSaveStatus" class="ac-muted" role="status"></span></div>
+    <div class="ac-row"><input id="acHistorySearch" type="search" placeholder="Search saved work, links and chats" aria-label="Search workspace history"><select id="acHistoryFilter" aria-label="Filter workspace history"><option value="">All saved work</option><option value="page">Pages</option><option value="app">Apps</option><option value="link">Links</option><option value="note">Notes</option><option value="file">Files</option><option value="chat">AI chats</option></select><button id="acHistoryRefresh" class="secondary" type="button">Refresh saved work</button></div>
+    <div id="acHistoryList" class="ac-timeline"><div class="ac-muted">Loading saved work…</div></div>
   `;
   const dashboard=document.getElementById("dashboard")||document.querySelector("main");
   dashboard.appendChild(root);
@@ -91,6 +97,8 @@ export function initActivityCentre(client) {
   const setStatus=message=>{el("acStatus").textContent=message;};
   const getUser=async()=>{const {data:{user},error}=await client.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in again.");return user;};
   const allCategories=()=>groups.flatMap(g=>g.items);
+  let workspaceHistoryEnabled=false;
+  let lastWorkspaceRecord="";
   const deviceList=async()=>{
     const user=await getUser();
     const {data,error}=await client.from("device_records").select("id,device_name,device_type,operating_system").eq("user_id",user.id).order("created_at",{ascending:false});
@@ -104,8 +112,8 @@ export function initActivityCentre(client) {
     el("acGroups").innerHTML=groups.map(group=>`
       <section class="ac-group"><h3>${esc(group.title)}</h3><p class="ac-muted">${esc(group.description)}</p>
       ${group.items.map(([key,title,description])=>`
-        <label class="ac-choice"><input type="checkbox" data-category="${key}" ${enabled.has(key)?"checked":""}>
-        <span><b>${esc(title)}</b><small>${esc(description)}</small><span class="ac-badge ${implemented.has(key)?"ready":""}">${implemented.has(key)?"Supported category":"Integration not active"}</span></span></label>`).join("")}
+        <label class="ac-choice"><input type="checkbox" data-category="${key}" ${enabled.has(key)?"checked":""} ${implemented.has(key)?"":"disabled"}>
+        <span><b>${esc(title)}</b><small>${esc(description)}</small><span class="ac-badge ${implemented.has(key)?"ready":""}">${implemented.has(key)?"Available":"Not available in this build"}</span></span></label>`).join("")}
       </section>`).join("");
   };
   const loadPreferences=async()=>{
@@ -113,18 +121,21 @@ export function initActivityCentre(client) {
     const user=await getUser();
     const {data,error}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
     if(error)throw error;
-    const enabled=new Set((data||[]).filter(x=>x.enabled).map(x=>x.category));
+    const enabled=new Set((data||[]).filter(x=>x.enabled&&implemented.has(x.category)).map(x=>x.category));
+    workspaceHistoryEnabled=enabled.has("continue_anywhere");
     renderChoices(enabled);
-    setStatus(enabled.size+" category preference(s) enabled");
+    const unavailable=(data||[]).filter(x=>x.enabled&&!implemented.has(x.category)).length;
+    setStatus(enabled.size+" supported preference(s) enabled"+(unavailable?"; "+unavailable+" saved preference(s) are not supported in this build":""));
   };
   const savePreferences=async(forceOff=false)=>{
     const id=el("acDevice").value;if(!id)throw new Error("Register or select a device first.");
     const user=await getUser();
-    const selected=new Set(forceOff?[]:[...root.querySelectorAll("[data-category]:checked")].map(x=>x.dataset.category));
-    const rows=allCategories().map(([category])=>({user_id:user.id,device_id:id,category,enabled:selected.has(category),consent_version:2,updated_at:new Date().toISOString()}));
+    const selected=new Set(forceOff?[]:[...root.querySelectorAll("[data-category]:checked")].map(x=>x.dataset.category).filter(category=>implemented.has(category)));
+    const rows=allCategories().map(([category])=>({user_id:user.id,device_id:id,category,enabled:implemented.has(category)&&selected.has(category),consent_version:2,updated_at:new Date().toISOString()}));
     const {error}=await client.from("device_activity_preferences").upsert(rows,{onConflict:"user_id,device_id,category"});
     if(error)throw error;
-    setStatus(forceOff?"All activity collection preferences paused.":selected.size+" category preference(s) saved.");
+    workspaceHistoryEnabled=selected.has("continue_anywhere");
+    setStatus(forceOff?"All supported activity collection preferences paused.":selected.size+" supported category preference(s) saved. Unsupported integrations remain off.");
     if(selected.has("app_usage")||selected.has("screen_time"))await collectUsage();
     else await renderTimeline();
     await renderWorkspaceHistory();
@@ -132,7 +143,7 @@ export function initActivityCentre(client) {
   const syncAndroidUsage=async(user,id)=>{
     const {data:prefs,error:pErr}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
     if(pErr)throw pErr;
-    const enabled=new Set((prefs||[]).filter(x=>x.enabled).map(x=>x.category));
+    const enabled=new Set((prefs||[]).filter(x=>x.enabled&&implemented.has(x.category)).map(x=>x.category));
     if(!enabled.has("app_usage")&&!enabled.has("screen_time")){
       el("acPermission").textContent="Usage Access is not needed while App Timeline and Screen Time are OFF.";
       el("acUsageSummary").innerHTML="";
@@ -222,18 +233,17 @@ export function initActivityCentre(client) {
     rows.sort((a,b)=>b.time-a.time);
     el("acTimeline").innerHTML=rows.slice(0,100).map(x=>x.html).join("")||'<div class="ac-muted">No enabled activity history has been saved for this device in the last 7 days.</div>';
   };
-  const makeId=()=>globalThis.crypto?.randomUUID?.()||("apc-"+Date.now()+"-"+Math.random().toString(36).slice(2));
   const saveWorkspaceRecord=async({title,destination,kind="link",action="bookmark",details=""})=>{
     const user=await getUser(),deviceId=el("acDevice").value||null;
-    const row={id:makeId(),user_id:user.id,device_id:deviceId,item_type:"link",title:String(title||"Saved work").slice(0,180),content:String(destination||"").slice(0,3000),metadata:{kind:"workspace_history",record_type:kind,action,details:String(details||"").slice(0,500),platform:Capacitor.getPlatform?.()||"web",saved_by_user:action==="bookmark"},created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
-    const {error}=await client.from("device_sync_items").insert(row);if(error)throw error;return row;
+    const row={user_id:user.id,device_id:deviceId,item_type:"link",title:String(title||"Saved work").slice(0,180),content:String(destination||"").slice(0,3000),metadata:{kind:"workspace_history",record_type:kind,action,details:String(details||"").slice(0,500),platform:Capacitor.getPlatform?.()||"web",saved_by_user:action==="bookmark"},created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+    const {data,error}=await client.from("device_sync_items").insert(row).select("id").single();if(error)throw error;return {...row,id:data.id};
   };
   window.apcRecordWorkspaceActivity=async(payload={})=>{
     if(!workspaceHistoryEnabled)return;
     const title=String(payload.title||"Visited page").trim(),destination=String(payload.destination||payload.target||"").trim();
     if(!destination)return;
-    const key=title+"|"+destination;if(key===lastWorkspaceRecord)return;lastWorkspaceRecord=key;
-    try{await saveWorkspaceRecord({title,destination,kind:payload.kind||"page",action:payload.action||"visit",details:payload.details||""});}
+    const key=title+"|"+destination;if(key===lastWorkspaceRecord)return;
+    try{await saveWorkspaceRecord({title,destination,kind:payload.kind||"page",action:payload.action||"visit",details:payload.details||""});lastWorkspaceRecord=key;}
     catch(error){console.warn("Workspace history could not be saved:",error);}
   };
   const restoreWorkspaceRecord=async(row)=>{
