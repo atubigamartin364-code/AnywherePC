@@ -143,7 +143,7 @@ export function initCloudStorage(client) {
 
   window.apcOpenCloudFile=async(relativePath)=>{
     await getUser();
-    const clean=String(relativePath||"").replace(/^\\/+|\\/+$|\\.\\./g,"");
+    const clean=String(relativePath||"").split("/").filter(part=>part&&part!=="."&&part!=="..").join("/");
     if(!clean)throw new Error("No cloud file path was saved.");
     const {data,error}=await bucket.download(fullPath(clean));if(error)throw error;
     const url=URL.createObjectURL(data),link=document.createElement("a");
@@ -604,7 +604,6 @@ export function initCloudStorage(client) {
           });
           if(historyError)console.warn("Uploaded file, but its resume record could not be saved:",historyError);
         }
-        window.apcRecordWorkspaceActivity?.({kind:"file",action:"upload",title:file.name,destination:"cloud-file:"+relative});
       }
 
       input.value = "";
