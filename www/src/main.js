@@ -26,7 +26,7 @@ let lastOverviewRefresh = 0;
 let overviewRefreshInFlight = false;
 const metricFields = [
  ["Battery","battery_level","%"],["Charging","charging_status",""],["Battery temperature","battery_temperature","°C"],
- ["CPU usage","cpu_usage_percent","%"],["CPU model","cpu_model",""],["RAM used","used_ram_mb","MB"],["RAM available","available_ram_mb","MB"],["RAM total","total_ram_mb","MB"],
+ ["System CPU usage","cpu_usage_percent","%"],["AnywherePC app CPU","app_cpu_usage_percent","%"],["CPU model","cpu_model",""],["RAM used","used_ram_mb","MB"],["RAM available","available_ram_mb","MB"],["RAM total","total_ram_mb","MB"],
  ["Storage used","storage_used_mb","MB"],["Storage free","storage_free_mb","MB"],["Storage total","storage_total_mb","MB"],
  ["Network type","network_type",""],["Network connected","network_connected",""],["Local IP","local_ip",""],["Uptime","uptime_seconds","s"]
 ];
@@ -201,7 +201,7 @@ async function loadDevices() {
  try {
   const {data:{user},error:userError} = await client.auth.getUser();
   if (userError) throw userError; if (!user) throw new Error("Your session has expired. Please sign in again.");
-  const {data,error} = await client.from("device_records").select("id,device_name,device_type,operating_system,last_heartbeat,battery_level,charging_status,battery_temperature,cpu_usage_percent,cpu_model,used_ram_mb,available_ram_mb,total_ram_mb,storage_used_mb,storage_free_mb,storage_total_mb,network_type,network_connected,local_ip,uptime_seconds").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
+  const {data,error} = await client.from("device_records").select("id,device_name,device_type,operating_system,last_heartbeat,battery_level,charging_status,battery_temperature,cpu_usage_percent,app_cpu_usage_percent,cpu_model,used_ram_mb,available_ram_mb,total_ram_mb,storage_used_mb,storage_free_mb,storage_total_mb,network_type,network_connected,local_ip,uptime_seconds").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
   if (error) throw error;
   devices = data || []; renderList(); if (window.apcRefreshFeatureDeviceSelects) window.apcRefreshFeatureDeviceSelects(); $("lastSync").textContent = new Date().toLocaleTimeString();
   void loadDashboardOverview(user);
