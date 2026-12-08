@@ -25,7 +25,7 @@ SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
 SUPABASE_KEY = os.environ.get('SUPABASE_ANON_KEY', '')
 DEVICE_ID = os.environ.get('ANYWHEREPC_DEVICE_ID', '')
 DEVICE_TOKEN = os.environ.get('ANYWHEREPC_DEVICE_TOKEN', '')
-INTERVAL = int(os.environ.get('ANYWHEREPC_INTERVAL', '60'))
+INTERVAL = max(15, min(900, int(os.environ.get('ANYWHEREPC_INTERVAL', '60'))))
 
 
 def request_json(url, method='GET', headers=None, payload=None):
@@ -401,6 +401,7 @@ def main():
         threading.Thread(target=activity_sampler, name='AnywherePC-ActivitySampler', daemon=True).start()
         print('Activity sampler: every 5 seconds; cloud sync: every 5 minutes.')
 
+    consecutive_failures = 0
     while True:
         try:
             body = telemetry()
@@ -419,17 +420,22 @@ def main():
             poll_commands()
             if not legacy_win7:
                 poll_study_reminders()
+            consecutive_failures = 0
             print(
                 f"Heartbeat successful | "
                 f"CPU {body['cpu_usage_percent']}% | "
                 f"RAM {body['used_ram_mb']} MB | "
                 f"{body['network_type']}"
             )
+            delay = INTERVAL
 
         except Exception as exc:
-            print('Heartbeat error:', exc)
+            consecutive_failures = min(consecutive_failures + 1, 8)
+            delay = min(900, INTERVAL * (2 ** min(consecutive_failures, 4)))
+            print(f'Agent communication error (failure {consecutive_failures}):', exc)
+            print(f'Retrying in {delay} seconds. The agent remains running.')
 
-        time.sleep(INTERVAL)
+        time.sleep(delay)
 
 
 if __name__ == '__main__':
