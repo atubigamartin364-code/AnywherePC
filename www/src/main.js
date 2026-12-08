@@ -721,6 +721,9 @@ function ensureDashboardNavigation() {
 }
 function showDashboardFeature(targetId){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
+ const historyNames={apcOverview:"Workspace overview",deviceList:"My devices",apcFeatureCenters:"Device tools",anywherepcPairing:"Device pairing",anywherepcInvitations:"Device invitations",apcStudyCenter:"Study centre",apcEduVault:"AnywherePC EduVault",apcAITSupport:"AI IT Assistant",apcSupportCenter:"Support centre",apcFilesPanel:"File transfer",apcStreamPanel:"Screen sharing",apcCloudPanel:"Cloud files",apcActivityCentre:"Activity Centre"};
+ const historyTarget=targetId==="deviceList"?"#deviceList":"#"+targetId;
+ window.apcRecordWorkspaceActivity?.({kind:"page",action:"visit",title:historyNames[targetId]||targetId,destination:historyTarget});
  const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcSupportCenter","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];
  roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));
  const topline=dashboard.querySelector(":scope > .topline");
@@ -745,6 +748,7 @@ function showDashboardFeature(targetId){
  root.classList.add("apc-feature-view");
  target.scrollIntoView({behavior:"smooth",block:"start"});
 }
+window.apcNavigateTo=(targetId)=>showDashboardFeature(String(targetId||"apcOverview").replace(/^#/,""));
 function openAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.add("open");document.getElementById("apcMenuShade")?.classList.add("open");}
 function closeAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.remove("open");document.getElementById("apcMenuShade")?.classList.remove("open");}
 
