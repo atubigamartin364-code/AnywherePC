@@ -30,5 +30,14 @@
     "category": "Productivity",
     "shortDescription": "Secure device visibility and management",
     "longDescription": "AnywherePC by DWSE Technologies brings your connected devices into one secure workspace."
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "anywherepc"
+        ]
+      }
+    }
   }
 }
