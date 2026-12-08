@@ -57,7 +57,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm install
 
       - name: Check all JavaScript syntax
         run: find www/src browser-extension -type f -name '*.js' -print0 | xargs -0 -n1 node --check
