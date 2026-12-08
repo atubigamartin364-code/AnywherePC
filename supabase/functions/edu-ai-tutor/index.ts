@@ -149,7 +149,7 @@ Deno.serve(async (req: Request) => {
         contents: geminiContents,
         generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
       }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(45000),
     });
 
     payload = await response.json().catch(() => ({}));
@@ -215,8 +215,8 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      console.error("EduVault Gemini request timed out after 25 seconds.");
-      return reply({ error: "The AI provider took too long to respond. Please retry once. Failed requests are not counted against your successful-request limit.", code: "AI_PROVIDER_TIMEOUT" }, 504);
+      console.error("EduVault Gemini request timed out after 45 seconds.");
+      return reply({ error: "The AI provider took too long to respond (45-second limit). Please retry once. Failed requests are not counted against your successful-request limit.", code: "AI_PROVIDER_TIMEOUT" }, 504);
     }
     console.error("EduVault tutor error", error);
     return reply({ error: "The tutor could not process that request. Please try again." }, 500);
