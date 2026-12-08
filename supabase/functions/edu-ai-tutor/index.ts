@@ -118,14 +118,16 @@ Deno.serve(async (req: Request) => {
     if (usageReadError) throw usageReadError;
     if ((count || 0) >= 30) return reply({ error: "You have reached the current limit of 30 successful AI tutor requests per 24 hours. Try again later.", code: "EDU_DAILY_LIMIT" }, 429);
 
-    let payload: any = {};
-    let response: Response;
     const provider = "Google Gemini";
-    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
-
-    // Use only the free-tier text generation endpoint. Do not invoke paid
-    // OpenAI fallback or paid Google Search grounding.
-    // Search three free public scholarly indexes. No API keys, paid search credits or billing.
+    const primaryModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+    // The lighter model is used only when the primary model is overloaded,
+    // rate-limited, unavailable or times out. It stays on the same Google API key.
+    const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.5-flash-lite";
+    const models = [...new Set([primaryModel, fallbackModel].filter(Boolean))];
+    let model = primaryModel;
+    let response: Response | null = null;
+    let payload: any = {};
+    let fallbackUsed = false;
     const lastQuestion = clean.filter((m: any) => m.role === "user").slice(-1)[0]?.content || "";
     const research = body.mode === "it_support" ? { sources: [], providers: [] } : await retrieveResearch(lastQuestion);
     const researchContext = body.mode === "it_support" ? "" : research.sources.length
@@ -138,39 +140,81 @@ Deno.serve(async (req: Request) => {
       parts: [{ text: m.content + (index === clean.length - 1 ? researchContext : "") }],
     }));
 
-    response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": geminiKey,
-      },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: activeInstructions }] },
-        contents: geminiContents,
-        generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
+    for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
+      model = models[modelIndex];
+      const attempts = modelIndex === 0 ? 2 : 1;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+          response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": geminiKey,
+            },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: activeInstructions }] },
+              contents: geminiContents,
+              generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
+            }),
+            signal: AbortSignal.timeout(modelIndex === 0 ? 65000 : 45000),
+          });
+          payload = await response.json().catch(() => ({}));
+        } catch (requestError) {
+          console.error("AI model request failed", JSON.stringify({
+            provider, model, attempt: attempt + 1,
+            timeout: requestError instanceof DOMException && requestError.name === "TimeoutError",
+          }));
+          if (modelIndex === 0 && models.length > 1) {
+            response = null;
+            break;
+          }
+          throw requestError;
+        }
 
-    payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error("AI tutor provider error", JSON.stringify({
-        provider,
-        status: response.status,
-        code: payload?.error?.status || payload?.error?.code || null,
-        message: typeof payload?.error?.message === "string" ? payload.error.message.slice(0, 500) : null,
-      }));
-      const providerMessage = typeof payload?.error?.message === "string"
-        ? payload.error.message.slice(0, 300)
-        : "The request was rejected. Check the API key, model access, and provider quota.";
-      const providerCode = String(payload?.error?.code || payload?.error?.status || "").toLowerCase();
-      const quotaExhausted = response.status === 429 ||
-        /insufficient_quota|credit_balance_exhausted|resource_exhausted|quota/.test(providerCode + " " + providerMessage.toLowerCase());
+        if (response.ok) break;
+        const status = response.status;
+        const providerCode = String(payload?.error?.status || payload?.error?.code || "").toLowerCase();
+        const providerMessage = typeof payload?.error?.message === "string"
+          ? payload.error.message.slice(0, 300)
+          : "The request was rejected.";
+        const retryable = [429, 500, 502, 503, 504].includes(status) ||
+          /resource_exhausted|unavailable|overloaded|quota/.test(providerCode + " " + providerMessage.toLowerCase());
+
+        console.error("AI tutor provider error", JSON.stringify({
+          provider, model, status,
+          code: payload?.error?.status || payload?.error?.code || null,
+          message: providerMessage,
+        }));
+
+        // A short backoff handles transient 503 spikes without repeatedly
+        // retrying a hard quota failure.
+        if (status === 503 && attempt === 0) {
+          await new Promise(resolve => setTimeout(resolve, 900));
+          continue;
+        }
+        if (retryable && modelIndex === 0 && models.length > 1) {
+          response = null;
+          break;
+        }
+        const quotaExhausted = status === 429 ||
+          /insufficient_quota|credit_balance_exhausted|resource_exhausted|quota/.test(providerCode + " " + providerMessage.toLowerCase());
+        return reply({
+          error: provider + " API error (" + status + "): " + providerMessage,
+          code: quotaExhausted ? "AI_PROVIDER_QUOTA_EXHAUSTED" : "AI_PROVIDER_ERROR",
+          provider, model,
+        }, quotaExhausted ? 503 : 502);
+      }
+      if (response?.ok) {
+        fallbackUsed = modelIndex > 0;
+        break;
+      }
+    }
+
+    if (!response?.ok) {
       return reply({
-        error: provider + " API error (" + response.status + "): " + providerMessage,
-        code: quotaExhausted ? "AI_PROVIDER_QUOTA_EXHAUSTED" : "AI_PROVIDER_ERROR",
-        provider,
-      }, quotaExhausted ? 503 : 502);
+        error: "The primary and fallback AI models are temporarily unavailable. Please retry shortly.",
+        code: "AI_MODELS_UNAVAILABLE", provider, model,
+      }, 503);
     }
 
     const sources: ResearchSource[] = research.sources;
@@ -208,15 +252,15 @@ Deno.serve(async (req: Request) => {
     if (usageWriteError) throw usageWriteError;
 
     return reply({
-      answer: answer.trim(), model, provider,
+      answer: answer.trim(), model, provider, fallback_used: fallbackUsed,
       sources: sources.slice(0, 8),
       search_used: sources.length > 0,
       research: { enabled: true, status: sources.length ? "sources_found" : "no_sources_found", providers_responded: research.providers, source_count: sources.length, cost: "free_public_apis_no_api_key" },
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      console.error("EduVault Gemini request timed out after 45 seconds.");
-      return reply({ error: "The AI provider took too long to respond (45-second limit). Please retry once. Failed requests are not counted against your successful-request limit.", code: "AI_PROVIDER_TIMEOUT" }, 504);
+      console.error("EduVault Gemini request timed out; the primary model has a 65-second limit and fallback has a 45-second limit.");
+      return reply({ error: "Both AI attempts took too long to respond. Please retry once. Failed requests are not counted against your successful-request limit.", code: "AI_PROVIDER_TIMEOUT" }, 504);
     }
     console.error("EduVault tutor error", error);
     return reply({ error: "The tutor could not process that request. Please try again." }, 500);
