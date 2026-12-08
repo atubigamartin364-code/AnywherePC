@@ -954,9 +954,18 @@ async function signUp() {
   if (session) { startDashboard(); setError("authError","You are already signed in. Your existing account will be reused; no new account is needed."); return; }
   const email = $("email").value.trim();
   if (!email) throw new Error("Enter an email address. If you already have an AnywherePC account, choose Sign in or Continue with Google instead of Create account.");
-  const {data,error} = await client.auth.signUp({email,password:$("password").value});
+  const password = $("password").value;
+  if (!password || password.length < 6) throw new Error("Enter a password with at least 6 characters.");
+  const {data,error} = await client.auth.signUp({email:email.toLowerCase(),password});
   if (error) throw error;
-  setError("authError",data.session ? "Account created. You can now sign in." : "Account created. Check your email for a confirmation link, then return here to sign in.");
+  // Supabase intentionally returns an empty identities array when this email
+  // already belongs to an account (email-enumeration protection).
+  if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    setError("authError","An AnywherePC account already exists for this email. No new account was created. Switch to Sign in, or use Forgot password if needed.");
+    setAuthMode("login");
+    return;
+  }
+  setError("authError",data.session ? "Account created successfully. You can now sign in." : "If this is a new account, check your email for a confirmation link. If you already have an account, choose Sign in instead.");
   setAuthMode("login");
  } catch(e) { setError("authError",errorText(e)); }
  finally { $("signupBtn").disabled = false; }
