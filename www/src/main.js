@@ -550,7 +550,7 @@ function ensureFeatureCenters() {
  const trackCard=document.createElement("section");trackCard.className="fc";trackCard.innerHTML='<h3>📍 Track my devices</h3><p>Latest location reports shared by your registered devices. Each device must explicitly enable location sharing on that device. Offline devices cannot send a new location.</p><div id="fcTrackDevices" class="fcstatus">Loading device locations...</div>';root.insertBefore(trackCard,root.firstChild);\n const cards=[...root.querySelectorAll(".fc")];
  const security=document.createElement("div");security.className="fc-group";security.innerHTML='<div class="fc-group-title">Device intelligence & protection</div>';
  const continuity=document.createElement("div");continuity.className="fc-group";continuity.innerHTML='<div class="fc-group-title">Personal workspace & continuity</div>';
- cards.forEach((card,index)=>(index<3?security:continuity).appendChild(card));
+ cards.forEach((card,index)=>(index<4?security:continuity).appendChild(card));
  root.append(security,continuity);
  const dashboard=document.getElementById("dashboard"); (dashboard||document.querySelector("main")).appendChild(root);
  const status=id=>root.querySelector("#"+id);
@@ -578,29 +578,29 @@ function ensureFeatureCenters() {
  status("fcLocation").onclick=async()=>{
   const out=status("fcLocationStatus");out.textContent="Requesting location permission...";
   try{
-   if(!selectedId)throw new Error("Select a registered device first.");
-   if(Capacitor.isNativePlatform()){
-    const location=await NativeLocation.shareCurrentLocation({deviceId:selectedId});
+   if(!isNativeAndroid)throw new Error("Open AnywherePC on the Android phone whose location you want to share. Browser location cannot be safely assigned to a registered phone.");
+   const identity=await NativeMonitoring.getDeviceIdentity();
+   const ownDeviceId=identity?.installation_id;
+   if(!ownDeviceId||!devices.some(d=>String(d.id)===String(ownDeviceId)))throw new Error("This phone is not registered to this account yet. Start monitoring on this phone first.");
+   {
+    const location=await NativeLocation.shareCurrentLocation({deviceId:ownDeviceId});
     out.textContent="Location shared successfully. Accuracy: "+(location.accuracy>=0?Math.round(location.accuracy)+" m":"not reported")+".";
     await loadLatest();return;
    }
-   const user=await userNow();if(!navigator.geolocation)throw new Error("Geolocation is not supported here.");
-   const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
-   const row={device_id:selectedId||null,user_id:user.id,latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy_m:pos.coords.accuracy,captured_at:new Date(pos.timestamp).toISOString()};
-   if(!row.device_id)throw new Error("Select a registered device first.");
-   const {error}=await client.from("device_locations").insert(row);if(error)throw error;
-   out.textContent="Location shared successfully.";await loadLatest();
+   }
   }catch(e){out.textContent=e.message;}
  };
  status("fcRecoveryStart").onclick=async()=>{
   const out=status("fcRecoveryStatus"),locationEnabled=status("fcRecoveryLocation").checked,bleEnabled=status("fcRecoveryBle").checked,encounterLocationEnabled=status("fcRecoveryEncounterLocation").checked;
   try{
    if(!isNativeAndroid)throw new Error("Continuous recovery currently requires the Android app.");
-   if(!selectedId)throw new Error("Select this phone's registered device first.");
+   const identity=await NativeMonitoring.getDeviceIdentity();
+   const ownDeviceId=identity?.installation_id;
+   if(!ownDeviceId||!devices.some(d=>String(d.id)===String(ownDeviceId)))throw new Error("This phone is not registered to this account. Start monitoring on this phone first.");
    if(!locationEnabled&&!bleEnabled)throw new Error("Choose location sharing, Bluetooth recovery, or both.");
    if(encounterLocationEnabled&&!bleEnabled)throw new Error("GPS context for encounters requires Bluetooth recovery.");
    out.textContent="Requesting the permissions you selected...";
-   const result=await NativeRecovery.startRecovery({deviceId:selectedId,locationEnabled,bleEnabled,encounterLocationEnabled});
+   const result=await NativeRecovery.startRecovery({deviceId:ownDeviceId,locationEnabled,bleEnabled,encounterLocationEnabled});
    out.textContent="Recovery service requested. Android should show the persistent AnywherePC recovery notification. Location reports are queued when offline; Bluetooth encounters need another participating phone nearby.";
   }catch(e){out.textContent=e?.message||String(e);}
  };
