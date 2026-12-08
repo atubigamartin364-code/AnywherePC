@@ -114,7 +114,7 @@ async function generateDeviceToken(id) {
   } finally {
     if (button) {
       button.disabled = false;
-      button.textContent = "Generate device token";
+      button.textContent = isNativeAndroid ? "Start monitoring on this phone" : "Generate device token";
     }
   }
 }
