@@ -241,7 +241,7 @@ export function initActivityCentre(client) {
       let messages=[];try{messages=JSON.parse(row.content||"[]");}catch(_){}
       if(row.metadata?.kind==="it_support_conversation"){
         if(typeof window.apcOpenITSupportConversation!=="function")throw new Error("Open the AI IT Assistant first, then try again.");
-        window.apcOpenITSupportConversation(messages,row.title);
+        window.apcOpenITSupportConversation(messages,row.title,row.metadata?.conversation_id||row.id);
       }else{
         if(typeof window.apcOpenEduConversation!=="function")throw new Error("Open EduVault first, then try again.");
         window.apcOpenEduConversation(row.metadata?.conversation_id||row.id);
