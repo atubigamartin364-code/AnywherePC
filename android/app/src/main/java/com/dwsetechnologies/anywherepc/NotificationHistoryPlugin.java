@@ -46,8 +46,15 @@ public final class NotificationHistoryPlugin extends Plugin {
         JSObject result = new JSObject();
         JSArray rows = new JSArray();
         for (int i = 0; i < events.length(); i++) {
-            try { rows.put(JSObject.fromJSONObject(events.getJSONObject(i))); }
-            catch (Exception ignored) { }
+            try {
+                org.json.JSONObject item = events.getJSONObject(i);
+                JSObject row = new JSObject();
+                row.put("package_name", item.optString("package_name", ""));
+                row.put("event_type", item.optString("event_type", ""));
+                row.put("event_time", item.optLong("event_time", 0));
+                row.put("notification_key_hash", item.optString("notification_key_hash", ""));
+                rows.put(row);
+            } catch (Exception ignored) { }
         }
         result.put("events", rows);
         result.put("capturesContent", false);
