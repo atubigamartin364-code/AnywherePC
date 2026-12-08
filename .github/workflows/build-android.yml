@@ -38,19 +38,26 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Restore persistent beta signing identity
+      - name: Restore persistent beta signing identity (optional)
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
         env:
           ANDROID_BETA_KEYSTORE_B64: ${{ secrets.ANYWHEREPC_ANDROID_DEBUG_KEYSTORE_B64 }}
         run: |
-          if [ -z "$ANDROID_BETA_KEYSTORE_B64" ]; then
-            echo "::error::Add the repository Actions secret ANYWHEREPC_ANDROID_DEBUG_KEYSTORE_B64 before building. This keeps the Android signing certificate stable between beta updates."
-            exit 1
-          fi
+          set -euo pipefail
           mkdir -p "$HOME/.android"
-          printf '%s' "$ANDROID_BETA_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
-          echo "Persistent beta debug signing key restored."
+          if [ -z "$ANDROID_BETA_KEYSTORE_B64" ]; then
+            echo "::warning::Persistent beta debug keystore secret is missing; using the runner-generated debug key. Production signing is configured separately."
+            exit 0
+          fi
+          temp_keystore="$RUNNER_TEMP/anywherepc-debug.keystore"
+          if printf '%s' "$ANDROID_BETA_KEYSTORE_B64" | base64 --decode > "$temp_keystore" 2>/dev/null &&
+             keytool -list -keystore "$temp_keystore" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            install -m 600 "$temp_keystore" "$HOME/.android/debug.keystore"
+            echo "Persistent beta debug signing key restored."
+          else
+            rm -f "$temp_keystore"
+            echo "::warning::Persistent beta debug keystore secret is invalid; using the runner-generated debug key. Production signing is configured separately."
+          fi
 
 
       - name: Set up Gradle cache
