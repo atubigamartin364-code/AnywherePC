@@ -34,6 +34,8 @@ jobs:
         run: find www/src browser-extension -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Check Windows agent Python sources
         run: python -m compileall -q windows-agent
+      - name: Install frontend dependencies
+        run: npm install
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -43,8 +45,6 @@ jobs:
             echo "Checking $function"
             deno check "$function"
           done
-      - name: Install frontend dependencies
-        run: npm install
       - name: Build shared AnywherePC web application
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
