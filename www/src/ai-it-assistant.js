@@ -42,18 +42,32 @@ export function initAITSupport(client) {
   document.getElementById("dashboard")?.append(root);
   const chat=root.querySelector("#apcAIChat"), input=root.querySelector("#apcAIQuestion"), ask=root.querySelector("#apcAIAsk"), status=root.querySelector("#apcAIStatus");
   let messages=[];
+  let conversationId=globalThis.crypto?.randomUUID?.()||("support-"+Date.now());
+  const persistConversation=async()=>{
+    if(!messages.length)return;
+    const {data:{user},error:userError}=await client.auth.getUser();if(userError)throw userError;if(!user)return;
+    const first=messages.find(m=>m.role==="user");
+    const row={id:conversationId,user_id:user.id,item_type:"edu_ai_conversation",title:(first?.content||"AI IT support conversation").slice(0,90),content:JSON.stringify(messages.slice(-100)),updated_at:new Date().toISOString(),metadata:{kind:"it_support_conversation",conversation_id:conversationId,message_count:messages.length}};
+    const {error}=await client.from("device_sync_items").upsert(row,{onConflict:"id"});if(error)throw error;
+  };
+  window.apcOpenITSupportConversation=(savedMessages,title)=>{
+    messages=Array.isArray(savedMessages)?savedMessages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-100):[];
+    chat.innerHTML="";messages.forEach(m=>add(m.role,m.content));status.textContent="Previous support conversation reopened: "+(title||"Saved conversation");
+    root.scrollIntoView({behavior:"smooth",block:"start"});
+  };
   const add=(role,content)=>{const node=document.createElement("div");node.className="ai-message "+role;node.textContent=content;chat.append(node);chat.scrollTop=chat.scrollHeight;};
-  const reset=()=>{messages=[];chat.innerHTML="";add("assistant","New support session. Describe the problem and include any error text or recent changes.");status.textContent="";};
+  const reset=()=>{persistConversation().catch(()=>{});messages=[];conversationId=globalThis.crypto?.randomUUID?.()||("support-"+Date.now());chat.innerHTML="";add("assistant","New support session. Describe the problem and include any error text or recent changes.");status.textContent="";};
   async function send(){
     const question=input.value.trim();if(!question)return;
     ask.disabled=true;status.textContent="Checking the issue and preparing troubleshooting steps...";
     messages.push({role:"user",content:question});add("user",question);input.value="";
+    persistConversation().catch(error=>console.warn("Support chat could not be synced:",error));
     try{
       const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{mode:"it_support",messages:messages.slice(-12)}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The assistant did not return an answer.");
-      messages.push({role:"assistant",content:data.answer});add("assistant",data.answer);status.textContent="Diagnosis received. Verify each step before applying changes.";
-    }catch(e){let detail=e?.message||String(e);try{if(e?.context&&typeof e.context.json==="function"){const body=await e.context.clone().json();if(body?.error)detail=body.error;}}catch{}const code=e?.context?.status||e?.status||null;const message=(code?"HTTP "+code+": ":"")+detail;add("assistant","The online troubleshooting service could not complete this request. "+message+"\n\nYour message was not counted as a successful AI request. Check your connection and try again. If the problem repeats, share this exact error with support.");status.textContent=code?"Online AI request failed ("+code+").":"Online AI unavailable.";}
+      messages.push({role:"assistant",content:data.answer});add("assistant",data.answer);persistConversation().catch(error=>console.warn("Support chat could not be synced:",error));status.textContent="Diagnosis received. Verify each step before applying changes.";
+    }catch(e){let detail=e?.message||String(e);try{if(e?.context&&typeof e.context.json==="function"){const body=await e.context.clone().json();if(body?.error)detail=body.error;}}catch{}const code=e?.context?.status||e?.status||null;const message=(code?"HTTP "+code+": ":"")+detail;add("assistant","The online troubleshooting service could not complete this request. "+message+"\n\nYour message was not counted as a successful AI request. Check your connection and try again. If the problem repeats, share this exact error with support.");status.textContent=code?"Online AI request failed ("+code+").":"Online AI unavailable.";persistConversation().catch(error=>console.warn("Support chat could not be synced:",error));}
     finally{ask.disabled=false;input.focus();}
   }
   ask.addEventListener("click",send);
