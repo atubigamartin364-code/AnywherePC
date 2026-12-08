@@ -1,0 +1,46 @@
+# AnywherePC Desktop
+
+AnywherePC Desktop is the desktop client for DWSE Technologies. The desktop shell reuses the same Vite dashboard and Supabase account/device backend as the AnywherePC website and Android application.
+
+## Supported build targets
+
+The CI workflow builds native bundles on:
+- Windows x64: NSIS/MSI installer formats supported by Tauri.
+- macOS: application and DMG formats supported by Tauri.
+- Linux: AppImage, DEB and RPM formats supported by Tauri.
+
+Installers are currently CI beta artifacts, not signed production releases. Download them from the successful **Build AnywherePC Desktop Apps** workflow run. Each artifact is platform-specific and tied to the source commit shown in the run.
+
+## Build locally
+
+Requirements:
+- Node.js 22 or later
+- Rust stable toolchain
+- Tauri v2 platform prerequisites (WebView2 on Windows, WebKit on macOS/Linux)
+- On Linux, the WebKitGTK and system libraries listed in `.github/workflows/build-desktop.yml`
+
+Commands:
+
+```sh
+npm ci
+npm run desktop:dev
+npm run desktop:build
+```
+
+The Vite build receives the public Supabase URL and publishable/anon key through `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never use a Supabase service-role key in a desktop client, website, or APK.
+
+## Feature scope and current limits
+
+The desktop shell embeds the shared AnywherePC dashboard. Existing web modules provide account authentication, device inventory/telemetry, invitations and session workflows, secure session file transfer, screen-sharing UI, Activity Centre, study tools, support and the AI IT Assistant where their backend services and policies are configured.
+
+Desktop-native integrations are not yet equivalent to Android native integrations. The separate Windows monitoring agent remains a console/background-session beta; it is not automatically installed by this shell. Windows remote screen capture is experimental and video-only. Native desktop monitoring, OS-level notifications, automatic updates, device commands, file transfer and remote access require platform-specific integration and acceptance tests before being described as fully supported.
+
+Google OAuth and password recovery must be tested in the packaged desktop WebView against the project's configured Supabase redirect URLs. If OAuth redirects do not return to the app, desktop deep-link handling must be implemented before production use.
+
+## Security and release status
+
+- Supabase Row Level Security and Edge Function authorization remain mandatory.
+- Remote access and screen sharing must require explicit approval by the device owner.
+- The public Supabase publishable/anon key is not a secret; service-role keys, signing keys and user passwords must never be embedded in the app.
+- Current CI packages are unsigned beta builds. Code signing, notarization, installer upgrade/uninstall testing, auto-update signing, privacy review and physical-device acceptance tests are production release gates.
+- Windows 7 is not a supported Tauri target. Its separate legacy Python agent path is testing-only; Windows 7 is end-of-life.
