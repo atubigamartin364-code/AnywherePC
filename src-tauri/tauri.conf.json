@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AnywherePC",
+  "version": "1.0.0",
+  "identifier": "com.dwsetechnologies.anywherepc",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "AnywherePC | DWSE Technologies",
+        "width": 1360,
+        "height": 900,
+        "minWidth": 900,
+        "minHeight": 650,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' asset: http://asset.localhost; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; connect-src 'self' https: wss: http://localhost:5173"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "dmg", "app", "deb", "rpm", "appimage"],
+    "category": "Productivity",
+    "shortDescription": "Secure device visibility and management",
+    "longDescription": "AnywherePC by DWSE Technologies brings your connected devices into one secure workspace."
+  }
+}
