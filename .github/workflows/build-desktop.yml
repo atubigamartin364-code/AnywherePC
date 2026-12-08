@@ -23,11 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Check all frontend and extension JavaScript
@@ -67,16 +67,55 @@ jobs:
             target: linux
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Linux desktop dependencies
         if: matrix.target == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev
+      - name: Generate desktop application icon
+        run: |
+          python - <<'PY'
+          import math, os, struct, zlib
+          size = 512
+          pixels = bytearray()
+          for y in range(size):
+              pixels.append(0)
+              for x in range(size):
+                  # Deep navy tile with a cyan monitor mark and a small white link.
+                  edge = min(x, y, size - 1 - x, size - 1 - y)
+                  bg = (12, 25, 48, 255) if edge > 8 else (7, 16, 32, 255)
+                  monitor = 105 <= x <= 406 and 105 <= y <= 326
+                  border = monitor and (x < 132 or x > 379 or y < 132 or y > 299)
+                  stand = 238 <= x <= 274 and 326 <= y <= 382
+                  base = 190 <= x <= 322 and 374 <= y <= 402
+                  link = ((x-205)**2 + (y-215)**2 < 44**2) or ((x-307)**2 + (y-215)**2 < 44**2)
+                  if border or stand or base:
+                      color = (38, 211, 226, 255)
+                  elif link:
+                      color = (241, 248, 255, 255)
+                  elif monitor:
+                      color = (19, 53, 86, 255)
+                  else:
+                      color = bg
+                  pixels.extend(color)
+          def chunk(kind, data):
+              return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+          png = b"\x89PNG\r\n\x1a\n"
+          png += chunk(b"IHDR", struct.pack(">2I5B", size, size, 8, 6, 0, 0, 0))
+          png += chunk(b"IDAT", zlib.compress(bytes(pixels), 9))
+          png += chunk(b"IEND", b"")
+          os.makedirs("src-tauri/icons", exist_ok=True)
+          with open("src-tauri/icons/icon.png", "wb") as f:
+              f.write(png)
+          PY
       - name: Install frontend dependencies
         run: npm install
       - name: Build desktop installers
