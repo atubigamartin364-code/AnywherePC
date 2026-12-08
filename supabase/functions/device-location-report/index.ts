@@ -44,8 +44,8 @@ Deno.serve(async (req) => {
     }
 
     const accuracy = body.accuracy_m == null ? null : Number(body.accuracy_m);
-    if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100_000)) {
-      return respond({ error: "Location accuracy is invalid" }, 400);
+    if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 5_000)) {
+      return respond({ error: "Location accuracy is too poor for recovery. Enable Precise location and GPS, then try again." }, 400);
     }
     const areaName = typeof body.area_name === "string"
       ? body.area_name.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 180) || null
