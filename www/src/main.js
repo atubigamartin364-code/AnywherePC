@@ -77,7 +77,14 @@ function selectDevice(id) {
  $("detailMeta").textContent = `${platform(row)} · ID: ${row.id}`;
  const on = isOnline(row); $("detailStatus").textContent = on ? "ONLINE" : "OFFLINE";
  $("detailStatus").className = `pill ${on ? "online" : "offline"}`;
- $("metrics").innerHTML = metricFields.map(([label,key,unit]) => `<div class="metric"><div class="label">${label}</div><div class="value">${esc(fmt(row[key],unit))}</div></div>`).join("");
+ $("metrics").innerHTML = metricFields.map(([label,key,unit]) => {
+  let value = fmt(row[key],unit);
+  if (row[key] === null || row[key] === undefined || row[key] === "") {
+   if (platform(row) === "Android" && key === "cpu_usage_percent") value = "Restricted by Android";
+   else if (platform(row) === "Android" && key === "app_cpu_usage_percent") value = "No CPU sample reported";
+  }
+  return `<div class="metric"><div class="label">${label}</div><div class="value">${esc(value)}</div></div>`;
+ }).join("");
  $("heartbeat").textContent = `Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "No heartbeat received"}. Status uses a 2-minute freshness window.`;
  document.querySelectorAll(".device").forEach(el => el.classList.toggle("selected", String(el.dataset.id) === String(id)));
 }
