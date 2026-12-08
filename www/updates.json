@@ -1,0 +1,31 @@
+{
+  "product": "AnywherePC",
+  "publisher": "DWSE Technologies",
+  "currentVersion": "1.0.0",
+  "latest": {
+    "web": "1.0.0",
+    "android": "1.0.0",
+    "windows": "1.0.0"
+  },
+  "downloads": {
+    "android": "https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC.apk",
+    "windows": "https://github.com/atubigamartin364-code/AnywherePC/releases/download/windows-beta/AnywherePC-Windows-x64.zip",
+    "releases": "https://github.com/atubigamartin364-code/AnywherePC/releases"
+  },
+  "releases": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-08",
+      "channel": "Public beta",
+      "title": "AnywherePC first public beta",
+      "notes": [
+        "Unified account dashboard for registered Android phones and Windows computers.",
+        "Device heartbeat and system telemetry for supported agents.",
+        "Android beta APK and Windows x64 monitoring-agent package.",
+        "Account-scoped cloud features and owner-approved device actions.",
+        "Release notes and update-checking foundation introduced."
+      ],
+      "status": "Beta: physical-device validation and additional update automation are ongoing."
+    }
+  ]
+}
