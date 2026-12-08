@@ -75,6 +75,7 @@ Deno.serve(async (req) => {
       storage_used_mb: body.storage_used_mb ?? null,
       storage_free_mb: body.storage_free_mb ?? null,
       cpu_usage_percent: body.cpu_usage_percent ?? null,
+      app_cpu_usage_percent: body.app_cpu_usage_percent ?? null,
       cpu_model: body.cpu_model ?? null,
       network_type: body.network_type ?? null,
       network_connected: body.network_connected ?? null,
