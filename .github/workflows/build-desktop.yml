@@ -84,38 +84,38 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import math, os, struct, zlib
-          size = 512
-          pixels = bytearray()
-          for y in range(size):
-              pixels.append(0)
-              for x in range(size):
-                  # Deep navy tile with a cyan monitor mark and a small white link.
-                  edge = min(x, y, size - 1 - x, size - 1 - y)
-                  bg = (12, 25, 48, 255) if edge > 8 else (7, 16, 32, 255)
-                  monitor = 105 <= x <= 406 and 105 <= y <= 326
-                  border = monitor and (x < 132 or x > 379 or y < 132 or y > 299)
-                  stand = 238 <= x <= 274 and 326 <= y <= 382
-                  base = 190 <= x <= 322 and 374 <= y <= 402
-                  link = ((x-205)**2 + (y-215)**2 < 44**2) or ((x-307)**2 + (y-215)**2 < 44**2)
-                  if border or stand or base:
-                      color = (38, 211, 226, 255)
-                  elif link:
-                      color = (241, 248, 255, 255)
-                  elif monitor:
-                      color = (19, 53, 86, 255)
-                  else:
-                      color = bg
-                  pixels.extend(color)
-          def chunk(kind, data):
-              return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
-          png = b"\x89PNG\r\n\x1a\n"
-          png += chunk(b"IHDR", struct.pack(">2I5B", size, size, 8, 6, 0, 0, 0))
-          png += chunk(b"IDAT", zlib.compress(bytes(pixels), 9))
-          png += chunk(b"IEND", b"")
+          import os, struct, zlib
+          def make_png(size):
+              pixels = bytearray()
+              for y in range(size):
+                  pixels.append(0)
+                  for x in range(size):
+                      scale = size / 512
+                      X, Y = x / scale, y / scale
+                      edge = min(X, Y, 511-X, 511-Y)
+                      bg = (12, 25, 48, 255) if edge > 8 else (7, 16, 32, 255)
+                      monitor = 105 <= X <= 406 and 105 <= Y <= 326
+                      border = monitor and (X < 132 or X > 379 or Y < 132 or Y > 299)
+                      stand = 238 <= X <= 274 and 326 <= Y <= 382
+                      base = 190 <= X <= 322 and 374 <= Y <= 402
+                      link = ((X-205)**2 + (Y-215)**2 < 44**2) or ((X-307)**2 + (Y-215)**2 < 44**2)
+                      color = (38, 211, 226, 255) if border or stand or base else (241, 248, 255, 255) if link else (19, 53, 86, 255) if monitor else bg
+                      pixels.extend(color)
+              def chunk(kind, data):
+                  return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+              png = b"\\x89PNG\\r\\n\\x1a\\n"
+              png += chunk(b"IHDR", struct.pack(">2I5B", size, size, 8, 6, 0, 0, 0))
+              png += chunk(b"IDAT", zlib.compress(bytes(pixels), 9))
+              return png + chunk(b"IEND", b"")
           os.makedirs("src-tauri/icons", exist_ok=True)
           with open("src-tauri/icons/icon.png", "wb") as f:
-              f.write(png)
+              f.write(make_png(512))
+          ico_png = make_png(256)
+          # ICO directory entry containing a valid 256x256 PNG image.
+          header = struct.pack("<HHH", 0, 1, 1)
+          entry = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(ico_png), 22)
+          with open("src-tauri/icons/icon.ico", "wb") as f:
+              f.write(header + entry + ico_png)
           PY
       - name: Install frontend dependencies
         run: npm install
