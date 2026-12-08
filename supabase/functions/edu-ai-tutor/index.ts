@@ -160,7 +160,7 @@ Deno.serve(async (req: Request) => {
               contents: geminiContents,
               generationConfig: { maxOutputTokens: 3072, temperature: 0.3 },
             }),
-            signal: AbortSignal.timeout(modelIndex === 0 ? 18000 : 12000),
+            signal: AbortSignal.timeout(modelIndex === 0 ? 12000 : 9000),
           });
           payload = await response.json().catch(() => ({}));
         } catch (requestError) {
@@ -257,7 +257,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      console.error("EduVault Gemini request timed out; the primary model has a 65-second limit and fallback has a 45-second limit.");
+      console.error("EduVault Gemini request timed out; the configured primary and fallback request budgets were exhausted.");
       return reply({ error: "Both AI attempts took too long to respond. Please retry once. Failed requests are not counted against your successful-request limit.", code: "AI_PROVIDER_TIMEOUT" }, 504);
     }
     console.error("EduVault tutor error", error);
