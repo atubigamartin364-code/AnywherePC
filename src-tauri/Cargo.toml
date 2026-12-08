@@ -14,3 +14,6 @@ tauri = { version = "2", features = [] }
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
