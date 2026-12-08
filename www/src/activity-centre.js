@@ -213,7 +213,7 @@ export function initActivityCentre(client) {
     if(prefError)throw prefError;
     const enabled=new Set((prefs||[]).filter(x=>x.enabled&&implemented.has(x.category)).map(x=>x.category));
     const requests=[];
-    if(["app_usage","device_health","connection_events"].some(x=>enabled.has(x))){
+    if(["app_usage","device_health","connection_events","notification_activity","file_activity","media_activity"].some(x=>enabled.has(x))){
       requests.push(client.from("device_activity_events").select("id,category,event_type,app_name,app_package,resource_title,started_at,ended_at,duration_ms,source,metadata").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("started_at",{ascending:false}).limit(100).then(r=>({kind:"events",...r})));
     }
     // Windows summaries are visible only while app-usage history is enabled.
@@ -239,7 +239,7 @@ export function initActivityCentre(client) {
       (result.data||[]).forEach(item=>{
         if(result.kind==="events"){
           const label=item.app_name||item.resource_title||String(item.event_type||"Activity").replaceAll("_"," ");
-          const detail=[item.category.replaceAll("_"," "),stamp(item.started_at),item.duration_ms?fmtDuration(item.duration_ms):"",item.source||"device"].filter(Boolean).join(" · ");
+          const detail=[item.category.replaceAll("_"," "),item.metadata?.app_package||"",stamp(item.started_at),item.duration_ms?fmtDuration(item.duration_ms):"",item.source||"device"].filter(Boolean).join(" · ");
           rows.push({time:new Date(item.started_at||item.created_at||0).getTime(),html:`<div class="ac-event"><div><b>${esc(label)}</b><div class="ac-muted">${esc(detail)}</div></div><span class="ac-badge">${esc(item.category.replaceAll("_"," "))}</span></div>`});
         }else if(result.kind==="saved_summaries"){
           if(item.metadata?.consent!==true) return;
@@ -259,7 +259,7 @@ export function initActivityCentre(client) {
       });
     }
     rows.sort((a,b)=>b.time-a.time);
-    el("acTimeline").innerHTML=rows.slice(0,100).map(x=>x.html).join("")||'<div class="ac-muted">No enabled activity history has been saved for this device in the last 7 days.</div>';
+    el("acTimeline").innerHTML=rows.slice(0,100).map(x=>x.html).join("")||'<div class="ac-muted">No enabled activity history has been saved for this device in your plan’s retention period.</div>';
   };
   const saveWorkspaceRecord=async({title,destination,kind="link",action="bookmark",details=""})=>{
     const user=await getUser(),deviceId=el("acDevice").value||null;
