@@ -12,7 +12,8 @@ export default defineConfig({
       input: {
         main: resolve(process.cwd(), "www/index.html"),
         register: resolve(process.cwd(), "www/register.html"),
-        manual: resolve(process.cwd(), "www/manual.html")
+        manual: resolve(process.cwd(), "www/manual.html"),
+        recovery: resolve(process.cwd(), "www/recovery.html")
       }
     }
   }
