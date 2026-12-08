@@ -1,4 +1,5 @@
 const DESKTOP_REDIRECT = "anywherepc://auth/callback";
+let initializedClient = null;
 
 export function isDesktopShell() {
   return typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
@@ -17,7 +18,8 @@ export async function startDesktopGoogleOAuth(client) {
 }
 
 export async function initDesktopAuth(client, reportError = () => {}) {
-  if (!isDesktopShell()) return;
+  if (!isDesktopShell() || initializedClient === client) return;
+  initializedClient = client;
   const { getCurrent, onOpenUrl } = await import("@tauri-apps/plugin-deep-link");
 
   const handleUrl = async (rawUrl) => {

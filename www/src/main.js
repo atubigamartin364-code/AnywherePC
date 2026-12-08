@@ -1058,6 +1058,10 @@ $("logout").onclick = async () => {
     }
   });
 
+  // Register the desktop OAuth callback listener before reading the saved session.
+  // This is required when Google reopens an already-running or freshly-launched app.
+  await initDesktopAuth(client, (message) => setError("authError", message));
+
   const { data: { session }, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
   if (session) {
