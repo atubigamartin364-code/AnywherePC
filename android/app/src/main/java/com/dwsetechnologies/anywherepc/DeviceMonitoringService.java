@@ -386,6 +386,7 @@ public class DeviceMonitoringService extends Service {
         data.put("storage_used_mb", Math.max(0, total - free));
         data.put("cpu_model", Build.HARDWARE);
         data.put("cpu_usage_percent", readCpuUsagePercent());
+        data.put("app_cpu_usage_percent", readAppCpuUsagePercent());
         data.put("agent_version", "2.2");
         data.put("device_type", "Android");
         data.put("operating_system", "Android " + Build.VERSION.RELEASE);
@@ -418,6 +419,20 @@ public class DeviceMonitoringService extends Service {
         long totalDelta = second[0] - first[0];
         long idleDelta = second[1] - first[1];
         return Math.max(0, Math.min(100, Math.round(100f * (totalDelta - idleDelta) / totalDelta)));
+    }
+
+
+    /** Measures only this AnywherePC process; never labels it as whole-device CPU. */
+    private Integer readAppCpuUsagePercent() {
+        long cpuStart = android.os.Process.getElapsedCpuTime();
+        long wallStart = SystemClock.elapsedRealtime();
+        try { Thread.sleep(300L); }
+        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return null; }
+        long wallDelta = SystemClock.elapsedRealtime() - wallStart;
+        long cpuDelta = android.os.Process.getElapsedCpuTime() - cpuStart;
+        int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
+        if (wallDelta <= 0L || cpuDelta < 0L) return null;
+        return Math.max(0, Math.min(100, Math.round(100f * cpuDelta / (wallDelta * cores))));
     }
 
     private long[] readCpuCounters() {
