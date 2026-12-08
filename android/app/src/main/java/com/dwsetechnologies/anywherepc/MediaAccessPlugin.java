@@ -36,7 +36,9 @@ public final class MediaAccessPlugin extends Plugin {
     @ActivityCallback private void handleMediaSelection(PluginCall call, ActivityResult result) {
         if (call == null) return;
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
-            call.resolve(new JSObject().put("cancelled", true));
+            JSObject cancelled = new JSObject();
+            cancelled.put("cancelled", true);
+            call.resolve(cancelled);
             return;
         }
         Intent data = result.getData();
