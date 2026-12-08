@@ -50,10 +50,11 @@ export function initAITSupport(client) {
     const row={id:conversationId,user_id:user.id,item_type:"edu_ai_conversation",title:(first?.content||"AI IT support conversation").slice(0,90),content:JSON.stringify(messages.slice(-100)),updated_at:new Date().toISOString(),metadata:{kind:"it_support_conversation",conversation_id:conversationId,message_count:messages.length}};
     const {error}=await client.from("device_sync_items").upsert(row,{onConflict:"id"});if(error)throw error;
   };
-  window.apcOpenITSupportConversation=(savedMessages,title)=>{
+  window.apcOpenITSupportConversation=(savedMessages,title,savedId)=>{
+    conversationId=savedId||conversationId;
     messages=Array.isArray(savedMessages)?savedMessages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-100):[];
     chat.innerHTML="";messages.forEach(m=>add(m.role,m.content));status.textContent="Previous support conversation reopened: "+(title||"Saved conversation");
-    root.scrollIntoView({behavior:"smooth",block:"start"});
+    if(typeof window.apcNavigateTo==="function")window.apcNavigateTo("apcAITSupport");root.scrollIntoView({behavior:"smooth",block:"start"});
   };
   const add=(role,content)=>{const node=document.createElement("div");node.className="ai-message "+role;node.textContent=content;chat.append(node);chat.scrollTop=chat.scrollHeight;};
   const reset=()=>{persistConversation().catch(()=>{});messages=[];conversationId=globalThis.crypto?.randomUUID?.()||("support-"+Date.now());chat.innerHTML="";add("assistant","New support session. Describe the problem and include any error text or recent changes.");status.textContent="";};
