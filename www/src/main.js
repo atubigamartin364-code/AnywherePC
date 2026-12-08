@@ -6,6 +6,7 @@ import { initEduVault } from "./edu-vault.js";
 import { initAITSupport } from "./ai-it-assistant.js";
 import { initSupportCenter } from "./support-center.js";
 import { initActivityCentre } from "./activity-centre.js";
+import { initDocumentTools } from "./document-tools.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const NativeLocation = registerPlugin("DeviceLocation");
@@ -542,7 +543,7 @@ function ensureFeatureCenters() {
  root.innerHTML=`
  <style>#apcFeatureCenters .fc{background:var(--panel,#111d31);border:1px solid var(--line,#293c59);border-radius:15px;padding:16px;min-width:0}#apcFeatureCenters h3{margin:0 0 8px}#apcFeatureCenters p{color:var(--muted);font-size:12px;line-height:1.5}#apcFeatureCenters input,#apcFeatureCenters textarea,#apcFeatureCenters select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:8px;border:1px solid var(--line);background:#091426;color:var(--text)}#apcFeatureCenters button{margin:5px 4px 5px 0}#apcFeatureCenters .fcstatus{font-size:12px;white-space:pre-wrap}</style>
  <section class="fc"><h3>📍 Share this phone's location</h3><p>Use the installed Android app to share this phone's location after granting permission. To see another device, enable location sharing on that device itself.</p><button id="fcLocation">Share this phone's current location</button><div id="fcLocationStatus" class="fcstatus"></div><div id="fcLocationHistory"></div></section><section class="fc"><h3>📡 Lost-device recovery</h3><p>Select this phone's registered device and start its monitoring agent first. Start only on a phone you own or are authorized to manage. Location and Bluetooth are optional, visible, and can be stopped at any time. Bluetooth encounters are proximity evidence, not GPS fixes.</p><label><input id="fcRecoveryLocation" type="checkbox"> I consent to continuous location sharing from this phone</label><label><input id="fcRecoveryBle" type="checkbox"> I consent to Bluetooth beacon advertising and nearby scanning</label><label><input id="fcRecoveryEncounterLocation" type="checkbox"> I consent to share approximate GPS with owners when this phone detects their missing device by Bluetooth</label><button id="fcRecoveryStart">Start recovery</button><button id="fcRecoveryStop">Stop recovery</button><div id="fcRecoveryStatus" class="fcstatus">Recovery is stopped until you explicitly start it.</div><div id="fcBleHistory" class="fcstatus"></div></section>
- <section class="fc"><h3>🛡️ Security Center</h3><p>Enable Android device administration on the phone itself. Remote wipe requests always require a second, explicit confirmation on that phone.</p><select id="fcSecurityDevice"></select><button id="fcAdminEnable">Enable Android device controls</button><button id="fcLost">Mark as lost</button><div id="fcSecurityStatus" class="fcstatus"></div><div id="fcSecurityEvents"></div></section>
+ <section class="fc"><h3>🛡️ Security Center</h3><p>Enable Android device administration on the phone itself. Remote wipe requests always require a second, explicit confirmation on that phone.</p><select id="fcSecurityDevice"></select><button id="fcAdminEnable">Enable Android device controls</button><button id="fcLost">Mark as lost</button><button id="fcStolen" class="danger" type="button">Report as stolen</button><div id="fcSecurityStatus" class="fcstatus"></div><div id="fcSecurityEvents"></div></section>
  <section class="fc"><h3>⚙️ Command Queue</h3><p>Queue refresh, ring, or screen-lock requests. Android requires device administration to be enabled on the phone; Windows requires the updated agent. Wipe requests always need confirmation on the Android device.</p><select id="fcCommandDevice"></select><select id="fcCommandType"><option value="refresh_status">Refresh status</option><option value="ring">Ring / alert</option><option value="lock_screen">Lock screen (Android / Windows)</option><option value="wipe_request">Request device wipe (on-device confirmation)</option></select><button id="fcQueue">Queue command</button><div id="fcCommandStatus" class="fcstatus"></div></section>
  <section class="fc"><h3>☁️ Sync Center</h3><p>Save personal notes and links in your AnywherePC account.</p><input id="fcSyncTitle" placeholder="Title"><textarea id="fcSyncContent" rows="2" placeholder="Note or link"></textarea><button id="fcSyncSave">Save item</button><div id="fcSyncItems"></div></section>
  <section class="fc"><h3>📋 Universal Clipboard</h3><p>Sync text securely to your AnywherePC account. Use Paste from this device or Copy on a saved item to move text manually between signed-in devices. Clipboard contents are never read or copied automatically.</p><textarea id="fcClipText" rows="3" placeholder="Type or paste text to sync"></textarea><button id="fcClipPaste" type="button">Paste from this device</button><button id="fcClipSave" type="button">Save to cloud clipboard</button><button id="fcClipRefresh" type="button">Refresh synced items</button><div id="fcClipStatus" class="fcstatus" role="status"></div><div id="fcClipItems"></div></section>
@@ -692,7 +693,7 @@ function ensureDashboardNavigation() {
     menu.innerHTML='<div class="menu-brand"><div class="menu-logo">A</div><div><b>AnywherePC</b><div style="font-size:10px;color:#9bb9d3">DWSE TECHNOLOGIES</div></div><button id="apcMenuClose" class="secondary" style="margin-left:auto;padding:7px 10px">✕</button></div>'+
       '<div class="menu-caption">Command centre</div><a href="#apcOverview"><span class="menu-icon">▦</span>Overview & device status</a><a href="#deviceList"><span class="menu-icon">▣</span>My devices</a>'+
       '<div class="menu-caption">Device management</div><a href="#apcFeatureCenters"><span class="menu-icon">📍</span>Track my devices</a><a href="#apcFeatureCenters"><span class="menu-icon">⌖</span>Location & lost-device recovery</a><a href="#apcFeatureCenters"><span class="menu-icon">⚡</span>Device commands</a><a href="#anywherepcInvitations"><span class="menu-icon">♧</span>Device relationships & invitations</a>'+
-      '<div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
+      '<div class="menu-caption">Documents & productivity</div><a href="#apcDocumentTools"><span class="menu-icon">▧</span>PDF tools, converter & scanner</a><div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
       '<div class="menu-caption">Support & intelligence</div><a href="#apcSupportCenter"><span class="menu-icon">✉</span>Support requests & cases</a><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
     const searchPanel=document.getElementById("apcGlobalSearch");
@@ -721,10 +722,10 @@ function ensureDashboardNavigation() {
 }
 function showDashboardFeature(targetId){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
- const historyNames={apcOverview:"Workspace overview",deviceList:"My devices",apcFeatureCenters:"Device tools",anywherepcPairing:"Device pairing",anywherepcInvitations:"Device invitations",apcStudyCenter:"Study centre",apcEduVault:"AnywherePC EduVault",apcAITSupport:"AI IT Assistant",apcSupportCenter:"Support centre",apcFilesPanel:"File transfer",apcStreamPanel:"Screen sharing",apcCloudPanel:"Cloud files",apcActivityCentre:"Activity Centre"};
+ const historyNames={apcOverview:"Workspace overview",deviceList:"My devices",apcFeatureCenters:"Device tools",apcDocumentTools:"PDF tools, converter and scanner",anywherepcPairing:"Device pairing",anywherepcInvitations:"Device invitations",apcStudyCenter:"Study centre",apcEduVault:"AnywherePC EduVault",apcAITSupport:"AI IT Assistant",apcSupportCenter:"Support centre",apcFilesPanel:"File transfer",apcStreamPanel:"Screen sharing",apcCloudPanel:"Cloud files",apcActivityCentre:"Activity Centre"};
  const historyTarget=targetId==="deviceList"?"#deviceList":"#"+targetId;
  window.apcRecordWorkspaceActivity?.({kind:"page",action:"visit",title:historyNames[targetId]||targetId,destination:historyTarget});
- const roots=["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcSupportCenter","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];
+ const roots=["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcSupportCenter","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"];
  roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));
  const topline=dashboard.querySelector(":scope > .topline");
  const stats=dashboard.querySelector(":scope > .stats");
@@ -836,7 +837,7 @@ async function ensureNativeDeviceMonitoring() {
 function startDashboard() {
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   show("dashboard");
-  ["apcFeatureCenters","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
+  ["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
   $("logout").classList.remove("hidden");
   $("headerLogin").classList.add("hidden");
 
@@ -852,6 +853,7 @@ function startDashboard() {
       ["Support requests", () => initSupportCenter(client)],
       ["Device tools", ensureFeatureCenters],
       ["Activity Centre", () => initActivityCentre(client)],
+      ["PDF, converter & scanner", initDocumentTools],
       ["Device pairing", ensurePairingPanel],
       ["Device invitations", ensureInvitationPanel],
       ["Dashboard navigation", ensureDashboardNavigation]
@@ -859,7 +861,7 @@ function startDashboard() {
     for (const [name, initialize] of modules) {
       try {
         Promise.resolve(initialize()).then(() => {
-          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Support requests":"apcSupportCenter", "Device tools":"apcFeatureCenters", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
+          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Support requests":"apcSupportCenter", "Device tools":"apcFeatureCenters", "PDF, converter & scanner":"apcDocumentTools", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations" })[name];
           if (featureId) document.getElementById(featureId)?.classList.add("apc-view-hidden");
         }).catch(error => console.error("AnywherePC feature failed to initialize:", name, error));
       } catch (error) {
