@@ -38,6 +38,21 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Restore persistent beta signing identity
+        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
+        env:
+          ANDROID_BETA_KEYSTORE_B64: ${{ secrets.ANYWHEREPC_ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$ANDROID_BETA_KEYSTORE_B64" ]; then
+            echo "::error::Add the repository Actions secret ANYWHEREPC_ANDROID_DEBUG_KEYSTORE_B64 before building. This keeps the Android signing certificate stable between beta updates."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_BETA_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          echo "Persistent beta debug signing key restored."
+
+
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
