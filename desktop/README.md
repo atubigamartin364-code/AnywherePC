@@ -44,3 +44,8 @@ Google OAuth and password recovery must be tested in the packaged desktop WebVie
 - The public Supabase publishable/anon key is not a secret; service-role keys, signing keys and user passwords must never be embedded in the app.
 - Current CI packages are unsigned beta builds. Code signing, notarization, installer upgrade/uninstall testing, auto-update signing, privacy review and physical-device acceptance tests are production release gates.
 - Windows 7 is not a supported Tauri target. Its separate legacy Python agent path is testing-only; Windows 7 is end-of-life.
+
+
+## Desktop Google sign-in
+
+The desktop client opens Google OAuth in the user's default browser and returns to the installed app through the `anywherepc://auth/callback` deep link using the Supabase PKCE code exchange. Add `anywherepc://auth/callback` to the Supabase project's Authentication URL Configuration > Redirect URLs before testing Google sign-in in packaged desktop builds. The app validates the callback scheme, host and path before exchanging the one-time authorization code. The PKCE verifier remains in the same desktop app profile; completing the flow in a different browser/profile is not supported.
