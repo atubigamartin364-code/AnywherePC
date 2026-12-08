@@ -141,6 +141,17 @@ export function initCloudStorage(client) {
     return currentUser;
   }
 
+  window.apcOpenCloudFile=async(relativePath)=>{
+    await getUser();
+    const clean=String(relativePath||"").replace(/^\\/+|\\/+$|\\.\\./g,"");
+    if(!clean)throw new Error("No cloud file path was saved.");
+    const {data,error}=await bucket.download(fullPath(clean));if(error)throw error;
+    const url=URL.createObjectURL(data),link=document.createElement("a");
+    link.href=url;link.download=clean.split("/").pop()||"download";link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    if(typeof window.apcNavigateTo==="function")window.apcNavigateTo("apcCloudPanel");
+  };
+
   async function listFolder(folder) {
     const results = [];
     let offset = 0;
@@ -585,6 +596,15 @@ export function initCloudStorage(client) {
         });
 
         if (error) throw error;
+        const historyId=globalThis.crypto?.randomUUID?.();
+        if(historyId){
+          const {error:historyError}=await client.from("device_sync_items").insert({
+            id:historyId,user_id:currentUser.id,item_type:"file",title:file.name,content:relative,storage_path:relative,
+            metadata:{kind:"workspace_history",record_type:"file",action:"upload",bucket:"user-files"}
+          });
+          if(historyError)console.warn("Uploaded file, but its resume record could not be saved:",historyError);
+        }
+        window.apcRecordWorkspaceActivity?.({kind:"file",action:"upload",title:file.name,destination:"cloud-file:"+relative});
       }
 
       input.value = "";
