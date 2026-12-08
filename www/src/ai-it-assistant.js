@@ -53,7 +53,7 @@ export function initAITSupport(client) {
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The assistant did not return an answer.");
       messages.push({role:"assistant",content:data.answer});add("assistant",data.answer);status.textContent="Diagnosis received. Verify each step before applying changes.";
-    }catch(e){const message=e?.message||String(e);add("assistant","I couldn't reach the online troubleshooting service. "+message+"\n\nCheck your internet connection and sign-in session, then try again.");status.textContent="Online AI unavailable.";}
+    }catch(e){let detail=e?.message||String(e);try{if(e?.context&&typeof e.context.json==="function"){const body=await e.context.clone().json();if(body?.error)detail=body.error;}}catch{}const code=e?.context?.status||e?.status||null;const message=(code?"HTTP "+code+": ":"")+detail;add("assistant","The online troubleshooting service could not complete this request. "+message+"\n\nYour message was not counted as a successful AI request. Check your connection and try again. If the problem repeats, share this exact error with support.");status.textContent=code?"Online AI request failed ("+code+").":"Online AI unavailable.";}
     finally{ask.disabled=false;input.focus();}
   }
   ask.addEventListener("click",send);
