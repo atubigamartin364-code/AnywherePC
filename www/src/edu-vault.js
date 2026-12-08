@@ -1,4 +1,13 @@
 const BUCKET = "edu-vault";
+const makeConversationId = () => {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for (let i=0;i<16;i++) bytes[i]=Math.floor(Math.random()*256);
+  bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
+  const h=[...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
+  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+};
 const $ = (root,id) => root.querySelector("#"+id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const allowed = new Set(["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","image/jpeg","image/png"]);
@@ -467,7 +476,7 @@ Please try one of these:
   window.apcOpenEduConversation=(id)=>{openSavedConversation(id);if(typeof window.apcNavigateTo==="function")window.apcNavigateTo("apcEduVault");status("evTutorStatus").textContent="Previous conversation opened from Activity Centre. Continue where you left off.";root.querySelector('[data-tab="tutor"]')?.click();root.scrollIntoView({behavior:"smooth",block:"start"});};
   function startNewConversation(){
     if(chat.length)persistConversation();
-    chat=[];activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2)));
+    chat=[];activeConversationId=(makeConversationId());
     status("evChat").innerHTML="";addChat("assistant","New conversation started. What would you like to learn?");
     status("evTutorStatus").textContent="";renderConversationHistory(status("evHistorySearch").value);
   }
