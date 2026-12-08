@@ -434,7 +434,7 @@ Please try one of these:
   }
   async function syncConversationToCloud(item){
     if(!historyUserId || !item?.id || !item.messages?.length)return;
-    const row={id:item.id,user_id:historyUserId,item_type:"edu_ai_conversation",title:item.title||"AI Tutor conversation",content:JSON.stringify(item.messages),updated_at:new Date().toISOString(),metadata:{conversation_id:item.id,message_count:item.messages.length,updated_at:item.updatedAt||new Date().toISOString()}};
+    const row={id:item.id,user_id:historyUserId,item_type:"edu_ai_conversation",title:item.title||"AI Tutor conversation",content:JSON.stringify(item.messages),updated_at:new Date().toISOString(),metadata:{kind:"edu_tutor_conversation",conversation_id:item.id,message_count:item.messages.length,updated_at:item.updatedAt||new Date().toISOString()}};
     const {error}=await client.from("device_sync_items").upsert(row,{onConflict:"id"});
     if(error)status("evTutorStatus").textContent="Saved on this device; cloud history sync is temporarily unavailable.";
   }
@@ -464,6 +464,7 @@ Please try one of these:
     activeConversationId=item.id;chat=item.messages.map(m=>({role:m.role,content:m.content}));
     renderActiveChat();status("evTutorStatus").textContent="Previous conversation opened. Ask a follow-up to continue.";
   }
+  window.apcOpenEduConversation=(id)=>{openSavedConversation(id);status("evTutorStatus").textContent="Previous conversation opened from Activity Centre. Continue where you left off.";root.querySelector('[data-tab="tutor"]')?.click();root.scrollIntoView({behavior:"smooth",block:"start"});};
   function startNewConversation(){
     if(chat.length)persistConversation();
     chat=[];activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2)));
@@ -477,6 +478,7 @@ Please try one of these:
       const {data,error}=await client.from("device_sync_items").select("id,title,content,metadata,created_at,updated_at").eq("user_id",user.id).eq("item_type","edu_ai_conversation").order("updated_at",{ascending:false}).limit(50);
       if(error)throw error;
       for(const row of data||[]){
+        if(row.metadata?.kind==="it_support_conversation")continue;
         let messages=[];try{messages=JSON.parse(row.content||"[]");}catch(e){}
         if(!Array.isArray(messages))continue;
         const id=row.metadata?.conversation_id||row.id;
