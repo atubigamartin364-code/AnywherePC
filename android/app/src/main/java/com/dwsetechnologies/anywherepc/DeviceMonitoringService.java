@@ -427,8 +427,8 @@ public class DeviceMonitoringService extends Service {
         // Android 15 vendor builds can disable one or more CPU clocks. Try
         // process-wide time first, then two independent current-thread clocks.
         long processStart = android.os.Process.getElapsedCpuTime();
+        long procTicksStart = readProcSelfCpuTicks();
         long debugThreadStart = android.os.Debug.threadCpuTimeNanos();
-        long systemThreadStart = SystemClock.currentThreadTimeMillis();
         long wallStart = SystemClock.elapsedRealtime();
         try { Thread.sleep(750L); }
         catch (InterruptedException interrupted) {
@@ -438,33 +438,63 @@ public class DeviceMonitoringService extends Service {
 
         long wallDelta = SystemClock.elapsedRealtime() - wallStart;
         long processDelta = android.os.Process.getElapsedCpuTime() - processStart;
+        long procTicksEnd = readProcSelfCpuTicks();
         long debugThreadEnd = android.os.Debug.threadCpuTimeNanos();
         long debugThreadDelta = debugThreadEnd >= 0L && debugThreadStart >= 0L
             ? debugThreadEnd - debugThreadStart : -1L;
-        long systemThreadEnd = SystemClock.currentThreadTimeMillis();
-        long systemThreadDelta = systemThreadEnd >= 0L && systemThreadStart >= 0L
-            ? systemThreadEnd - systemThreadStart : -1L;
         int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
         if (wallDelta <= 0L) return null;
 
-        // A zero process delta can be a valid idle sample, but use a thread
-        // clock when process time is unavailable or does not advance.
-        long cpuDeltaMs;
-        if (processDelta > 0L) {
+        // Some Android vendor builds restrict process CPU clocks. /proc/self/stat
+        // provides this app process's own user+kernel CPU ticks when permitted.
+        long cpuDeltaMs = -1L;
+        if (processStart >= 0L && processDelta >= 0L) {
             cpuDeltaMs = processDelta;
-        } else if (debugThreadDelta >= 0L) {
+        } else if (procTicksStart >= 0L && procTicksEnd >= procTicksStart) {
+            long ticksPerSecond = getClockTicksPerSecond();
+            if (ticksPerSecond > 0L) {
+                cpuDeltaMs = Math.round((procTicksEnd - procTicksStart) * 1000.0 / ticksPerSecond);
+            }
+        }
+        if (cpuDeltaMs < 0L && debugThreadDelta >= 0L) {
             cpuDeltaMs = debugThreadDelta / 1_000_000L;
-        } else if (systemThreadDelta >= 0L) {
-            cpuDeltaMs = systemThreadDelta;
-        } else if (processStart >= 0L && processDelta == 0L) {
-            cpuDeltaMs = 0L;
-        } else {
+        }
+        if (cpuDeltaMs < 0L) {
             Log.w(TAG, "Android did not expose a usable CPU clock for this process.");
             return null;
         }
 
         return Math.max(0, Math.min(100,
             Math.round(100f * cpuDeltaMs / (wallDelta * cores))));
+    }
+
+    /** Reads this app process's own CPU ticks; never reads other applications. */
+    private long readProcSelfCpuTicks() {
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/stat"))) {
+            String stat = reader.readLine();
+            if (stat == null) return -1L;
+            int close = stat.lastIndexOf(')');
+            if (close < 0 || close + 2 >= stat.length()) return -1L;
+            String[] fields = stat.substring(close + 2).trim().split("\\s+");
+            // After the process name: state=field 3, utime=14, stime=15.
+            if (fields.length <= 12) return -1L;
+            long userTicks = Long.parseLong(fields[11]);
+            long systemTicks = Long.parseLong(fields[12]);
+            if (userTicks < 0L || systemTicks < 0L || Long.MAX_VALUE - userTicks < systemTicks) return -1L;
+            return userTicks + systemTicks;
+        } catch (Exception error) {
+            Log.w(TAG, "Could not read this app's own CPU counters.", error);
+            return -1L;
+        }
+    }
+
+    private long getClockTicksPerSecond() {
+        try {
+            return android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK);
+        } catch (Exception error) {
+            Log.w(TAG, "Could not read kernel clock tick frequency.", error);
+            return -1L;
+        }
     }
 
     private long[] readCpuCounters() {
