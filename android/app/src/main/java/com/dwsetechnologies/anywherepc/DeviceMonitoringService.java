@@ -24,6 +24,7 @@ public class DeviceMonitoringService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private volatile boolean running = false;
     private volatile boolean sending = false;
+    private volatile boolean pollingCommands = false;
     private static volatile String state = "stopped";
     private Runnable ticker;
     private Runnable commandTicker;
@@ -92,8 +93,15 @@ public class DeviceMonitoringService extends Service {
                 commandTicker = new Runnable() {
                     @Override public void run() {
                         if (!running) return;
-                        new Thread(() -> pollCommands(credentials), "AnywherePC-CommandPoll").start();
-                        handler.postDelayed(this, 15_000L);
+                        if (!pollingCommands) {
+                            pollingCommands = true;
+                            new Thread(() -> {
+                                try { pollCommands(credentials); }
+                                finally { pollingCommands = false; }
+                            }, "AnywherePC-CommandPoll").start();
+                        }
+                        // Command checks run once per minute to reduce background wakeups and radio use.
+                        handler.postDelayed(this, 60_000L);
                     }
                 };
                 handler.post(commandTicker);
