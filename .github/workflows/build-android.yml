@@ -186,6 +186,10 @@ jobs:
 
       - name: Run Android lint and compile debug APK plus signed release APK and bundle
         working-directory: android
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANYWHEREPC_RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon lintDebug assembleDebug assembleRelease bundleRelease
 
       - name: Upload APK artifact
