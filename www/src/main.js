@@ -19,6 +19,8 @@ const $ = (id) => document.getElementById(id);
 let client = null, devices = [], selectedId = null, refreshTimer = null;
 let featureModulesStarted = false;
 let nativeMonitoringSetup = false;
+let lastOverviewRefresh = 0;
+let overviewRefreshInFlight = false;
 const metricFields = [
  ["Battery","battery_level","%"],["Charging","charging_status",""],["Battery temperature","battery_temperature","°C"],
  ["CPU usage","cpu_usage_percent","%"],["CPU model","cpu_model",""],["RAM used","used_ram_mb","MB"],["RAM available","available_ram_mb","MB"],["RAM total","total_ram_mb","MB"],
@@ -156,7 +158,11 @@ async function deleteRegisteredDevice(deviceId) {
 }
 
 async function loadDashboardOverview(user) {
-  const since = new Date(Date.now()-7*86400000).toISOString();
+  const now = Date.now();
+  if (overviewRefreshInFlight || now - lastOverviewRefresh < 60000) return;
+  overviewRefreshInFlight = true;
+  lastOverviewRefresh = now;
+  const since = new Date(now-7*86400000).toISOString();
   try {
     const [alertsResult, openResult, recentCasesResult] = await Promise.all([
       client.from("device_security_events").select("id,device_id,event_type,severity,created_at,details",{count:"exact"}).eq("user_id",user.id).gte("created_at",since).order("created_at",{ascending:false}).limit(5),
@@ -182,6 +188,8 @@ async function loadDashboardOverview(user) {
   } catch(error) {
     $("apcRecentAlerts").textContent="Recent alerts could not be loaded: "+errorText(error);
     $("apcSupportPreview").textContent="Support cases could not be loaded: "+errorText(error);
+  } finally {
+    overviewRefreshInFlight = false;
   }
 }
 
@@ -190,10 +198,10 @@ async function loadDevices() {
  try {
   const {data:{user},error:userError} = await client.auth.getUser();
   if (userError) throw userError; if (!user) throw new Error("Your session has expired. Please sign in again.");
-  const {data,error} = await client.from("device_records").select("*").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
+  const {data,error} = await client.from("device_records").select("id,device_name,device_type,operating_system,last_heartbeat,battery_level,charging_status,battery_temperature,cpu_usage_percent,cpu_model,used_ram_mb,available_ram_mb,total_ram_mb,storage_used_mb,storage_free_mb,storage_total_mb,network_type,network_connected,local_ip,uptime_seconds").eq("user_id",user.id).order("last_heartbeat",{ascending:false});
   if (error) throw error;
   devices = data || []; renderList(); if (window.apcRefreshFeatureDeviceSelects) window.apcRefreshFeatureDeviceSelects(); $("lastSync").textContent = new Date().toLocaleTimeString();
-  await loadDashboardOverview(user);
+  void loadDashboardOverview(user);
   $("authState").textContent = "Connected"; $("authState").style.color = "var(--mint)";
  } catch (e) { setError("pageError",errorText(e)); $("authState").textContent = "Update failed"; }
  finally { $("refresh").disabled = false; }
@@ -847,8 +855,21 @@ async function ensureNativeDeviceMonitoring() {
   }
 }
 
+
+function ensureBrowserMonitoringHint() {
+  if (isNativeAndroid || !/Android/i.test(navigator.userAgent) || document.getElementById("apcBrowserMonitoringHint")) return;
+  const hint = document.createElement("section");
+  hint.id = "apcBrowserMonitoringHint";
+  hint.setAttribute("role", "status");
+  hint.style.cssText = "margin:14px 0;padding:14px 16px;border:1px solid #60a5fa55;border-radius:12px;background:#eff6ff;color:#1e3a8a;line-height:1.5";
+  hint.innerHTML = "<strong>Phone monitoring note</strong><br>You're viewing AnywherePC in Chrome. Browser sign-in does not start Android background monitoring. To show this phone as online, open the installed AnywherePC Android app, sign in with the same account, and allow its visible monitoring notification. Return here and refresh the device list.";
+  const target = document.getElementById("deviceList") || document.querySelector("#dashboard .layout");
+  if (target) target.parentNode.insertBefore(hint, target);
+}
+
 function startDashboard() {
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
+  ensureBrowserMonitoringHint();
   show("dashboard");
   ["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
   $("logout").classList.remove("hidden");
