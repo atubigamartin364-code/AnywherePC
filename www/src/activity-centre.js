@@ -18,15 +18,15 @@ const groups = [
     ["media_activity","Photos & videos","Only items selected by the user or explicitly granted through a system picker."]
   ]},
   {title:"Device, security & connections",description:"Device health and important connection events.",items:[
-    ["device_health","Device health","Battery, storage, connectivity and health alerts; event history is opt-in."],
-    ["connection_events","Connection history","Online/offline transitions inferred from device heartbeats."],
+    ["device_health","Device health","Opt-in alerts for low battery, low storage and high battery temperature from device heartbeats."],
+    ["connection_events","Connection history","Opt-in records when a device reconnects after a heartbeat gap; exact offline time is estimated."],
     ["screen_sessions","Screen sessions","Screen-sharing sessions started with visible Android consent."]
   ]},
   {title:"Location & safety",description:"Location history is independent from activity history.",items:[
     ["location_history","Location history","Separate location permission, sharing controls and recovery service."]
   ]}
 ];
-const implemented = new Set(["app_usage","screen_time","continue_anywhere","account_security","screen_sessions","location_history"]);
+const implemented = new Set(["app_usage","screen_time","continue_anywhere","account_security","device_health","connection_events","screen_sessions","location_history"]);
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDuration = ms => {
   const minutes=Math.max(0,Math.round(Number(ms||0)/60000));
@@ -77,7 +77,7 @@ export function initActivityCentre(client) {
     <div class="ac-row"><label for="acDevice"><b>Device</b></label><select id="acDevice"></select><button id="acRefresh" class="secondary">Refresh activity</button></div>
     <div id="acGroups" class="ac-groups"></div>
     <div class="ac-row"><button id="acSave">Save selections</button><button id="acPause" class="secondary">Pause all</button><button id="acDelete" class="danger">Delete 7-day activity history</button></div>
-    <p class="ac-muted">Available now: Android App Timeline and current daily Screen Time (requires Android Usage Access); Windows foreground-app summaries (requires the Windows agent consent prompt and the app-usage preference); security events, screen-session records and owner-enabled location history. Device-health event history, automatic connection-event history, browser history, call logs, message logs, notification-content sync and automatic file/media monitoring are not active in this build.</p>
+    <p class="ac-muted">Available now: Android App Timeline and current daily Screen Time (requires Android Usage Access); Windows foreground-app summaries (requires the Windows agent consent prompt and app-usage preference); security events; opt-in device-health threshold alerts and reconnection events from heartbeats; screen-session records; and owner-enabled location history. Browser history, call logs, notification-content sync and automatic file/media monitoring remain unavailable.</p>
     <hr style="border:0;border-top:1px solid #e1e8f0;margin:20px 0">
     <h3 style="font-size:16px;margin:0 0 6px">Recent activity</h3>
     <p class="ac-muted">The timeline combines supported activity records across devices. It never reads private messages, passwords, keystrokes or screen contents.</p>
