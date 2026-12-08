@@ -464,7 +464,7 @@ Please try one of these:
     activeConversationId=item.id;chat=item.messages.map(m=>({role:m.role,content:m.content}));
     renderActiveChat();status("evTutorStatus").textContent="Previous conversation opened. Ask a follow-up to continue.";
   }
-  window.apcOpenEduConversation=(id)=>{openSavedConversation(id);status("evTutorStatus").textContent="Previous conversation opened from Activity Centre. Continue where you left off.";root.querySelector('[data-tab="tutor"]')?.click();root.scrollIntoView({behavior:"smooth",block:"start"});};
+  window.apcOpenEduConversation=(id)=>{openSavedConversation(id);if(typeof window.apcNavigateTo==="function")window.apcNavigateTo("apcEduVault");status("evTutorStatus").textContent="Previous conversation opened from Activity Centre. Continue where you left off.";root.querySelector('[data-tab="tutor"]')?.click();root.scrollIntoView({behavior:"smooth",block:"start"});};
   function startNewConversation(){
     if(chat.length)persistConversation();
     chat=[];activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()+"-"+Math.random().toString(36).slice(2)));
