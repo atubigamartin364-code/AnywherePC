@@ -546,30 +546,26 @@ Please try one of these:
     }
     finally{button.disabled=false;}
   };
-  const submitTutorFromKeyboard = event => {
-    const isEnter = event.key === "Enter" || event.keyCode === 13 || event.which === 13;
+  // Capture keyboard actions at the tutor container so Android WebView IMEs,
+  // hardware keyboards and desktop browsers all use the same send path.
+  let lastTutorKeyboardSendAt = 0;
+  const sendTutorFromKeyboard = event => {
+    const isEnter = event.key === "Enter" || event.keyCode === 13 || event.which === 13 ||
+      event.inputType === "insertLineBreak" || event.inputType === "insertParagraph";
     if (!isEnter || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    if (event.type === "beforeinput" && !/^insert(LineBreak|Paragraph)$/.test(event.inputType || "")) return;
     event.preventDefault();
     event.stopPropagation();
+    const now = Date.now();
+    if (now - lastTutorKeyboardSendAt < 500) return;
+    const question = status("evQuestion");
     const send = status("evAsk");
-    if (send && !send.disabled && status("evQuestion").value.trim()) send.click();
+    if (!question || !send || send.disabled || !question.value.trim()) return;
+    lastTutorKeyboardSendAt = now;
+    send.click();
   };
-  status("evQuestion").addEventListener("keydown", submitTutorFromKeyboard);
-  status("evQuestion").addEventListener("keyup", event => {
-    if ((event.key === "Enter" || event.keyCode === 13) && !event.shiftKey) {
-      // Some Android IMEs deliver the action on keyup instead of keydown.
-      const send = status("evAsk");
-      if (send && !send.disabled && status("evQuestion").value.trim()) submitTutorFromKeyboard(event);
-    }
-  });
-  status("evQuestion").addEventListener("beforeinput", event => {
-    // Android WebView keyboards may emit insertLineBreak without a normal Enter key.
-    if (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") {
-      event.preventDefault();
-      const send = status("evAsk");
-      if (send && !send.disabled && status("evQuestion").value.trim()) send.click();
-    }
-  });
+  root.addEventListener("keydown", sendTutorFromKeyboard, true);
+  status("evQuestion").addEventListener("beforeinput", sendTutorFromKeyboard);
   status("evClearChat").onclick=startNewConversation;
   loadConversationHistory().catch(e=>{status("evTutorStatus").textContent="Could not load saved chat history: "+e.message;});
 
