@@ -383,6 +383,16 @@ export function initCloudStorage(client) {
           await loadFiles();
         }, true);
 
+        const saveForLater = await makeButton("Save for later", async () => {
+          await getUser();
+          const {error}=await client.from("device_sync_items").insert({
+            user_id:currentUser.id,item_type:"file",title:entry.name,content:filePath,storage_path:filePath,
+            metadata:{kind:"workspace_history",record_type:"file",action:"bookmark",bucket:"user-files"}
+          });
+          if(error)throw error;
+          status.textContent="File saved to Activity Centre · Continue Anywhere.";
+        }, true);
+
         const previewButton = await makeButton("Preview", async () => {
           const type = entry.metadata?.mimetype || "";
           if (!type.startsWith("image/") && !type.startsWith("video/")) {
@@ -395,7 +405,7 @@ export function initCloudStorage(client) {
           showPreview(entry, data.signedUrl);
         }, true);
 
-        actions.append(previewButton, download, rename, remove);
+        actions.append(saveForLater, previewButton, download, rename, remove);
       }
 
       row.append(name, actions);
