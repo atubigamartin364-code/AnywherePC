@@ -16,6 +16,12 @@ Deno.serve(async(req)=>{
   const tokenHash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
   const {data:token,error:tokenError}=await admin.from("device_agent_tokens").select("device_id,owner_id").eq("token_hash",tokenHash).eq("device_id",deviceId).is("revoked_at",null).maybeSingle();
   if(tokenError||!token)return reply({error:"Invalid or revoked device token"},401);
+  const {data:scannerEnrollment,error:scannerEnrollmentError}=await admin.from("device_recovery_enrollments")
+    .select("enrollment_status,community_bluetooth_enabled,encounter_location_enabled")
+    .eq("device_id",token.device_id).eq("owner_id",token.owner_id).maybeSingle();
+  if(scannerEnrollmentError)throw scannerEnrollmentError;
+  if(!scannerEnrollment||scannerEnrollment.enrollment_status!=="active"||!scannerEnrollment.community_bluetooth_enabled)
+    return reply({error:"Bluetooth community recovery is not enabled for this device"},403);
   // Only a token-authenticated device request may trigger expired-beacon cleanup.
   await admin.from("device_ble_beacons").delete().lt("expires_at",new Date().toISOString());
   const beaconHash=String(body.beacon_hash||"");
@@ -35,9 +41,15 @@ Deno.serve(async(req)=>{
   const {data:beacon,error:beaconError}=await admin.from("device_ble_beacons").select("device_id,owner_id").eq("beacon_hash",beaconHash).gt("expires_at",new Date().toISOString()).maybeSingle();
   if(beaconError)throw beaconError;
   if(!beacon)return reply({success:true,matched:false});
+  const {data:observedEnrollment,error:observedEnrollmentError}=await admin.from("device_recovery_enrollments")
+    .select("enrollment_status,community_bluetooth_enabled")
+    .eq("device_id",beacon.device_id).eq("owner_id",beacon.owner_id).maybeSingle();
+  if(observedEnrollmentError)throw observedEnrollmentError;
+  if(!observedEnrollment||observedEnrollment.enrollment_status!=="active"||!observedEnrollment.community_bluetooth_enabled)
+    return reply({success:true,matched:false});
   if(beacon.device_id===token.device_id)return reply({success:true,matched:false});
   const lat=Number(body.latitude),lon=Number(body.longitude),accuracy=Number(body.accuracy_m);
-  const hasCoords=Number.isFinite(lat)&&lat>=-90&&lat<=90&&Number.isFinite(lon)&&lon>=-180&&lon<=180;
+  const hasCoords=scannerEnrollment.encounter_location_enabled&&Number.isFinite(lat)&&lat>=-90&&lat<=90&&Number.isFinite(lon)&&lon>=-180&&lon<=180;
   const delayed=Date.now()-detected.getTime()>120000;
   const {data:encounter,error:insertError}=await admin.from("device_ble_encounters").insert({
    observed_device_id:beacon.device_id,observed_owner_id:beacon.owner_id,scanner_device_id:token.device_id,scanner_owner_id:token.owner_id,
