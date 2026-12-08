@@ -8,6 +8,7 @@ import { initSupportCenter } from "./support-center.js";
 import { initActivityCentre } from "./activity-centre.js";
 import { initDocumentTools } from "./document-tools.js";
 import { initUpdateCenter } from "./update-center.js";
+import { initDesktopAuth, startDesktopGoogleOAuth, isDesktopShell } from "./desktop-auth.js";
 import { initSubscriptionCenter } from "./subscription-center.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -981,6 +982,11 @@ async function signUp() {
 async function googleSignIn() {
   try {
     if (!client) throw new Error("Authentication is not configured.");
+    if (isDesktopShell()) {
+      await startDesktopGoogleOAuth(client);
+      setError("authError", "Continue signing in through your default browser. AnywherePC will reopen automatically after Google confirms your account.");
+      return;
+    }
     const { error } = await client.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: location.origin + location.pathname }
@@ -1009,7 +1015,9 @@ $("settings").onclick = async () => {
   setError("pageError", "");
   try {
     if (!client) throw new Error("Supabase connection is not configured.");
-    const { data: { session }, error: sessionError } = await client.auth.getSession();
+    await initDesktopAuth(client, (message) => setError("authError", message));
+
+  const { data: { session }, error: sessionError } = await client.auth.getSession();
     if (sessionError) throw sessionError;
     if (!session) {
       show("auth");
