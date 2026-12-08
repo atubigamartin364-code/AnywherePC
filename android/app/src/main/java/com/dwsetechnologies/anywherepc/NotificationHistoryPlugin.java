@@ -44,7 +44,12 @@ public final class NotificationHistoryPlugin extends Plugin {
         }
         JSONArray events = NotificationHistoryService.readEvents(getContext());
         JSObject result = new JSObject();
-        result.put("events", JSArray.from(events));
+        JSArray rows = new JSArray();
+        for (int i = 0; i < events.length(); i++) {
+            try { rows.put(JSObject.fromJSONObject(events.getJSONObject(i))); }
+            catch (Exception ignored) { }
+        }
+        result.put("events", rows);
         result.put("capturesContent", false);
         call.resolve(result);
     }
