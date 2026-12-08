@@ -1,4 +1,13 @@
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const makeConversationId = () => {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for (let i=0;i<16;i++) bytes[i]=Math.floor(Math.random()*256);
+  bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
+  const h=[...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
+  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+};
 export function initAITSupport(client) {
   if (!client || document.getElementById("apcAITSupport")) return;
   const root = document.createElement("section");
@@ -42,7 +51,7 @@ export function initAITSupport(client) {
   document.getElementById("dashboard")?.append(root);
   const chat=root.querySelector("#apcAIChat"), input=root.querySelector("#apcAIQuestion"), ask=root.querySelector("#apcAIAsk"), status=root.querySelector("#apcAIStatus");
   let messages=[];
-  let conversationId=globalThis.crypto?.randomUUID?.()||("support-"+Date.now());
+  let conversationId=makeConversationId();
   const persistConversation=async()=>{
     if(!messages.length)return;
     const {data:{user},error:userError}=await client.auth.getUser();if(userError)throw userError;if(!user)return;
