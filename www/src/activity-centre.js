@@ -76,7 +76,7 @@ export function initActivityCentre(client) {
     </div>
     <div class="ac-row"><label for="acDevice"><b>Device</b></label><select id="acDevice"></select><button id="acRefresh" class="secondary">Refresh activity</button></div>
     <div id="acGroups" class="ac-groups"></div>
-    <div class="ac-row"><button id="acSave">Save selections</button><button id="acPause" class="secondary">Pause all</button><button id="acDelete" class="danger">Delete 7-day activity history</button></div>
+    <div class="ac-row"><button id="acSave">Save selections</button><button id="acPause" class="secondary">Pause all</button><button id="acDelete" class="danger">Delete recent activity history</button></div>
     <p class="ac-muted">Available now: Android App Timeline and current daily Screen Time (requires Android Usage Access); Windows foreground-app summaries (requires the Windows agent consent prompt and app-usage preference); security events; opt-in device-health threshold alerts and reconnection events from heartbeats; screen-session records; and owner-enabled location history. Browser history, call logs, notification-content sync and automatic file/media monitoring remain unavailable.</p>
     <hr style="border:0;border-top:1px solid #e1e8f0;margin:20px 0">
     <h3 style="font-size:16px;margin:0 0 6px">Recent activity</h3>
@@ -98,6 +98,8 @@ export function initActivityCentre(client) {
   const getUser=async()=>{const {data:{user},error}=await client.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in again.");return user;};
   const allCategories=()=>groups.flatMap(g=>g.items);
   let workspaceHistoryEnabled=false;
+  let retentionDays=7;
+  client.rpc("get_effective_subscription").then(({data,error})=>{if(!error){const n=Number(data?.entitlements?.device_health_history_days??7);retentionDays=Number.isFinite(n)?Math.max(-1,n):7;}});
   let lastWorkspaceRecord="";
   const deviceList=async()=>{
     const user=await getUser();
@@ -170,7 +172,8 @@ export function initActivityCentre(client) {
   const cleanupExpiredHistory=async(user,id)=>{
     const key="apcActivityRetention:"+user.id+":"+id;
     try{const last=Number(localStorage.getItem(key)||0);if(Date.now()-last<86400000)return;}catch(_){}
-    const cutoff=new Date(Date.now()-7*86400000).toISOString();
+    if(retentionDays<0)return;
+    const cutoff=new Date(Date.now()-retentionDays*86400000).toISOString();
     const {error}=await client.from("device_activity_events").delete().eq("user_id",user.id).eq("device_id",id).lt("created_at",cutoff);
     if(error)throw error;
     const {error:syncError}=await client.from("device_sync_items").delete().eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").lt("created_at",cutoff);
@@ -181,7 +184,7 @@ export function initActivityCentre(client) {
     const id=el("acDevice").value;if(!id)return;
     const user=await getUser();
     await cleanupExpiredHistory(user,id);
-    const cutoff=new Date(Date.now()-7*86400000).toISOString();
+    const cutoff=new Date(Date.now()-(retentionDays<0?36500:retentionDays)*86400000).toISOString();
     const {data:prefs,error:prefError}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
     if(prefError)throw prefError;
     const enabled=new Set((prefs||[]).filter(x=>x.enabled&&implemented.has(x.category)).map(x=>x.category));
@@ -320,12 +323,12 @@ export function initActivityCentre(client) {
   el("acSave").onclick=async()=>{el("acSave").disabled=true;try{await savePreferences();}catch(e){setStatus(e.message);}finally{el("acSave").disabled=false;}};
   el("acPause").onclick=async()=>{el("acPause").disabled=true;try{await savePreferences(true);await loadPreferences();}catch(e){setStatus(e.message);}finally{el("acPause").disabled=false;}};
   el("acDelete").onclick=async()=>{
-    if(!confirm("Delete this device’s activity events and saved Windows activity summaries from the last 7 days? This cannot be undone."))return;
+    if(!confirm("Delete this device’s activity events and saved Windows activity summaries within the current plan history window? This cannot be undone."))return;
     el("acDelete").disabled=true;
     try{
       const id=el("acDevice").value;if(!id)throw new Error("Select a device first.");
       const user=await getUser();
-      const cutoff=new Date(Date.now()-7*86400000).toISOString();
+      const cutoff=new Date(Date.now()-(retentionDays<0?36500:retentionDays)*86400000).toISOString();
       const {error}=await client.from("device_activity_events").delete().eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff);
       if(error)throw error;
       const {error:syncError}=await client.from("device_sync_items").delete().eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").gte("created_at",cutoff);
