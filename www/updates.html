@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b3970">
+<title>Updates & Release Notes | AnywherePC</title>
+<style>
+:root{color-scheme:dark;--bg:#071426;--panel:#102945;--line:#315779;--text:#eff6ff;--muted:#b8cce0;--mint:#58dfae}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0,#17466a,transparent 45%),var(--bg);color:var(--text);font:16px/1.65 system-ui,Arial,sans-serif}
+header,main,footer{width:min(920px,calc(100% - 32px));margin:auto}header{padding:26px 0;border-bottom:1px solid var(--line)}header a, a{color:var(--mint)}h1{margin:8px 0;font-size:clamp(30px,6vw,46px);line-height:1.12}main{padding:28px 0 60px}.intro{color:var(--muted)}.release{padding:22px;margin:18px 0;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#12375b,#0b2139);box-shadow:0 14px 34px #0005}.release-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}.tag{padding:5px 10px;border-radius:20px;background:#164b3d;color:#aaf2d6;font-size:12px;font-weight:800}.muted{color:var(--muted);font-size:13px}li{margin:7px 0}.downloads{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.downloads a{padding:10px 13px;border:1px solid #4b83ad;border-radius:10px;text-decoration:none;font-weight:700}footer{padding:24px 0;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><div style="font-weight:850;letter-spacing:.12em;color:var(--mint)">DWSE TECHNOLOGIES</div><h1>AnywherePC Updates</h1><div class="intro">Version history, improvements, release information and downloads.</div><p><a href="./index.html">← Back to AnywherePC</a></p></header>
+<main><section id="releaseList"><p class="muted">Loading release history…</p></section>
+<section class="release"><h2>How updates work</h2>
+<p>Website updates are deployed centrally. Android and Windows downloads are provided here when a new build is published. Android sideloaded APK installation requires your confirmation; Android may also require the same signing identity as the installed app. Windows agent updates currently require downloading and installing the newer package. Automatic installation is a future capability, not enabled in this beta.</p>
+<p class="muted">A successful build does not replace testing on real devices. Back up important data before major updates.</p>
+<div class="downloads"><a id="androidDownload" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC.apk">Download Android beta</a><a id="windowsDownload" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/windows-beta/AnywherePC-Windows-x64.zip">Download Windows agent</a><a id="allReleases" href="https://github.com/atubigamartin364-code/AnywherePC/releases">All GitHub releases</a></div>
+</section></main>
+<footer>DWSE Technologies · AnywherePC · Your devices. One place.</footer>
+<script type="module">
+const list=document.getElementById("releaseList");
+try{
+ const response=await fetch("./updates.json",{cache:"no-store"});
+ if(!response.ok) throw new Error("Release history could not be loaded.");
+ const data=await response.json();
+ for(const [id,key] of [["androidDownload","android"],["windowsDownload","windows"],["allReleases","releases"]]){
+  const url=data.downloads?.[key];if(url)document.getElementById(id).href=url;
+ }
+ list.replaceChildren();
+ for(const release of (data.releases||[])){
+  const article=document.createElement("article");article.className="release";
+  const head=document.createElement("div");head.className="release-head";
+  const title=document.createElement("h2");title.textContent=release.title+" · v"+release.version;
+  const tag=document.createElement("span");tag.className="tag";tag.textContent=release.channel||"Release";
+  head.append(title,tag);
+  const date=document.createElement("p");date.className="muted";date.textContent=release.date||"";
+  const notes=document.createElement("ul");for(const note of (release.notes||[])){const li=document.createElement("li");li.textContent=note;notes.append(li);}
+  const status=document.createElement("p");status.className="muted";status.textContent=release.status||"";
+  article.append(head,date,notes,status);list.append(article);
+ }
+ if(!list.children.length)list.textContent="No published releases yet.";
+}catch(error){list.textContent=error.message;}
+</script>
+</body></html>
