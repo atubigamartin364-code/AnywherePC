@@ -12,6 +12,7 @@ import { initDesktopAuth, startDesktopGoogleOAuth, isDesktopShell } from "./desk
 import { initSubscriptionCenter } from "./subscription-center.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { invoke } from "@tauri-apps/api/core";
 const NativeLocation = registerPlugin("DeviceLocation");
 const NativeRecovery = registerPlugin("DeviceRecovery");
 const NativeDeviceAdmin = registerPlugin("DeviceAdmin");
@@ -119,6 +120,20 @@ async function generateDeviceToken(id) {
       return;
     }
 
+    if (isDesktopShell()) {
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+      if (!supabaseUrl || !anonKey) throw new Error("App connection configuration is missing.");
+      const message = await invoke("configure_windows_agent", {
+        deviceId: id,
+        deviceToken: data.device_token,
+        supabaseUrl,
+        anonKey
+      });
+      alert(message);
+      return;
+    }
+
     window.prompt(
       "Copy and securely save this device token. It will not be shown again:",
       data.device_token
@@ -128,7 +143,7 @@ async function generateDeviceToken(id) {
   } finally {
     if (button) {
       button.disabled = false;
-      button.textContent = isNativeAndroid ? "Start monitoring on this phone" : "Generate device token";
+      button.textContent = isNativeAndroid ? "Start monitoring on this phone" : isDesktopShell() ? "Install & start PC monitoring" : "Generate device token";
     }
   }
 }
@@ -146,7 +161,7 @@ function renderList() {
  }
  $("deviceList").innerHTML = devices.map(row => {
   const on = isOnline(row);
-  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div><div class="device-actions"><button type="button" data-token-device="${esc(row.id)}">${isNativeAndroid ? "Start monitoring on this phone" : "Generate device token"}</button><button type="button" class="device-delete" data-delete-device="${esc(row.id)}">Delete device</button></div></article>`;
+  return `<article class="device ${String(row.id)===String(selectedId)?"selected":""}" data-id="${esc(row.id)}"><div class="devicehead"><div><div class="devicename">${esc(row.device_name || "Unnamed device")}</div><div class="deviceinfo">${esc(platform(row))} · ${esc(row.id)}</div></div><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></div><div class="deviceinfo">Last heartbeat: ${row.last_heartbeat ? new Date(row.last_heartbeat).toLocaleString() : "Never reported"}</div><div class="device-actions"><button type="button" data-token-device="${esc(row.id)}">${isNativeAndroid ? "Start monitoring on this phone" : isDesktopShell() ? "Install & start PC monitoring" : "Generate device token"}</button><button type="button" class="device-delete" data-delete-device="${esc(row.id)}">Delete device</button></div></article>`;
  }).join("");
  document.querySelectorAll(".device").forEach(el => el.addEventListener("click", () => selectDevice(el.dataset.id)));
   document.querySelectorAll("[data-token-device]").forEach(button =>
