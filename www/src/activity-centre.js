@@ -247,6 +247,10 @@ export function initActivityCentre(client) {
         window.apcOpenEduConversation(row.metadata?.conversation_id||row.id);
       }return;
     }
+    if(row.item_type==="file"||destination.startsWith("cloud-file:")){
+      if(typeof window.apcOpenCloudFile!=="function")throw new Error("Open Cloud Files first, then try again.");
+      await window.apcOpenCloudFile(destination.startsWith("cloud-file:")?destination.slice(11):(row.storage_path||destination));return;
+    }
     if(destination.startsWith("#")){const target=destination.slice(1);if(typeof window.apcNavigateTo==="function")window.apcNavigateTo(target);else location.hash=target;return;}
     if(destination.startsWith("https://")||destination.startsWith("http://")){window.open(destination,"_blank","noopener,noreferrer");return;}
     if(destination.startsWith("intent:")||destination.includes("://")){location.href=destination;return;}
@@ -261,7 +265,7 @@ export function initActivityCentre(client) {
     const query=(el("acHistorySearch").value||"").trim().toLowerCase(),filter=el("acHistoryFilter").value;
     const rows=(data||[]).filter(row=>{
       const kind=row.item_type==="edu_ai_conversation"?"chat":(row.metadata?.record_type||row.item_type);
-      const visible=row.item_type==="edu_ai_conversation"||row.metadata?.kind==="workspace_history";
+      const visible=["file","note","link","edu_ai_conversation"].includes(row.item_type);
       const matchesFilter=!filter||kind===filter||(filter==="app"&&kind==="link");
       return visible&&matchesFilter&&(!query||(row.title+" "+(row.content||"")+" "+JSON.stringify(row.metadata||{})).toLowerCase().includes(query));
     });
