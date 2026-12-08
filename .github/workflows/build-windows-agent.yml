@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
           architecture: 'x64'
       - name: Install Windows agent dependencies
         shell: pwsh
@@ -29,18 +29,61 @@ jobs:
           python -m PyInstaller --clean --noconfirm --onefile --console --name AnywherePC-Agent --collect-all keyring --collect-all psutil --collect-all winotify windows-agent/anywherepc_windows_agent.py
           New-Item -ItemType Directory -Force -Path package/AnywherePC | Out-Null
           Copy-Item dist/AnywherePC-Agent.exe package/AnywherePC/
-          Copy-Item windows-agent/README.md package/AnywherePC/README-Windows.txt
-          Copy-Item windows-agent/install_autostart.ps1 package/AnywherePC/
           @'
           @echo off
+          cd /d "%~dp0"
           title AnywherePC Windows Agent
           echo Starting AnywherePC Windows monitoring agent...
           echo First run asks for your registered Windows device UUID and device token.
           echo The device token is entered privately and stored in Windows Credential Manager.
-          echo Keep this window open. Use install_autostart.ps1 to start at sign-in.
+          echo Keep this window open. Use Install-AnywherePC.ps1 for automatic startup.
           AnywherePC-Agent.exe
           pause
           '@ | Set-Content -Encoding ASCII package/AnywherePC/Start-AnywherePC.bat
+          @'
+          $ErrorActionPreference = "Stop"
+          $Source = Join-Path $PSScriptRoot "AnywherePC-Agent.exe"
+          if (-not (Test-Path $Source)) { throw "AnywherePC-Agent.exe is missing. Extract the complete ZIP first." }
+          $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\AnywherePC"
+          New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+          Copy-Item $Source (Join-Path $InstallDir "AnywherePC-Agent.exe") -Force
+          $Exe = Join-Path $InstallDir "AnywherePC-Agent.exe"
+          $TaskName = "AnywherePC Device Agent"
+          $Action = New-ScheduledTaskAction -Execute $Exe -WorkingDirectory $InstallDir
+          $Trigger = New-ScheduledTaskTrigger -AtLogOn -User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)
+          $Principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+          $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+          Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Principal $Principal -Settings $Settings -Description "Starts the user-configured AnywherePC Windows monitoring agent at sign-in." -Force | Out-Null
+          $Menu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
+          $ShortcutPath = Join-Path $Menu "AnywherePC.lnk"
+          $Shell = New-Object -ComObject WScript.Shell
+          $Shortcut = $Shell.CreateShortcut($ShortcutPath)
+          $Shortcut.TargetPath = $Exe
+          $Shortcut.WorkingDirectory = $InstallDir
+          $Shortcut.Description = "AnywherePC Windows Device Agent"
+          $Shortcut.Save()
+          Start-ScheduledTask -TaskName $TaskName
+          Write-Host "AnywherePC installed for this Windows user."
+          Write-Host "The agent is configured to start at sign-in. Complete first-run setup in its console window."
+          '@ | Set-Content -Encoding UTF8 package/AnywherePC/Install-AnywherePC.ps1
+          @'
+          $ErrorActionPreference = "Stop"
+          Unregister-ScheduledTask -TaskName "AnywherePC Device Agent" -Confirm:$false -ErrorAction SilentlyContinue
+          $Shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\AnywherePC.lnk"
+          if (Test-Path $Shortcut) { Remove-Item $Shortcut -Force }
+          Write-Host "AnywherePC automatic startup and Start Menu shortcut have been removed."
+          Write-Host "Your local configuration and Windows Credential Manager token were retained."
+          '@ | Set-Content -Encoding UTF8 package/AnywherePC/Uninstall-AnywherePC.ps1
+          @'
+          # AnywherePC Windows x64 Beta
+          1. Extract this ZIP file.
+          2. Right-click Install-AnywherePC.ps1 and choose Run with PowerShell, or run it from PowerShell.
+          3. The app is copied to %LOCALAPPDATA%\Programs\AnywherePC and starts for the current Windows user.
+          4. On first run, enter the Supabase project URL, public/anon key, registered Windows device UUID and device token. Never enter a service-role key or account password.
+          5. The device token is stored in Windows Credential Manager. Configuration is stored locally under %LOCALAPPDATA%\AnywherePC.
+          Use Uninstall-AnywherePC.ps1 to remove the startup task and shortcut. It intentionally retains your local configuration and credential.
+          This is a beta console-based monitoring agent, not a signed MSI or GUI desktop client. Screen sharing is a separate experimental component and is not included in this package.
+          '@ | Set-Content -Encoding UTF8 package/AnywherePC/README-Windows.txt
           Compress-Archive -Path package/AnywherePC -DestinationPath AnywherePC-Windows-x64.zip -Force
       - uses: actions/upload-artifact@v4
         with:
@@ -56,5 +99,5 @@ jobs:
         run: |
           gh release upload windows-beta AnywherePC-Windows-x64.zip --repo ${{ github.repository }} --clobber 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create windows-beta AnywherePC-Windows-x64.zip --repo ${{ github.repository }} --title "AnywherePC Windows Beta" --notes "Windows x64 desktop monitoring agent. Requires a registered Windows device and user-authorized setup. This is a beta agent, not a signed MSI installer."
+            gh release create windows-beta AnywherePC-Windows-x64.zip --repo ${{ github.repository }} --title "AnywherePC Windows Beta" --notes "Windows x64 beta console monitoring agent with per-user installer and sign-in startup. Not a signed MSI or GUI client."
           }
