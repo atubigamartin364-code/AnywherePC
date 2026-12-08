@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Your account plan could not be verified. Please retry shortly.", code: "SUBSCRIPTION_CHECK_FAILED" }, 503);
     }
     const rawDailyLimit = Number(subscription?.entitlements?.ai_requests_per_day ?? 10);
-    const dailyLimit = Number.isFinite(rawDailyLimit) ? rawDailyLimit : 10;
+    const dailyLimit = subscription?.grant_all_features === true ? -1 : (Number.isFinite(rawDailyLimit) ? rawDailyLimit : 10);
     const since = new Date(Date.now() - 86400000).toISOString();
     const { count, error: usageReadError } = await supabase
       .from("edu_ai_usage")
