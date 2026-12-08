@@ -70,6 +70,17 @@ Deno.serve(async (req) => {
 
     if (tokenError || !token) return respond({ error: "Invalid or revoked device token" }, 401);
 
+    const { data: enrollment, error: enrollmentError } = await admin
+      .from("device_recovery_enrollments")
+      .select("enrollment_status,location_recovery_enabled")
+      .eq("device_id", token.device_id)
+      .eq("owner_id", token.owner_id)
+      .maybeSingle();
+    if (enrollmentError) throw enrollmentError;
+    if (!enrollment || enrollment.enrollment_status !== "active" || !enrollment.location_recovery_enabled) {
+      return respond({ error: "Owner-approved location recovery is not enabled for this device" }, 403);
+    }
+
     const { data: location, error: insertError } = await admin
       .from("device_locations")
       .insert({
