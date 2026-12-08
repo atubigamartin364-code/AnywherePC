@@ -127,6 +127,7 @@ export function initActivityCentre(client) {
     setStatus(forceOff?"All activity collection preferences paused.":selected.size+" category preference(s) saved.");
     if(selected.has("app_usage")||selected.has("screen_time"))await collectUsage();
     else await renderTimeline();
+    await renderWorkspaceHistory();
   };
   const syncAndroidUsage=async(user,id)=>{
     const {data:prefs,error:pErr}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
