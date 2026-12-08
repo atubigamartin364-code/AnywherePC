@@ -215,13 +215,10 @@ def activity_consent():
             return settings['activity_history'] is True
     except (OSError, ValueError):
         pass
-    answer = input(
-        'Enable visible Activity History? This records foreground app names and estimated time only; '
-        'no window titles, messages, keystrokes or screen contents. [y/N]: '
-    ).strip().lower()
-    enabled = answer == 'y'
-    settings_path.write_text(json.dumps({'activity_history': enabled}), encoding='utf-8')
-    return enabled
+    # Background startup must never block on an interactive prompt. Activity History
+    # remains disabled unless the user explicitly enables it in a future settings UI.
+    settings_path.write_text(json.dumps({'activity_history': False}), encoding='utf-8')
+    return False
 
 
 def foreground_process_name():
