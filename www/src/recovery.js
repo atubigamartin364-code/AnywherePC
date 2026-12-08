@@ -34,10 +34,19 @@ $("enrollSave").onclick=async()=>{
   if(!$("recoveryConsent").checked)throw new Error("Read and accept the recovery consent before enrolling.");
   const {error}=await client.from("device_recovery_enrollments").upsert({device_id:deviceId,owner_id:currentUser.id,enrollment_status:"active",location_recovery_enabled:location,community_bluetooth_enabled:ble,encounter_location_enabled:encounter,consent_version:1,consent_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:"device_id"});
   if(error)throw error;
-  if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
-   const result=await NativeRecovery.startRecovery({deviceId,locationEnabled:location,bleEnabled:ble,encounterLocationEnabled:encounter});
-   set("enrollStatus","Enrolled. Android recovery service requested ("+(result?.state||"starting")+"). Check the visible AnywherePC recovery notification and grant requested permissions.");
-  }else set("enrollStatus","Device enrolled successfully. To activate background GPS/Bluetooth collection, open the installed AnywherePC app on that device and grant the selected Android permissions. Browser enrolment alone cannot start native scanning.");
+  const selected=ownedDevices.find(d=>String(d.id)===String(deviceId));
+  const selectedPlatform=((selected?.device_type||"")+" "+(selected?.operating_system||"")).toLowerCase();
+  const isAndroid=selectedPlatform.includes("android");
+  if(isAndroid&&Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
+   const identity=await NativeMonitoring.getDeviceIdentity();
+   if(String(identity?.installation_id)!==String(deviceId)){
+    set("enrollStatus","Enrolment saved. To start background recovery, open AnywherePC on the same enrolled Android phone; this app installation is a different device.");
+   }else{
+    const result=await NativeRecovery.startRecovery({deviceId,locationEnabled:location,bleEnabled:ble,encounterLocationEnabled:encounter});
+    set("enrollStatus","Enrolled. Android recovery service requested ("+(result?.state||"starting")+"). Check the visible AnywherePC recovery notification and grant requested permissions.");
+   }
+  }else if(isAndroid)set("enrollStatus","Device enrolled successfully. Open the installed AnywherePC Android app on this phone and grant the selected permissions to start background GPS/Bluetooth recovery. Browser enrolment alone cannot start native scanning.");
+  else set("enrollStatus","Ownership and recovery preferences saved. The current background GPS/Bluetooth recovery agent is Android-only; Windows devices are registered in the safety registry but Windows recovery scanning is not yet implemented.");
  }catch(e){set("enrollStatus","Could not save enrolment: "+e.message);}
  finally{button.disabled=false;}
 };
@@ -45,7 +54,7 @@ $("enrollPause").onclick=async()=>{
  try{if(!currentUser)throw new Error("Sign in first.");const deviceId=$("enrollDevice").value;if(!deviceId)throw new Error("Select a device.");
  const {error}=await client.from("device_recovery_enrollments").update({enrollment_status:"paused",location_recovery_enabled:false,community_bluetooth_enabled:false,encounter_location_enabled:false,updated_at:new Date().toISOString()}).eq("device_id",deviceId).eq("owner_id",currentUser.id);
  if(error)throw error;
- if(Capacitor.isNativePlatform())try{await NativeRecovery.stopRecovery();}catch{}
+ if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){try{const identity=await NativeMonitoring.getDeviceIdentity();if(String(identity?.installation_id)===String(deviceId))await NativeRecovery.stopRecovery();}catch{}}
  $("recoveryLocation").checked=false;$("recoveryBluetooth").checked=false;$("encounterLocation").checked=false;set("enrollStatus","Recovery enrolment paused. This device will no longer participate in the community network.");
  }catch(e){set("enrollStatus",e.message);}
 };
