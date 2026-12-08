@@ -99,7 +99,6 @@ export function initActivityCentre(client) {
   const allCategories=()=>groups.flatMap(g=>g.items);
   let workspaceHistoryEnabled=false;
   let retentionDays=7;
-  client.rpc("get_effective_subscription").then(({data,error})=>{if(!error){const n=Number(data?.entitlements?.device_health_history_days??7);retentionDays=Number.isFinite(n)?Math.max(-1,n):7;}});
   let lastWorkspaceRecord="";
   const deviceList=async()=>{
     const user=await getUser();
@@ -184,7 +183,7 @@ export function initActivityCentre(client) {
     const id=el("acDevice").value;if(!id)return;
     const user=await getUser();
     await cleanupExpiredHistory(user,id);
-    const cutoff=new Date(Date.now()-(retentionDays<0?36500:retentionDays)*86400000).toISOString();
+    const cutoff=(retentionDays<0?new Date(0).toISOString():new Date(Date.now()-retentionDays*86400000).toISOString());
     const {data:prefs,error:prefError}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
     if(prefError)throw prefError;
     const enabled=new Set((prefs||[]).filter(x=>x.enabled&&implemented.has(x.category)).map(x=>x.category));
@@ -339,5 +338,5 @@ export function initActivityCentre(client) {
   el("acRefresh").onclick=async()=>{el("acRefresh").disabled=true;try{await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity refresh failed: "+e.message);}finally{el("acRefresh").disabled=false;}};
   el("acGrant").onclick=async()=>{try{if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android")throw new Error("Open AnywherePC on Android.");const p=await NativeUsageHistory.permissionStatus();if(!p.granted)await NativeUsageHistory.requestAccess();else el("acPermission").textContent="Usage Access is already granted."; }catch(e){el("acPermission").textContent=e.message;}};
   el("acDevice").onchange=async()=>{try{await loadPreferences();await collectUsage();}catch(e){setStatus(e.message);}};
-  (async()=>{try{await deviceList();await loadPreferences();await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity Centre setup: "+e.message);}})();
+  (async()=>{try{const {data:plan,error:planError}=await client.rpc("get_effective_subscription");if(planError)throw planError;const n=Number(plan?.entitlements?.device_health_history_days??7);retentionDays=Number.isFinite(n)?Math.max(-1,n):7;await deviceList();await loadPreferences();await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity Centre setup: "+e.message);}})();
 }
