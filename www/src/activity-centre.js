@@ -221,6 +221,75 @@ export function initActivityCentre(client) {
     rows.sort((a,b)=>b.time-a.time);
     el("acTimeline").innerHTML=rows.slice(0,100).map(x=>x.html).join("")||'<div class="ac-muted">No enabled activity history has been saved for this device in the last 7 days.</div>';
   };
+  const makeId=()=>globalThis.crypto?.randomUUID?.()||("apc-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+  const saveWorkspaceRecord=async({title,destination,kind="link",action="bookmark",details=""})=>{
+    const user=await getUser(),deviceId=el("acDevice").value||null;
+    const row={id:makeId(),user_id:user.id,device_id:deviceId,item_type:"link",title:String(title||"Saved work").slice(0,180),content:String(destination||"").slice(0,3000),metadata:{kind:"workspace_history",record_type:kind,action,details:String(details||"").slice(0,500),platform:Capacitor.getPlatform?.()||"web",saved_by_user:action==="bookmark"},created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+    const {error}=await client.from("device_sync_items").insert(row);if(error)throw error;return row;
+  };
+  window.apcRecordWorkspaceActivity=async(payload={})=>{
+    if(!workspaceHistoryEnabled)return;
+    const title=String(payload.title||"Visited page").trim(),destination=String(payload.destination||payload.target||"").trim();
+    if(!destination)return;
+    const key=title+"|"+destination;if(key===lastWorkspaceRecord)return;lastWorkspaceRecord=key;
+    try{await saveWorkspaceRecord({title,destination,kind:payload.kind||"page",action:payload.action||"visit",details:payload.details||""});}
+    catch(error){console.warn("Workspace history could not be saved:",error);}
+  };
+  const restoreWorkspaceRecord=async(row)=>{
+    const destination=String(row.content||"");
+    if(row.item_type==="edu_ai_conversation"){
+      let messages=[];try{messages=JSON.parse(row.content||"[]");}catch(_){}
+      if(row.metadata?.kind==="it_support_conversation"){
+        if(typeof window.apcOpenITSupportConversation!=="function")throw new Error("Open the AI IT Assistant first, then try again.");
+        window.apcOpenITSupportConversation(messages,row.title);
+      }else{
+        if(typeof window.apcOpenEduConversation!=="function")throw new Error("Open EduVault first, then try again.");
+        window.apcOpenEduConversation(row.metadata?.conversation_id||row.id);
+      }return;
+    }
+    if(destination.startsWith("#")){const target=destination.slice(1);if(typeof window.apcNavigateTo==="function")window.apcNavigateTo(target);else location.hash=target;return;}
+    if(destination.startsWith("https://")||destination.startsWith("http://")){window.open(destination,"_blank","noopener,noreferrer");return;}
+    if(destination.startsWith("intent:")||destination.includes("://")){location.href=destination;return;}
+    if(row.storage_path)throw new Error("The file is saved in cloud storage, but its file viewer is not yet connected to Continue Anywhere.");
+    if(destination)throw new Error("This item has no supported reopen destination. Save a page or secure link to resume it.");
+    throw new Error("No reopen destination is saved for this item.");
+  };
+  const renderWorkspaceHistory=async()=>{
+    const user=await getUser();
+    const {data,error}=await client.from("device_sync_items").select("id,item_type,title,content,storage_path,metadata,created_at,updated_at").eq("user_id",user.id).in("item_type",["link","note","file","edu_ai_conversation"]).order("updated_at",{ascending:false}).limit(120);
+    if(error)throw error;
+    const query=(el("acHistorySearch").value||"").trim().toLowerCase(),filter=el("acHistoryFilter").value;
+    const rows=(data||[]).filter(row=>{
+      const kind=row.item_type==="edu_ai_conversation"?"chat":(row.metadata?.record_type||row.item_type);
+      const visible=row.item_type==="edu_ai_conversation"||row.metadata?.kind==="workspace_history";
+      const matchesFilter=!filter||kind===filter||(filter==="app"&&kind==="link");
+      return visible&&matchesFilter&&(!query||(row.title+" "+(row.content||"")+" "+JSON.stringify(row.metadata||{})).toLowerCase().includes(query));
+    });
+    const list=el("acHistoryList");
+    if(!rows.length){list.innerHTML='<div class="ac-muted">No saved work matches. Enable Workspace history & Resume to record pages, or use “Save a place to return to”.</div>';return;}
+    list.innerHTML=rows.map(row=>{
+      const chat=row.item_type==="edu_ai_conversation",kind=chat?(row.metadata?.kind==="it_support_conversation"?"AI IT support chat":"EduVault AI Tutor chat"):(row.metadata?.record_type||"Saved work");
+      let preview=row.content||row.storage_path||"Saved workspace item";
+      if(chat){try{const msgs=JSON.parse(row.content||"[]");preview=(msgs.filter(x=>x.role==="user").at(-1)?.content||"Previous conversation");}catch(_){preview="Previous conversation";}}
+      return '<article class="ac-event"><div><b>'+esc(row.title||"Untitled work")+'</b><div class="ac-muted">'+esc(kind)+' · '+esc(stamp(row.updated_at||row.created_at))+'</div><div class="ac-muted">'+esc(String(preview).slice(0,140))+'</div></div><div class="ac-history-actions"><button type="button" data-resume="'+esc(row.id)+'">Return to work</button><button type="button" class="secondary" data-remove-history="'+esc(row.id)+'">Delete</button></div></article>';
+    }).join("");
+    list.querySelectorAll("[data-resume]").forEach(button=>button.onclick=async()=>{const row=rows.find(x=>x.id===button.dataset.resume);try{await restoreWorkspaceRecord(row);}catch(e){setStatus(e.message);}});
+    list.querySelectorAll("[data-remove-history]").forEach(button=>button.onclick=async()=>{const row=rows.find(x=>x.id===button.dataset.removeHistory);if(!row||!confirm("Delete this saved history item? This does not delete the original file or chat source."))return;try{const {error}=await client.from("device_sync_items").delete().eq("id",row.id).eq("user_id",user.id);if(error)throw error;await renderWorkspaceHistory();}catch(e){setStatus("Could not delete item: "+e.message);}});
+  };
+  el("acSavePlace").onclick=async()=>{
+    const button=el("acSavePlace");button.disabled=true;el("acSaveStatus").textContent="Saving…";
+    try{const title=el("acSaveTitle").value.trim(),destination=el("acSaveTarget").value.trim(),kind=el("acSaveKind").value;if(!title||!destination)throw new Error("Enter a title and a destination.");await saveWorkspaceRecord({title,destination,kind,action:"bookmark"});el("acSaveTitle").value="";el("acSaveTarget").value="";el("acSaveStatus").textContent="Saved to your cross-device workspace history.";await renderWorkspaceHistory();}
+    catch(e){el("acSaveStatus").textContent="Could not save: "+e.message;}finally{button.disabled=false;}
+  };
+  el("acHistoryRefresh").onclick=async()=>{try{await renderWorkspaceHistory();}catch(e){setStatus("History refresh failed: "+e.message);}};
+  el("acHistorySearch").addEventListener("input",()=>renderWorkspaceHistory().catch(e=>setStatus(e.message)));
+  el("acHistoryFilter").addEventListener("change",()=>renderWorkspaceHistory().catch(e=>setStatus(e.message)));
+  document.addEventListener("click",event=>{
+    const link=event.target.closest?.("a[href]");if(!link||root.contains(link))return;
+    const href=link.getAttribute("href")||"";
+    if(!href||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:")||href.startsWith("tel:"))return;
+    if(href.startsWith("http://")||href.startsWith("https://")||href.startsWith("intent:")||href.includes("://"))window.apcRecordWorkspaceActivity?.({kind:"app",action:"open_link",title:(link.innerText||link.getAttribute("aria-label")||"Opened link").trim().slice(0,160),destination:href});
+  },true);
   const collectUsage=async()=>{
     const id=el("acDevice").value;if(!id)return;
     if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android"){
@@ -248,8 +317,8 @@ export function initActivityCentre(client) {
       await renderTimeline();setStatus("Recent activity history deleted.");
     }catch(e){setStatus("Delete failed: "+e.message);}finally{el("acDelete").disabled=false;}
   };
-  el("acRefresh").onclick=async()=>{el("acRefresh").disabled=true;try{await collectUsage();}catch(e){setStatus("Activity refresh failed: "+e.message);}finally{el("acRefresh").disabled=false;}};
+  el("acRefresh").onclick=async()=>{el("acRefresh").disabled=true;try{await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity refresh failed: "+e.message);}finally{el("acRefresh").disabled=false;}};
   el("acGrant").onclick=async()=>{try{if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android")throw new Error("Open AnywherePC on Android.");const p=await NativeUsageHistory.permissionStatus();if(!p.granted)await NativeUsageHistory.requestAccess();else el("acPermission").textContent="Usage Access is already granted."; }catch(e){el("acPermission").textContent=e.message;}};
   el("acDevice").onchange=async()=>{try{await loadPreferences();await collectUsage();}catch(e){setStatus(e.message);}};
-  (async()=>{try{await deviceList();await loadPreferences();await collectUsage();}catch(e){setStatus("Activity Centre setup: "+e.message);}})();
+  (async()=>{try{await deviceList();await loadPreferences();await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity Centre setup: "+e.message);}})();
 }
