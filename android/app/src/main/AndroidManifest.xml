@@ -82,6 +82,16 @@
 
         <receiver android:name=".StudyAlarmReceiver" android:enabled="true" android:exported="false" />
 
+        <service
+            android:name=".NotificationHistoryService"
+            android:label="AnywherePC notification history (metadata only)"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Explicit user-approved screen capture, kept independent from monitoring. -->
         <service
             android:name=".ScreenCaptureService"
