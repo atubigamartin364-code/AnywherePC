@@ -619,6 +619,19 @@ function ensureFeatureCenters() {
    if(error)throw error;out.textContent="Lost-device alert recorded. This does not remotely lock or wipe the device.";await loadLatest();
   }catch(e){out.textContent=e.message;}
  };
+ status("fcStolen").onclick=async()=>{
+  const out=status("fcSecurityStatus");
+  try{
+   const user=await userNow(),id=status("fcSecurityDevice").value;
+   if(!id)throw new Error("Select a device.");
+   const target=devices.find(d=>String(d.id)===String(id));
+   if(!confirm("Report "+(target?.device_name||"this device")+" as stolen? This records a security alert and makes the last location already shared by the enrolled device available for review. It does not secretly activate tracking."))return;
+   const {error}=await client.from("device_security_events").insert({user_id:user.id,device_id:id,event_type:"stolen_device_reported",severity:"critical",details:{reported_at:new Date().toISOString(),source:"account_owner",tracking_note:"Only previously enabled, permission-based location reports are available."}});
+   if(error)throw error;
+   out.textContent="Stolen-device report recorded. Review the latest shared location above. No new location can be obtained while the device is offline or location sharing is unavailable.";
+   await loadLatest();
+  }catch(e){out.textContent="Could not report stolen device: "+e.message;}
+ };
  status("fcQueue").onclick=async()=>{
   const out=status("fcCommandStatus");try{const user=await userNow(),id=status("fcCommandDevice").value;if(!id)throw new Error("Select a device.");
    const commandType=status("fcCommandType").value;
