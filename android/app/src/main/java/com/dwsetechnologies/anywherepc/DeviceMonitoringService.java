@@ -425,10 +425,20 @@ public class DeviceMonitoringService extends Service {
             String line = reader.readLine();
             if (line == null || !line.startsWith("cpu ")) return null;
             String[] fields = line.trim().split("\\s+");
+            // Require the aggregate "cpu" row and the four mandatory counters.
+            // Parse every kernel counter defensively; malformed/overflowing data
+            // must result in an unavailable metric, never a fabricated value.
+            if (fields.length < 5 || !"cpu".equals(fields[0])) return null;
             long total = 0L;
-            // Linux exports user, nice, system, idle, iowait, irq, softirq and steal.
-            for (int i = 1; i < Math.min(fields.length, 9); i++) total += Long.parseLong(fields[i]);
-            long idle = Long.parseLong(fields[4]) + (fields.length > 5 ? Long.parseLong(fields[5]) : 0L);
+            int lastCounter = Math.min(fields.length, 9); // exclude guest/guest_nice (already included)
+            for (int i = 1; i < lastCounter; i++) {
+                long counter = Long.parseLong(fields[i]);
+                if (counter < 0L || Long.MAX_VALUE - total < counter) return null;
+                total += counter;
+            }
+            long idle = Long.parseLong(fields[4]);
+            if (fields.length > 5) idle += Long.parseLong(fields[5]);
+            if (idle < 0L || idle > total) return null;
             return new long[]{total, idle};
         } catch (Exception error) {
             Log.w(TAG, "Could not read aggregate CPU counters.", error);
