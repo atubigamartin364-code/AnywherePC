@@ -641,13 +641,25 @@ function ensureFeatureCenters() {
   }catch(e){out.textContent="Could not report stolen device: "+e.message;}
  };
  status("fcQueue").onclick=async()=>{
-  const out=status("fcCommandStatus");try{const user=await userNow(),id=status("fcCommandDevice").value;if(!id)throw new Error("Select a device.");
+  const button=status("fcQueue"),out=status("fcCommandStatus");
+  if(button.disabled)return;
+  button.disabled=true;out.textContent="Checking device connection…";
+  try{
+   const user=await userNow(),id=status("fcCommandDevice").value;
+   if(!id)throw new Error("Select a device.");
    const commandType=status("fcCommandType").value;
    const target=devices.find(d=>String(d.id)===String(id));
    if(commandType==="wipe_request" && platform(target)!=="Android")throw new Error("Remote wipe requests are supported only for Android devices. Windows wipe is not available.");
+   if(!isOnline(target) && !confirm("This device is OFFLINE. Its last heartbeat is not fresh, so it cannot receive a command now. Queue one request for later delivery? Do not press Queue repeatedly.")){
+    out.textContent="No command was queued. Start the device agent first.";return;
+   }
+   const recentSince=new Date(Date.now()-30000).toISOString();
+   const {data:recent,error:recentError}=await client.from("device_commands").select("id").eq("user_id",user.id).eq("device_id",id).eq("command_type",commandType).eq("status","queued").gte("created_at",recentSince).limit(1);
+   if(recentError)throw recentError;
+   if(recent?.length){out.textContent="A matching command is already queued. Wait for the device agent; do not create another copy.";return;}
    const {data:queued,error}=await client.from("device_commands").insert({user_id:user.id,device_id:id,command_type:commandType,payload:{requested_by:"owner"}}).select("id").single();
    if(error)throw error;
-   out.textContent="Command saved. Waiting for the selected device agent…";
+   out.textContent="One command saved. Waiting for the selected device agent…";
    let latest="queued";
    for(let attempt=0;attempt<4;attempt++){
     await new Promise(resolve=>setTimeout(resolve,1500));
@@ -657,9 +669,10 @@ function ensureFeatureCenters() {
     latest=state.status;
     if(["completed","failed","awaiting_confirmation","delivered","cancelled"].includes(latest))break;
    }
-   const labels={queued:"Command is saved but has not reached the device. Check that its agent is running and online.",delivered:"Command delivered to the device agent. Waiting for execution confirmation.",completed:"Command completed successfully.",failed:"The device agent reported that the command failed.",awaiting_confirmation:"The device received the request and is waiting for on-device confirmation.",cancelled:"The command was cancelled."};
+   const labels={queued:"Command remains queued. The device agent is not polling. Open the installed app/agent and confirm its monitoring service is running.",delivered:"Command delivered to the device agent. Waiting for execution confirmation.",completed:"Command completed successfully.",failed:"The device agent reported that the command failed.",awaiting_confirmation:"The device received the request and is waiting for on-device confirmation.",cancelled:"The command was cancelled."};
    out.textContent=commandType==="wipe_request"&&latest==="queued"?"Wipe request saved. The Android agent must be online before the phone can display the confirmation request.":(labels[latest]||"Command status: "+latest);
   }catch(e){out.textContent=e.message;}
+  finally{button.disabled=false;}
  };
  status("fcSyncSave").onclick=async()=>{try{const user=await userNow(),title=status("fcSyncTitle").value.trim(),content=status("fcSyncContent").value.trim();if(!title||!content)throw new Error("Enter a title and content.");const {error}=await client.from("device_sync_items").insert({user_id:user.id,title,content,item_type:/^https?:\/\//i.test(content)?"link":"note"});if(error)throw error;status("fcSyncTitle").value="";status("fcSyncContent").value="";await loadLatest();}catch(e){status("fcSyncItems").textContent=e.message;}};
  status("fcClipRefresh").onclick=async()=>{const button=status("fcClipRefresh"),out=status("fcClipStatus");button.disabled=true;out.textContent="Refreshing cloud clipboard...";try{await loadLatest();out.textContent="Cloud clipboard refreshed.";}catch(e){out.textContent="Refresh failed: "+(e?.message||e);}finally{button.disabled=false;}};
@@ -862,7 +875,7 @@ function ensureBrowserMonitoringHint() {
   hint.id = "apcBrowserMonitoringHint";
   hint.setAttribute("role", "status");
   hint.style.cssText = "margin:14px 0;padding:14px 16px;border:1px solid #60a5fa55;border-radius:12px;background:#eff6ff;color:#1e3a8a;line-height:1.5";
-  hint.innerHTML = "<strong>Phone monitoring note</strong><br>You're viewing AnywherePC in Chrome. Browser sign-in does not start Android background monitoring. To show this phone as online, open the installed AnywherePC Android app, sign in with the same account, and allow its visible monitoring notification. Return here and refresh the device list.";
+  hint.innerHTML = "<strong>This is the AnywherePC website, not the installed Android app</strong><br>You are signed in through Chrome. You do not need to create another account: open the actual AnywherePC app from your Android app drawer (not a Chrome shortcut), choose <b>Continue with Google</b>, and select the same Google account. The native app will show a visible monitoring notification when its agent starts. Then return to this website and refresh.";
   const target = document.getElementById("deviceList") || document.querySelector("#dashboard .layout");
   if (target) target.parentNode.insertBefore(hint, target);
 }
