@@ -79,8 +79,8 @@ export function initEduVault(client) {
         <label>Country<input id="evTutorCountry" value="Ghana" placeholder="e.g. Ghana"></label><label>University / institution<input id="evTutorUniversity" placeholder="e.g. Tamale Technical University"></label><label>Programme<input id="evTutorProgramme" placeholder="e.g. BTech Information Technology"></label><label>Level<select id="evTutorLevel"><option value="">Select level</option><option>Level 100</option><option>Level 200</option><option>Level 300</option><option>Level 400</option></select></label><label>Course<input id="evTutorCourse" placeholder="e.g. Principles of Programming"></label><label>Academic year<input id="evTutorYear" placeholder="e.g. 2026/2027"></label>
       </div></div>
       <div id="evChat" class="ev-chat" aria-live="polite"><div class="ev-msg assistant">Hello! I'm your EduVault AI Tutor. What would you like to learn today?</div></div>
-      <label>Your question<textarea id="evQuestion" maxlength="8000" placeholder="Paste your question here. Include any instructions or the part you want explained..."></textarea></label>
-      <div class="ev-actions"><button id="evAsk">Ask tutor</button><button id="evClearChat" class="secondary">New conversation</button></div>
+      <label for="evQuestion">Message EduVault</label><textarea id="evQuestion" maxlength="8000" aria-label="Message EduVault AI Tutor" placeholder="Message EduVault… (Enter to send · Shift + Enter for a new line)"></textarea>
+      <div class="ev-actions"><button id="evAsk" type="button">Send ➤</button><button id="evClearChat" class="secondary" type="button">New chat</button></div>
       <div id="evTutorStatus" class="ev-status" aria-live="polite"></div>
       <p class="ev-small">AI answers can make mistakes. Verify important academic facts with your lecturer or official course materials. AI-generated practice is never labelled as a genuine past paper.</p>
     </section>
@@ -507,7 +507,7 @@ Please try one of these:
   status("evHistorySearch").addEventListener("input",e=>renderConversationHistory(e.target.value));
   status("evAsk").onclick=async()=>{
     const question=status("evQuestion").value.trim();if(!question)return;
-    const button=status("evAsk");button.disabled=true;status("evTutorStatus").textContent="Thinking...";
+    const button=status("evAsk");button.disabled=true;status("evTutorStatus").textContent="EduVault is thinking…";
     if(!activeConversationId)activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()));
     const context=[["Country","evTutorCountry"],["University","evTutorUniversity"],["Programme","evTutorProgramme"],["Level","evTutorLevel"],["Course","evTutorCourse"],["Academic year","evTutorYear"]].map(([label,id])=>[label,status(id)?.value?.trim()]).filter(([,value])=>value).map(([label,value])=>label+": "+value).join("\n");
     const contextualQuestion=(context?"Academic context:\n"+context+"\n\n":"")+question;
@@ -517,7 +517,7 @@ Please try one of these:
       const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
-      const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Answer received · web sources checked.":"Answer received.";
+      const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Here’s your answer · academic sources checked.":"Here’s your answer.";
     }catch(e){
       let message=String(e?.message||e), failureCode="";
       try{
@@ -546,7 +546,7 @@ Please try one of these:
     }
     finally{button.disabled=false;}
   };
-  status("evQuestion").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();status("evAsk").click();}});
+  status("evQuestion").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!status("evAsk").disabled)status("evAsk").click();}});
   status("evClearChat").onclick=startNewConversation;
   loadConversationHistory().catch(e=>{status("evTutorStatus").textContent="Could not load saved chat history: "+e.message;});
 
