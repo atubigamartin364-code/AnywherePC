@@ -748,15 +748,11 @@ function closeAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList
 async function ensureNativeDeviceMonitoring() {
   if (!isNativeAndroid || !client || nativeMonitoringSetup) return;
   nativeMonitoringSetup = true;
+  const report = message => setError("pageError", message);
   try {
     const { data: { user }, error: userError } = await client.auth.getUser();
     if (userError) throw userError;
     if (!user) { nativeMonitoringSetup = false; return; }
-
-    // Reuse encrypted credentials first. This keeps the existing token and avoids
-    // rotating it on every app launch.
-    const saved = await NativeMonitoring.startSavedMonitoring();
-    if (saved?.state === "starting") return;
 
     const identity = await NativeMonitoring.getDeviceIdentity();
     if (!identity?.installation_id) throw new Error("Could not identify this Android installation.");
@@ -767,7 +763,7 @@ async function ensureNativeDeviceMonitoring() {
       .eq("id", deviceId).maybeSingle();
     if (lookupError) throw lookupError;
     if (existing && existing.user_id !== user.id) {
-      throw new Error("This Android installation is already registered to another AnywherePC account. Contact the account owner before changing accounts.");
+      throw new Error("This Android installation is already registered to another AnywherePC account.");
     }
     if (!existing) {
       const { error: insertError } = await client.from("device_records").insert({
@@ -776,11 +772,14 @@ async function ensureNativeDeviceMonitoring() {
         device_name: identity.device_name || "Android phone",
         device_type: "Android",
         operating_system: "Android",
-        agent_version: "2.1"
+        agent_version: "2.2"
       });
       if (insertError) throw insertError;
     }
 
+    // Always issue a fresh device token when the signed-in app starts monitoring.
+    // This repairs the common case where a browser-generated token replaced the
+    // token previously encrypted on the phone.
     const { data: tokenData, error: tokenError } = await client.functions.invoke(
       "device-agent-token", { body: { device_id: deviceId } }
     );
@@ -791,15 +790,39 @@ async function ensureNativeDeviceMonitoring() {
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
     if (!supabaseUrl || !anonKey) throw new Error("App connection configuration is missing.");
 
-    await NativeMonitoring.startMonitoring({
+    const result = await NativeMonitoring.startMonitoring({
       deviceId, deviceToken: tokenData.device_token, supabaseUrl, anonKey
     });
-    console.info("AnywherePC Android monitoring started for installation", deviceId);
-    setTimeout(() => loadDevices(), 5000);
+    report("Android monitoring startup requested. Checking the foreground service and first heartbeat…");
+    console.info("AnywherePC Android monitoring startup response:", result);
+
+    setTimeout(async () => {
+      try {
+        const service = await NativeMonitoring.getStatus();
+        await loadDevices();
+        const current = devices.find(row => String(row.id) === String(deviceId));
+        if (current && isOnline(current)) {
+          report("Android monitoring is active. Latest heartbeat received at " + new Date(current.last_heartbeat).toLocaleTimeString() + ".");
+        } else {
+          report("Android monitoring service state: " + (service?.state || "unknown") + ". No fresh heartbeat has arrived yet. Check the visible monitoring notification, network access, and Android notification permission.");
+        }
+      } catch (checkError) {
+        report("Monitoring started, but status verification failed: " + errorText(checkError));
+      }
+    }, 10000);
   } catch (error) {
-    nativeMonitoringSetup = false;
     console.error("AnywherePC automatic Android monitoring setup failed:", error);
-    setError("pageError", "Android monitoring could not start: " + errorText(error));
+    try {
+      const saved = await NativeMonitoring.startSavedMonitoring();
+      if (saved?.state === "starting") {
+        report("Could not refresh the device token because the network or account service is unavailable. Retrying with the phone's previously saved credentials.");
+        return;
+      }
+    } catch (fallbackError) {
+      console.error("Saved Android monitoring fallback failed:", fallbackError);
+    }
+    nativeMonitoringSetup = false;
+    report("Android monitoring could not start: " + errorText(error));
   }
 }
 
