@@ -137,7 +137,24 @@ jobs:
           PY
       - name: Install frontend dependencies
         run: npm install
+      - name: Package Windows monitoring agent into desktop installer
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r windows-agent/requirements.txt pyinstaller
+          python -m py_compile windows-agent/anywherepc_windows_agent.py
+          python -m PyInstaller --clean --noconfirm --onefile --console --name AnywherePC-Agent --collect-all keyring --collect-all psutil --collect-all winotify windows-agent/anywherepc_windows_agent.py
+          New-Item -ItemType Directory -Force -Path src-tauri/resources | Out-Null
+          Copy-Item dist/AnywherePC-Agent.exe src-tauri/resources/AnywherePC-Agent.exe -Force
       - name: Build desktop installers
+        if: matrix.target == 'windows'
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run desktop:build -- --config src-tauri/tauri.windows.conf.json
+      - name: Build desktop installers
+        if: matrix.target != 'windows'
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
