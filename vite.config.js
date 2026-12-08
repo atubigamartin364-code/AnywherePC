@@ -15,7 +15,8 @@ export default defineConfig({
         manual: resolve(process.cwd(), "www/manual.html"),
         recovery: resolve(process.cwd(), "www/recovery.html"),
         relationship: resolve(process.cwd(), "www/relationship.html"),
-        admin: resolve(process.cwd(), "www/admin.html")
+        admin: resolve(process.cwd(), "www/admin.html"),
+        privacy: resolve(process.cwd(), "www/privacy.html")
       }
     }
   }
