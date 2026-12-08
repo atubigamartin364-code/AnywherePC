@@ -112,6 +112,13 @@ Deno.serve(async (req: Request) => {
     const promptChars = clean.reduce((n: number, m: any) => n + m.content.length, 0);
     if (promptChars > 24000) return reply({ error: "This conversation is too long. Start a new conversation." }, 413);
 
+    const { data: subscription, error: subscriptionError } = await supabase.rpc("get_effective_subscription");
+    if (subscriptionError || !subscription) {
+      console.error("Could not resolve subscription entitlements for AI request", subscriptionError);
+      return reply({ error: "Your account plan could not be verified. Please retry shortly.", code: "SUBSCRIPTION_CHECK_FAILED" }, 503);
+    }
+    const rawDailyLimit = Number(subscription?.entitlements?.ai_requests_per_day ?? 10);
+    const dailyLimit = Number.isFinite(rawDailyLimit) ? rawDailyLimit : 10;
     const since = new Date(Date.now() - 86400000).toISOString();
     const { count, error: usageReadError } = await supabase
       .from("edu_ai_usage")
@@ -120,7 +127,13 @@ Deno.serve(async (req: Request) => {
       .gte("created_at", since);
 
     if (usageReadError) throw usageReadError;
-    if ((count || 0) >= 30) return reply({ error: "You have reached the current limit of 30 successful AI tutor requests per 24 hours. Try again later.", code: "EDU_DAILY_LIMIT" }, 429);
+    if (dailyLimit >= 0 && (count || 0) >= dailyLimit) {
+      return reply({
+        error: "You have reached your plan's limit of " + dailyLimit + " successful AI requests per 24 hours. Upgrade your plan or contact DWSE for complimentary access.",
+        code: "EDU_DAILY_LIMIT", used: count || 0, limit: dailyLimit,
+        plan: subscription.plan_key || "personal_free",
+      }, 429);
+    }
 
     const provider = "Google Gemini";
     const primaryModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
