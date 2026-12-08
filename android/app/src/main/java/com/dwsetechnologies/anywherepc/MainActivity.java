@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceAdminPlugin.class);
         registerPlugin(StudyAlarmPlugin.class);
         registerPlugin(UsageHistoryPlugin.class);
+        registerPlugin(NotificationHistoryPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Request the visible monitoring notification permission during first launch.
