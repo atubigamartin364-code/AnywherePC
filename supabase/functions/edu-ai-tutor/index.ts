@@ -30,7 +30,7 @@ const tutorInstructions = [
 
 type ResearchSource = { title: string; url: string; provider: string; year?: number | null; abstract?: string };
 async function getJson(url: string): Promise<any> {
-  const response = await fetch(url, { headers: { "Accept": "application/json", "User-Agent": "EduVaultAcademicTutor/1.0 (educational research)" }, signal: AbortSignal.timeout(5000) });
+  const response = await fetch(url, { headers: { "Accept": "application/json", "User-Agent": "EduVaultAcademicTutor/1.0 (educational research)" }, signal: AbortSignal.timeout(3000) });
   if (!response.ok) throw new Error("Research provider returned " + response.status);
   return await response.json();
 }
@@ -42,7 +42,7 @@ function abstractFromInvertedIndex(index: Record<string, number[]> | null | unde
 }
 async function retrieveResearch(question: string): Promise<{ sources: ResearchSource[]; providers: string[] }> {
   const query = question.replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, 220);
-  if (query.length < 12) return { sources: [], providers: [] };
+  if (query.length < 28) return { sources: [], providers: [] };
   const enc = encodeURIComponent(query);
   const tasks = [
     (async () => {
@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
 
     for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
       model = models[modelIndex];
-      const attempts = modelIndex === 0 ? 2 : 1;
+      const attempts = 1;
       for (let attempt = 0; attempt < attempts; attempt++) {
         try {
           response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
@@ -158,9 +158,9 @@ Deno.serve(async (req: Request) => {
             body: JSON.stringify({
               system_instruction: { parts: [{ text: activeInstructions }] },
               contents: geminiContents,
-              generationConfig: { maxOutputTokens: 4096, temperature: 0.3 },
+              generationConfig: { maxOutputTokens: 3072, temperature: 0.3 },
             }),
-            signal: AbortSignal.timeout(modelIndex === 0 ? 65000 : 45000),
+            signal: AbortSignal.timeout(modelIndex === 0 ? 18000 : 12000),
           });
           payload = await response.json().catch(() => ({}));
         } catch (requestError) {
@@ -190,12 +190,6 @@ Deno.serve(async (req: Request) => {
           message: providerMessage,
         }));
 
-        // A short backoff handles transient 503 spikes without repeatedly
-        // retrying a hard quota failure.
-        if (status === 503 && attempt === 0) {
-          await new Promise(resolve => setTimeout(resolve, 900));
-          continue;
-        }
         if (retryable && modelIndex === 0 && models.length > 1) {
           response = null;
           break;
