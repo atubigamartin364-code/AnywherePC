@@ -144,7 +144,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r windows-agent/requirements.txt pyinstaller
           python -m py_compile windows-agent/anywherepc_windows_agent.py
-          python -m PyInstaller --clean --noconfirm --onefile --console --name AnywherePC-Agent --collect-all keyring --collect-all psutil --collect-all winotify windows-agent/anywherepc_windows_agent.py
+          python -m PyInstaller --clean --noconfirm --onefile --noconsole --name AnywherePC-Agent --collect-all keyring --collect-all psutil --collect-all winotify windows-agent/anywherepc_windows_agent.py
           New-Item -ItemType Directory -Force -Path src-tauri/resources | Out-Null
           Copy-Item dist/AnywherePC-Agent.exe src-tauri/resources/AnywherePC-Agent.exe -Force
       - name: Build desktop installers
