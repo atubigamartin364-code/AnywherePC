@@ -17,6 +17,13 @@ Deno.serve(async(req)=>{
     const {data:device,error:tokenError}=await admin.from("device_agent_tokens").select("device_id,owner_id")
       .eq("token_hash",tokenHash).eq("device_id",body.device_id).is("revoked_at",null).maybeSingle();
     if(tokenError||!device)return respond({error:"Invalid or revoked device token"},401);
+    // Enforce the account owner's current cloud preference as well as the
+    // Windows agent's local consent. A stale local setting cannot override Pause.
+    const {data:consents,error:consentError}=await admin.from("device_activity_preferences")
+      .select("category").eq("user_id",device.owner_id).eq("device_id",device.device_id)
+      .in("category",["app_usage","screen_time"]).eq("enabled",true).limit(1);
+    if(consentError)return respond({error:"Could not verify the owner's activity-history preference"},500);
+    if(!consents?.length)return respond({error:"Activity History is disabled for this device in AnywherePC. Enable App Timeline or Screen Time in Activity Centre first."},403);
     const date=new Date().toISOString().slice(0,10);
     const apps=body.apps.slice(0,40).map((a:any)=>({
       app:String(a.app||"Unknown application").replace(/[<>]/g,"").slice(0,100),
