@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import socket
+import sys
 import time
 import threading
 import uuid
@@ -319,6 +320,27 @@ def main():
     global SUPABASE_URL, SUPABASE_KEY, DEVICE_ID, DEVICE_TOKEN
 
     root, _, _ = activity_storage()
+    root.mkdir(parents=True, exist_ok=True)
+
+    # A per-user Windows mutex prevents duplicate heartbeat agents when the
+    # dashboard button is pressed repeatedly or the login startup task runs.
+    if os.name == 'nt':
+        import ctypes
+        mutex = ctypes.windll.kernel32.CreateMutexW(
+            None, False, 'Local\\DWSE_Technologies_AnywherePC_Agent'
+        )
+        if not mutex:
+            raise SystemExit('Could not create the AnywherePC agent lock.')
+        if ctypes.windll.kernel32.GetLastError() == 183:
+            raise SystemExit(0)
+
+    # PyInstaller's windowed build has no console. Persist diagnostics locally
+    # so automatic sign-in startup remains silent but supportable.
+    log_handle = open(root / 'agent.log', 'a', encoding='utf-8', buffering=1)
+    if sys.stdout is None:
+        sys.stdout = log_handle
+    if sys.stderr is None:
+        sys.stderr = log_handle
     config_path = root / 'agent_config.json'
     try:
         # utf-8-sig also reads files saved by Windows PowerShell 5.1 (UTF-8 BOM).
