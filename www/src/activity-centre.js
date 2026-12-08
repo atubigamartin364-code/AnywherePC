@@ -4,7 +4,7 @@ const NativeUsageHistory = registerPlugin("UsageHistory");
 const groups = [
   {title:"Apps & productivity",description:"How apps are used and supported work is resumed.",items:[
     ["app_usage","App timeline","Foreground app names and open/close times. No app contents."],
-    ["screen_time","Screen time","Daily and weekly totals calculated from app usage."],
+    ["screen_time","Screen time","Current daily totals from Android Usage Access; weekly history is not yet stored."],
     ["continue_anywhere","Continue Anywhere","Reopen supported apps, saved links and user-created checkpoints."],
     ["web_history","Web history","Only through a supported browser integration; not collected by this build."]
   ]},
@@ -77,7 +77,7 @@ export function initActivityCentre(client) {
     <div class="ac-row"><label for="acDevice"><b>Device</b></label><select id="acDevice"></select><button id="acRefresh" class="secondary">Refresh activity</button></div>
     <div id="acGroups" class="ac-groups"></div>
     <div class="ac-row"><button id="acSave">Save selections</button><button id="acPause" class="secondary">Pause all</button><button id="acDelete" class="danger">Delete 7-day activity history</button></div>
-    <p class="ac-muted">Available now: Android App Timeline and Screen Time (requires Android Usage Access), plus device health and connection events when their categories are enabled. Windows foreground-app summaries are supported when Activity History is explicitly enabled in the Windows agent. Other categories remain OFF and are not collected until their dedicated permission-based integration is available.</p>
+    <p class="ac-muted">Available now: Android App Timeline and current daily Screen Time (requires Android Usage Access); Windows foreground-app summaries (requires the Windows agent consent prompt and the app-usage preference); security events, screen-session records and owner-enabled location history. Device-health event history, automatic connection-event history, browser history, call logs, message logs, notification-content sync and automatic file/media monitoring are not active in this build.</p>
     <hr style="border:0;border-top:1px solid #e1e8f0;margin:20px 0">
     <h3 style="font-size:16px;margin:0 0 6px">Recent activity</h3>
     <p class="ac-muted">The timeline combines supported activity records across devices. It never reads private messages, passwords, keystrokes or screen contents.</p>
@@ -184,14 +184,15 @@ export function initActivityCentre(client) {
     const cutoff=new Date(Date.now()-7*86400000).toISOString();
     const {data:prefs,error:prefError}=await client.from("device_activity_preferences").select("category,enabled").eq("user_id",user.id).eq("device_id",id);
     if(prefError)throw prefError;
-    const enabled=new Set((prefs||[]).filter(x=>x.enabled).map(x=>x.category));
+    const enabled=new Set((prefs||[]).filter(x=>x.enabled&&implemented.has(x.category)).map(x=>x.category));
     const requests=[];
     if(["app_usage","device_health","connection_events"].some(x=>enabled.has(x))){
       requests.push(client.from("device_activity_events").select("id,category,event_type,app_name,app_package,resource_title,started_at,ended_at,duration_ms,source,metadata").eq("user_id",user.id).eq("device_id",id).gte("created_at",cutoff).order("started_at",{ascending:false}).limit(100).then(r=>({kind:"events",...r})));
     }
-    // Activity summaries were captured only after a separate explicit opt-in.
-    // Read them account-wide because older Android summaries were saved without device_id.
-    requests.push(client.from("device_sync_items").select("title,metadata,created_at,device_id").eq("user_id",user.id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(14).then(r=>({kind:"saved_summaries",...r})));
+    // Windows summaries are visible only while app-usage history is enabled.
+    if(enabled.has("app_usage")||enabled.has("screen_time")){
+      requests.push(client.from("device_sync_items").select("title,metadata,created_at,device_id").eq("user_id",user.id).eq("item_type","activity_history").gte("created_at",cutoff).order("created_at",{ascending:false}).limit(14).then(r=>({kind:"saved_summaries",...r})));
+    }
     if(enabled.has("continue_anywhere")){
       requests.push(client.from("device_handoffs").select("title,handoff_type,status,created_at,expires_at").eq("user_id",user.id).or("source_device_id.eq."+id+",target_device_id.eq."+id).gte("created_at",cutoff).order("created_at",{ascending:false}).limit(20).then(r=>({kind:"handoffs",...r})));
     }
