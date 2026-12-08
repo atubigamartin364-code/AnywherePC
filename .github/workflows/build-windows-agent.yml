@@ -7,7 +7,7 @@ on:
       - '.github/workflows/build-windows-agent.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows-package:
     runs-on: windows-latest
