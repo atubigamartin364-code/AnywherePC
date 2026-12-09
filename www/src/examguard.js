@@ -105,6 +105,7 @@ function subscribeLiveEvents(){
     if(document.visibilityState==="visible"&&navigator.vibrate)navigator.vibrate(70);
   })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"examguard_participants",filter:"session_id=eq."+selectedSession.id},()=>loadParticipants(true))
+  .on("postgres_changes",{event:"*",schema:"public",table:"examguard_answers",filter:"session_id=eq."+selectedSession.id},()=>{if(participant?.session_id===selectedSession.id)loadStudentAnswers();if($("markingStudent")&&$("markingStudent").value)loadMarking();})
   .subscribe();
 }
 async function loadEvents(){
