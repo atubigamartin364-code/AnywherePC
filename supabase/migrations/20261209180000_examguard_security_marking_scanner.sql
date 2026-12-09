@@ -116,7 +116,7 @@ create or replace function private.examguard_record_event(
   p_content_type text default null,
   p_evidence jsonb default '{}'::jsonb
 ) returns bigint
-language plpgsql security definer set search_path = public, auth
+language plpgsql security definer set search_path = pg_catalog, public, auth
 as $function$
 declare event_id bigint; recent_count integer;
 begin
