@@ -12,7 +12,7 @@ import java.util.concurrent.Executor;
 public class AppLockPlugin extends Plugin {
     @PluginMethod
     public void isAvailable(PluginCall call) {
-        int authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG
+        int authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK
                 | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
         int result = BiometricManager.from(getContext()).canAuthenticate(authenticators);
         JSObject response = new JSObject();
