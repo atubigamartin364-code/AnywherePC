@@ -53,6 +53,7 @@ export function initEduVault(client) {
     <div class="ev-head"><div><h2>📚 AnywherePC EduVault</h2><p>Past examination papers, learning resources and an AI tutor — available on Android, Windows and the web.</p></div><span class="pill online">CROSS-DEVICE</span></div>
     <div class="ev-tabs" role="tablist">
       <button type="button" class="active" data-tab="archive">Past Questions & Resources</button>
+      <button type="button" data-tab="sources">Official Ghana Library Sources</button>
       <button type="button" data-tab="tutor">Ask the AI Tutor</button>
       <button type="button" data-tab="contribute">Contribute a Paper</button>
     </div>
@@ -70,6 +71,22 @@ export function initEduVault(client) {
       <div id="evArchiveStatus" class="ev-status" aria-live="polite"></div>
       <div id="evResults" class="ev-results"><div class="ev-empty">Search the archive to find approved papers and learning materials.</div></div>
       <p class="ev-small">Only approved resources appear in the shared archive. Student submissions remain private to the uploader until reviewed.</p>
+    </section>
+    <section class="ev-panel hidden" data-panel="sources">
+      <div class="eyebrow">GHANA · OFFICIAL INSTITUTIONAL SOURCES</div>
+      <h3>Find authentic examination papers</h3>
+      <p>Open a university library's own past-question service or online resources. Access may require your student or staff account. AnywherePC does not bypass institutional logins or copy restricted papers.</p>
+      <div class="ev-results">
+        <article class="ev-card"><h4>Tamale Technical University (TaTU)</h4><div class="ev-meta">Official library and online resources. The public pages list library services and subscribed/open academic databases; they do not currently confirm a public past-paper download collection.</div><div class="ev-actions"><a class="pill online" href="https://tatu.edu.gh/library/" target="_blank" rel="noopener noreferrer">TaTU Library</a><a class="pill online" href="https://tatu.edu.gh/online-resources/" target="_blank" rel="noopener noreferrer">Online Resources</a></div></article>
+        <article class="ev-card"><h4>University of Ghana</h4><div class="ev-meta">Official Balme Library Past Examination Questions search portal.</div><div class="ev-actions"><a class="pill online" href="https://balme.ug.edu.gh/past.exampapers/" target="_blank" rel="noopener noreferrer">Search past questions</a></div></article>
+        <article class="ev-card"><h4>Ghana Communication Technology University (GCTU)</h4><div class="ev-meta">Official GCTU Library page links to its Past Questions service. Institutional access may be required.</div><div class="ev-actions"><a class="pill online" href="https://library.gctu.edu.gh/past-questions/" target="_blank" rel="noopener noreferrer">GCTU Past Questions</a></div></article>
+        <article class="ev-card"><h4>Accra Technical University (ATU)</h4><div class="ev-meta">Official ATU Library Past Exam Papers Access service.</div><div class="ev-actions"><a class="pill online" href="https://atu.edu.gh/library-past-exam-papers-access/" target="_blank" rel="noopener noreferrer">ATU Past Exam Papers</a></div></article>
+        <article class="ev-card"><h4>Kumasi Technical University (KsTU)</h4><div class="ev-meta">Official library resources page lists E-Passco, its electronic past-questions collection.</div><div class="ev-actions"><a class="pill online" href="https://www.ktu.edu.gh/library/resources" target="_blank" rel="noopener noreferrer">KsTU Library Resources</a></div></article>
+        <article class="ev-card"><h4>University of Cape Coast (UCC)</h4><div class="ev-meta">Sam Jonah Library confirms past examination questions in print and electronic formats. The PASCO portal requires a MyUCC sign-in.</div><div class="ev-actions"><a class="pill online" href="https://pasco.ucc.edu.gh/login" target="_blank" rel="noopener noreferrer">UCC PASCO sign-in</a><a class="pill online" href="https://library.ucc.edu.gh/collections" target="_blank" rel="noopener noreferrer">Library collections</a></div></article>
+        <article class="ev-card"><h4>Ho Technical University (HTU)</h4><div class="ev-meta">Official Nunya Library describes its past-examination-question collection in print and electronic formats.</div><div class="ev-actions"><a class="pill online" href="https://library.htu.edu.gh/collections-2/" target="_blank" rel="noopener noreferrer">HTU Library Collections</a></div></article>
+        <article class="ev-card"><h4>Kwame Nkrumah University of Science and Technology (KNUST)</h4><div class="ev-meta">Official university library portal. Check its current services and access requirements.</div><div class="ev-actions"><a class="pill online" href="https://library.knust.edu.gh/" target="_blank" rel="noopener noreferrer">KNUST Library</a></div></article>
+      </div>
+      <div class="notice" style="margin-top:14px">Verification rule: a link to a university library is not itself proof that a particular paper is available. Only papers independently checked and authorised for sharing will receive the EduVault Verified label.</div>
     </section>
     <section class="ev-panel hidden" data-panel="tutor">
       <div class="eyebrow">ONLINE AI WHEN CONFIGURED · FREE OFFLINE STUDY MODE ALWAYS AVAILABLE</div>
