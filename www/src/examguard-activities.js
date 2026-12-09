@@ -45,7 +45,10 @@ async function loadActivities(reset=false) {
       const {data:participants}=await client.from("examguard_participants").select("student_id,matrix_number,full_name,photo_path").eq("session_id",sessionId()).in("student_id",ids);
       for(const p of participants||[]) people[p.student_id]=p;
     }
-    render(people);
+    const imageUrls={};
+    await Promise.all(rows.map(async e=>{const shot=e.evidence?.face_screen_image_path;if(shot){const {data:signed}=await client.storage.from("examguard-private").createSignedUrl(shot,900);if(signed?.signedUrl)imageUrls["event:"+e.id]=signed.signedUrl;}}));
+    await Promise.all(Object.entries(people).map(async ([id,p])=>{if(p.photo_path){const {data:signed}=await client.storage.from("examguard-private").createSignedUrl(p.photo_path,900);if(signed?.signedUrl)imageUrls["student:"+id]=signed.signedUrl;}}));
+    render(people,imageUrls);
     $("loadMore").disabled=events.length<PAGE_SIZE;
     say(`Showing ${rows.length} activity record(s). Original evidence is retained when an alert is cleared.`, "success");
     const {count:activeCount}=await client.from("examguard_events").select("id",{count:"exact",head:true}).eq("session_id",sessionId()).eq("activity_state","active");
@@ -54,13 +57,13 @@ async function loadActivities(reset=false) {
   } catch(e) { say("Could not load activities: "+(e.message||e),"error"); }
   finally { busy=false; $("refreshBtn").disabled=false; }
 }
-function render(people={}) {
+function render(people={},imageUrls={}) {
   if(!rows.length){$("activityList").innerHTML='<div class="empty">No activities in this view.</div>';return;}
   $("activityList").innerHTML=rows.map(e=>{
     const p=people[e.student_id]||{};
     const archived=e.activity_state==="archived";
     const details={result:e.event_result,app:e.source_app,url:e.source_url,content_type:e.content_type,evidence:e.evidence,cleared_at:e.cleared_at,restored_at:e.restored_at};
-    return `<article class="activity"><div><h3><input type="checkbox" class="pick" value="${e.id}" aria-label="Select activity"> ${esc(e.event_type)} <span class="badge ${archived?"archived":""}">${archived?"Archived":"Active"}</span></h3><div class="meta"><b>${esc(p.matrix_number||"Matrix unavailable")} · ${esc(p.full_name||"Student")}</b><br>${esc(date(e.occurred_at))} · ${esc(e.event_result)}<br>${esc(e.source_app||"App not identified")}${e.source_url?" · "+esc(e.source_url):""}</div><details><summary>View event evidence and audit details</summary><pre class="evidence">${esc(JSON.stringify(details,null,2))}</pre></details></div><div class="row-actions">${archived?`<button class="secondary" data-restore="${e.id}">Restore</button>`:`<button class="danger" data-clear="${e.id}">Clear activity</button>`}</div></article>`;
+    return `<article class="activity"><div><h3><input type="checkbox" class="pick" value="${e.id}" aria-label="Select activity"> ${esc(e.event_type)} <span class="badge ${archived?"archived":""}">${archived?"Archived":"Active"}</span></h3><div class="meta"><b>${esc(p.matrix_number||"Matrix unavailable")} · ${esc(p.full_name||"Student")}</b><br>${esc(date(e.occurred_at))} · ${esc(e.event_result)}<br>${esc(e.source_app||"App not identified")}${e.source_url?" · "+esc(e.source_url):""}</div>${imageUrls["student:"+e.student_id]?`<img src="${esc(imageUrls["student:"+e.student_id])}" alt="Student profile" style="width:54px;height:54px;object-fit:cover;border-radius:50%;margin-top:8px">`:""}${imageUrls["event:"+e.id]?`<div><b>Face + screen evidence</b><br><img src="${esc(imageUrls["event:"+e.id])}" alt="Timestamped face and screen evidence" style="width:min(100%,520px);border-radius:10px;margin-top:8px;border:1px solid #dce4ee"></div>`:""}<details><summary>View event evidence and audit details</summary><pre class="evidence">${esc(JSON.stringify(details,null,2))}</pre></details></div><div class="row-actions">${archived?`<button class="secondary" data-restore="${e.id}">Restore</button>`:`<button class="danger" data-clear="${e.id}">Clear activity</button>`}</div></article>`;
   }).join("");
 }
 function selectedIds(){return [...document.querySelectorAll(".pick:checked")].map(x=>Number(x.value));}
