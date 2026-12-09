@@ -114,6 +114,17 @@ export function initEduVault(client) {
 
   const status = id => $(root,id);
   let chat = [], conversations = [], activeConversationId = null, historyStorageKey = null, historyUserId = null;
+  const getAuthenticatedAccessToken = async () => {
+    let { data: { session }, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (!session?.access_token) {
+      const refreshed = await client.auth.refreshSession();
+      if (refreshed.error) throw refreshed.error;
+      session = refreshed.data?.session;
+    }
+    if (!session?.access_token) throw new Error("Your sign-in session has expired. Please sign in again.");
+    return session.access_token;
+  };
   const userNow = async () => {
     const {data:{user},error} = await client.auth.getUser();
     if (error) throw error;
@@ -514,7 +525,8 @@ Please try one of these:
     addChat("user",question);chat.push({role:"user",content:contextualQuestion});status("evQuestion").value="";persistConversation();
     try{
       await userNow();
-      const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)}});
+      const accessToken = await getAuthenticatedAccessToken();
+      const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)},headers:{Authorization:"Bearer "+accessToken}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
       const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Here’s your answer · academic sources checked.":"Here’s your answer.";
