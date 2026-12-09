@@ -15,6 +15,11 @@ const bucket=()=>client.storage.from(bucketName);
 function csvCell(v){const s=String(v??"");return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function logAction(action,entityType,entityId,details={}){return client.from("institution_audit_log").insert({organization_id:org.id,actor_id:user.id,action,entity_type:entityType,entity_id:entityId||null,details});}
+async function fetchAllRows(queryFactory){
+ const all=[];let offset=0;
+ while(true){const {data,error}=await queryFactory().range(offset,offset+999);if(error)throw error;const page=data||[];all.push(...page);if(page.length<1000)break;offset+=page.length;}
+ return all;
+}
 function setTab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","add","attendance","results","documents","backups","audit"].forEach(n=>$("tab-"+n).classList.toggle("hidden",n!==name));if(name==="documents")loadDocuments();if(name==="backups")loadBackups();if(name==="audit")loadAudit();if(name==="results")loadResults();if(name==="attendance")populateAttendanceStudents();}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 
@@ -73,8 +78,7 @@ function renderStudents(){
 async function loadStudents(){
  if(!org)return;
  say("studentStatus","Loading institution register…");
- const {data,error}=await client.from("institution_students").select("*").eq("organization_id",org.id).order("full_name");
- if(error)throw error;students=data||[];renderStudents();say("studentStatus",students.length+" student record(s) loaded.");
+ students=await fetchAllRows(()=>client.from("institution_students").select("*").eq("organization_id",org.id).order("full_name"));renderStudents();say("studentStatus",students.length+" student record(s) loaded.");
 }
 async function loadDocumentsCount(){
  if(!org)return;
@@ -244,24 +248,22 @@ async function importCsv(){
  const rows=parseCsv(await file.text());
  const payload=rows.filter(r=>r.student_number&&r.full_name).map(r=>({organization_id:org.id,created_by:user.id,student_number:r.student_number,full_name:r.full_name,email:r.email,phone:r.phone,date_of_birth:r.date_of_birth,gender:r.gender,admission_date:r.admission_date,academic_year:r.academic_year,department:r.department,programme:r.programme,level:r.level,class_group:r.class_group,status:["active","graduated","deferred","withdrawn","suspended"].includes(r.status)?r.status:"active",guardian_name:r.guardian_name,guardian_phone:r.guardian_phone,emergency_contact:r.emergency_contact,address:r.address,notes:r.notes}));
  if(!payload.length)throw new Error("No valid rows. The CSV must include student_number and full_name columns.");
- const {data,error}=await client.from("institution_students").insert(payload).select("id");
- if(error)throw error;
- await logAction("students_imported","student",null,{count:data.length,source:file.name});
- await loadStudents();say("studentStatus",data.length+" student record(s) imported successfully.","success");$("csvImport").value="";
+ let imported=0;
+ for(let i=0;i<payload.length;i+=250){const {data,error}=await client.from("institution_students").insert(payload.slice(i,i+250)).select("id");if(error)throw error;imported+=data?.length||0;}
+ await logAction("students_imported","student",null,{count:imported,source:file.name});
+ await loadStudents();say("studentStatus",imported+" student record(s) imported successfully.","success");$("csvImport").value="";
 }
 function downloadTemplate(){const cols=["student_number","full_name","email","phone","date_of_birth","gender","admission_date","academic_year","department","programme","level","class_group","status","guardian_name","guardian_phone","emergency_contact","address","notes"];downloadBlob(new Blob([cols.join(",")+"\r\n"],{type:"text/csv"}),"institution-student-template.csv");}
 async function createBackup(){
  say("backupStatus","Preparing institution records and file index…");
- const [studentsResult,docsResult,sessionsResult,attendanceResult,resultsResult]=await Promise.all([
-  client.from("institution_students").select("*").eq("organization_id",org.id),
-  client.from("institution_student_documents").select("id,student_id,file_name,storage_path,mime_type,size_bytes,category,created_at").eq("organization_id",org.id),
-  client.from("institution_attendance_sessions").select("*").eq("organization_id",org.id),
-  client.from("institution_attendance_records").select("*").eq("organization_id",org.id),
-  client.from("institution_academic_results").select("*").eq("organization_id",org.id)
+ const [rows,docs,sessions,attendance,results]=await Promise.all([
+  fetchAllRows(()=>client.from("institution_students").select("*").eq("organization_id",org.id)),
+  fetchAllRows(()=>client.from("institution_student_documents").select("*").eq("organization_id",org.id)),
+  fetchAllRows(()=>client.from("institution_attendance_sessions").select("*").eq("organization_id",org.id)),
+  fetchAllRows(()=>client.from("institution_attendance_records").select("*").eq("organization_id",org.id)),
+  fetchAllRows(()=>client.from("institution_academic_results").select("*").eq("organization_id",org.id))
  ]);
- for(const result of [studentsResult,docsResult,sessionsResult,attendanceResult,resultsResult])if(result.error)throw result.error;
- const rows=studentsResult.data||[],docs=docsResult.data||[];
- const payload={format:"anywherepc-institution-backup",version:1,organization:{id:org.id,name:org.name,slug:org.slug},exported_at:new Date().toISOString(),students:rows,documents:docs,attendance_sessions:sessionsResult.data||[],attendance:attendanceResult.data||[],results:resultsResult.data||[]};
+ const payload={format:"anywherepc-institution-backup",version:1,organization:{id:org.id,name:org.name,slug:org.slug},exported_at:new Date().toISOString(),students:rows,documents:docs,attendance_sessions:sessions,attendance,results};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
  const stamp=new Date().toISOString().replace(/[:.]/g,"-");
  const fileName="institution-backup-"+stamp+".json",path=org.id+"/backups/"+crypto.randomUUID()+"-"+fileName;
@@ -301,6 +303,8 @@ async function restoreBackup(){
  if(!confirm("Restore "+backup.students.length+" student record(s) into "+org.name+"? Existing records with matching IDs will be updated."))return;
  const records=backup.students.map(s=>({...s,organization_id:org.id,created_by:user.id,updated_at:new Date().toISOString()}));
  for(let i=0;i<records.length;i+=250){const {error}=await client.from("institution_students").upsert(records.slice(i,i+250),{onConflict:"id"});if(error)throw error;}
+ const restoredDocs=(backup.documents||[]).map(d=>({...d,organization_id:org.id,uploaded_by:user.id}));
+ for(let i=0;i<restoredDocs.length;i+=250){const {error}=await client.from("institution_student_documents").upsert(restoredDocs.slice(i,i+250),{onConflict:"id"});if(error)throw error;}
  const sessions=(backup.attendance_sessions||[]).map(s=>({...s,organization_id:org.id,created_by:user.id}));
  for(let i=0;i<sessions.length;i+=250){const {error}=await client.from("institution_attendance_sessions").upsert(sessions.slice(i,i+250),{onConflict:"id"});if(error)throw error;}
  const attendance=(backup.attendance||[]).map(a=>({...a,organization_id:org.id,recorded_by:user.id}));
