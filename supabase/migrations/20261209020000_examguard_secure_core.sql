@@ -204,6 +204,27 @@ drop trigger if exists examguard_add_owner_monitor on public.examguard_sessions;
 create trigger examguard_add_owner_monitor after insert on public.examguard_sessions
 for each row execute function public.examguard_add_owner_monitor();
 
+-- Verified student identity fields cannot be edited after registration.
+create or replace function public.examguard_guard_profile_identity()
+returns trigger language plpgsql set search_path=public
+as $
+begin
+  if new.matrix_number is distinct from old.matrix_number
+     or new.full_name is distinct from old.full_name
+     or new.institution is distinct from old.institution then
+    raise exception 'Verified matrix number, full name and institution cannot be changed by a student.';
+  end if;
+  if new.photo_path is not null and new.photo_path not like ('profiles/'||auth.uid()::text||'/%') then
+    raise exception 'Profile photo must be stored in your own ExamGuard profile folder.';
+  end if;
+  new.updated_at:=now();
+  return new;
+end;
+$;
+drop trigger if exists examguard_guard_profile_identity on public.examguard_student_profiles;
+create trigger examguard_guard_profile_identity before update on public.examguard_student_profiles
+for each row execute function public.examguard_guard_profile_identity();
+
 -- RLS on every ExamGuard table.
 alter table public.examguard_student_profiles enable row level security;
 alter table public.examguard_sessions enable row level security;
@@ -448,7 +469,7 @@ grant select,insert,update on public.examguard_student_profiles to authenticated
 grant select,insert,update on public.examguard_sessions to authenticated;
 grant select,insert,update,delete on public.examguard_monitors to authenticated;
 grant select,insert,delete on public.examguard_roster to authenticated;
-grant select,insert,update on public.examguard_participants to authenticated;
+grant select on public.examguard_participants to authenticated;
 grant select,insert,update,delete on public.examguard_questions to authenticated;
 grant select on public.examguard_question_views to authenticated;
 grant select,update(activity_state) on public.examguard_events to authenticated;
