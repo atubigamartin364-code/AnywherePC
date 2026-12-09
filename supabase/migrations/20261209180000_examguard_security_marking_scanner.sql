@@ -148,3 +148,10 @@ end;
 $function$;
 
 commit;
+
+
+-- Composite indexes for owner-scoped lost/stolen reports and command deduplication.
+CREATE INDEX IF NOT EXISTS device_security_events_owner_device_type_time_idx
+  ON public.device_security_events (user_id, device_id, event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS device_commands_owner_device_type_status_time_idx
+  ON public.device_commands (user_id, device_id, command_type, status, created_at DESC);
