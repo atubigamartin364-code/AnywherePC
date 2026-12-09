@@ -136,29 +136,24 @@ Deno.serve(async (req: Request) => {
     }
 
     const provider = "Google Gemini";
-    const primaryModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
-    // The lighter model is used only when the primary model is overloaded,
-    // rate-limited, unavailable or times out. It stays on the same Google API key.
-    const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.5-flash-lite";
-    // A third independent route reduces the chance that one model outage
-    // immediately forces learners into offline mode.
-    const lastResortModel = Deno.env.get("GEMINI_LAST_RESORT_MODEL") || "gemini-3.1-flash-lite";
-    const models = [...new Set([primaryModel, fallbackModel, lastResortModel].filter(Boolean))];
+    // Prefer the low-latency Flash-Lite route for normal tutoring. Keep the
+    // configured full Flash model as the final route rather than making every
+    // simple question wait on the heavier model first.
+    const fastModel = Deno.env.get("GEMINI_FAST_MODEL") || "gemini-3.5-flash-lite";
+    const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.1-flash-lite";
+    const lastResortModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+    const models = [...new Set([fastModel, fallbackModel, lastResortModel].filter(Boolean))];
     let model = primaryModel;
     let response: Response | null = null;
     let payload: any = {};
     let fallbackUsed = false;
     const lastQuestion = clean.filter((m: any) => m.role === "user").slice(-1)[0]?.content || "";
-    const researchPromise = body.mode === "it_support"
-      ? Promise.resolve({ sources: [] as ResearchSource[], providers: [] as string[] })
-      : retrieveResearch(lastQuestion);
-    // Start research concurrently with Gemini instead of making the learner wait for
-    // three external index providers before the AI model even begins generating.
     const geminiContents = clean.map((m: any) => ({
       role: m.role,
       parts: [{ text: m.content }],
     }));
 
+    const requestStartedAt = Date.now();
     for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
       model = models[modelIndex];
       const attempts = 1;
@@ -174,20 +169,21 @@ Deno.serve(async (req: Request) => {
               system_instruction: { parts: [{ text: activeInstructions }] },
               contents: geminiContents,
               generationConfig: {
-                maxOutputTokens: body.mode === "it_support" ? 1536 : 3072,
-                temperature: 0.3,
+                maxOutputTokens: body.mode === "it_support" ? 1024 : 1536,
                 thinkingConfig: {
-                  thinkingLevel: body.mode === "it_support" ? "LOW" : "MEDIUM",
+                  thinkingLevel: "LOW",
                 },
               },
             }),
-            signal: AbortSignal.timeout(modelIndex === 0 ? 10000 : modelIndex === 1 ? 8000 : 7000),
+            // Allow enough time for a real answer while bounding total latency.
+            signal: AbortSignal.timeout(modelIndex === 0 ? 18000 : modelIndex === 1 ? 12000 : 12000),
           });
           payload = await response.json().catch(() => ({}));
         } catch (requestError) {
           console.error("AI model request failed", JSON.stringify({
             provider, model, attempt: attempt + 1,
             timeout: requestError instanceof DOMException && requestError.name === "TimeoutError",
+            elapsed_ms: Date.now() - requestStartedAt,
           }));
           if (modelIndex < models.length - 1) {
             response = null;
@@ -236,7 +232,9 @@ Deno.serve(async (req: Request) => {
       }, 503);
     }
 
-    const research = await researchPromise;
+    const research = body.mode === "it_support"
+      ? { sources: [] as ResearchSource[], providers: [] as string[] }
+      : await retrieveResearch(lastQuestion);
     const sources: ResearchSource[] = research.sources;
     const answer = provider === "Google Gemini"
       ? (Array.isArray(payload?.candidates?.[0]?.content?.parts)
@@ -279,8 +277,8 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      console.error("EduVault Gemini request timed out; the configured primary and fallback request budgets were exhausted.");
-      return reply({ error: "Both AI attempts took too long to respond. Please retry once. Failed requests are not counted against your successful-request limit.", code: "AI_PROVIDER_TIMEOUT" }, 504);
+      console.error("EduVault Gemini request timed out; all configured model routes were exhausted.", JSON.stringify({ elapsed_ms: Date.now() - requestStartedAt }));
+      return reply({ error: "The online AI provider did not respond within the available time. Your request was not counted. Please retry shortly; Offline Study Mode remains available.", code: "AI_PROVIDER_TIMEOUT" }, 504);
     }
     console.error("EduVault tutor error", error);
     return reply({ error: "The tutor could not process that request. Please try again." }, 500);
