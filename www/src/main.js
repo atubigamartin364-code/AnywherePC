@@ -724,13 +724,13 @@ function ensureDashboardNavigation() {
     const top=dashboard.querySelector(".topline");
     const search=document.createElement("section");
     search.id="apcGlobalSearch";
-    search.innerHTML='<label for="apcSearchInput">Search AnywherePC</label><input id="apcSearchInput" type="search" placeholder="Search devices, security, activity, files, study, settings..." autocomplete="off"><div id="apcSearchResults" aria-live="polite"></div>';
+    search.innerHTML='<label for="apcSearchInput">Search AnywherePC</label><input id="apcSearchInput" type="search" placeholder="Search devices, exams, scanned scripts, students, files, study, settings..." autocomplete="off"><div id="apcSearchResults" aria-live="polite"></div>';
     if(top)top.after(search);
     const input=search.querySelector("#apcSearchInput"),results=search.querySelector("#apcSearchResults");
     const quick=[
       {label:"Phone system settings",terms:"phone settings android",action:openPhoneSystemSettings},
       {label:"App settings",terms:"app settings appearance notifications",action:openAnywherePCSettings},
-      {label:"Activity & continuity",terms:"activity history timeline continue resume browser tabs apps",action:()=>showDashboardFeature("apcActivityCentre")}
+      {label:"Activity & continuity",terms:"activity history timeline continue resume browser tabs apps examguard examination scanned answer scripts marking",action:()=>showDashboardFeature("apcActivityCentre")}
     ];
     input.addEventListener("input",()=>{
       const q=input.value.trim().toLowerCase();results.replaceChildren();
@@ -753,8 +753,8 @@ function ensureDashboardNavigation() {
     menu.innerHTML='<div class="menu-brand"><div class="menu-logo">A</div><div><b>AnywherePC</b><div style="font-size:10px;color:#9bb9d3">DWSE TECHNOLOGIES</div></div><button id="apcMenuClose" class="secondary" style="margin-left:auto;padding:7px 10px">✕</button></div>'+
       '<div class="menu-caption">Command centre</div><a href="#apcOverview"><span class="menu-icon">▦</span>Overview & device status</a><a href="#deviceList"><span class="menu-icon">▣</span>My devices</a>'+
       '<div class="menu-caption">Device management</div><a href="#apcFeatureCenters"><span class="menu-icon">📍</span>Track my devices</a><a href="#apcFeatureCenters"><span class="menu-icon">⌖</span>Location & lost-device recovery</a><a href="#apcFeatureCenters"><span class="menu-icon">⚡</span>Device commands</a><a href="#anywherepcInvitations"><span class="menu-icon">♧</span>Device relationships & invitations</a>'+
-      '<div class="menu-caption">Institution management</div><a href="./institution.html"><span class="menu-icon">🏫</span>Student records & school cloud</a>'+
-      '<div class="menu-caption">Relationships</div><a href="./relationship.html"><span class="menu-icon">♥</span>Relationship Trust & Calls</a>'+
+      '<div class="menu-caption">Teaching & assessment</div><a href="./examguard.html"><span class="menu-icon">📝</span>ExamGuard · exams, scanning & marking</a><a href="./examguard-activities.html"><span class="menu-icon">◷</span>Exam activity & evidence</a><a href="./institution.html"><span class="menu-icon">🏫</span>Institution · student records, attendance & results</a>'+
+      '<div class="menu-caption">Personal connections</div><a href="./relationship.html"><span class="menu-icon">♥</span>Relationship Trust & Calls</a>'+
       '<div class="menu-caption">Documents & productivity</div><a href="#apcDocumentTools"><span class="menu-icon">▧</span>PDF tools, converter & scanner</a><div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
       '<div class="menu-caption">Support & intelligence</div><a href="#apcSupportCenter"><span class="menu-icon">✉</span>Support requests & cases</a><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Account & billing</div><a href="#apcSubscriptionCenter"><span class="menu-icon">♙</span>My plan & usage</a><div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
