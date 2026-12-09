@@ -1,5 +1,16 @@
+// Shared navigation for every multi-page AnywherePC screen.
 (() => {
   if (document.getElementById("apcGlobalPageNav")) return;
+  const storageKey = "apc-internal-navigation-v1";
+  const current = location.pathname + location.search + location.hash;
+  let stack = [];
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || "[]");
+    if (Array.isArray(saved)) stack = saved.filter(x => typeof x === "string" && x.startsWith("/"));
+  } catch {}
+  if (stack[stack.length - 1] !== current) stack.push(current);
+  if (stack.length > 30) stack = stack.slice(-30);
+  try { sessionStorage.setItem(storageKey, JSON.stringify(stack)); } catch {}
   const nav = document.createElement("nav");
   nav.id = "apcGlobalPageNav";
   nav.className = "apc-global-page-nav";
@@ -16,9 +27,15 @@
   document.querySelectorAll('header a[href="./index.html"]').forEach(a => { if (a.textContent.trim().toLowerCase() === "dashboard") a.remove(); });
   document.body.prepend(nav);
   nav.querySelector(".apc-nav-back").addEventListener("click", () => {
-    let safe = false;
-    try { const ref = new URL(document.referrer); safe = ref.origin === location.origin && ref.href !== location.href; } catch {}
-    if (safe && history.length > 1) history.back();
-    else location.assign(new URL("./index.html", location.href).href);
+    let pages = [];
+    try { pages = JSON.parse(sessionStorage.getItem(storageKey) || "[]"); } catch {}
+    if (Array.isArray(pages) && pages.length > 1) {
+      pages.pop();
+      const previous = pages[pages.length - 1];
+      try { sessionStorage.setItem(storageKey, JSON.stringify(pages)); } catch {}
+      location.assign(previous);
+    } else {
+      location.assign(new URL("./index.html", location.href).href);
+    }
   });
 })();
