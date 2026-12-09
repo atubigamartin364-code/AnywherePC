@@ -242,16 +242,19 @@ async function exportFullRecords(share=false){
  if(!selectedSession){say("globalStatus","Select an examination first.","error");return;}
  const fetchAll=async builder=>{let all=[],from=0;while(true){const {data,error}=await builder.range(from,from+999);if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break;from+=1000;}return all;};
  try{
-  const sid=selectedSession.id,[questions,roster,participants,answers,events,views,results]=await Promise.all([
+  const sid=selectedSession.id,[questions,roster,participants,answers,events,views,results,requests,questionBank,messages]=await Promise.all([
    fetchAll(db.from("examguard_questions").select("id,question_number,question_text,max_marks").eq("session_id",sid)),
    fetchAll(db.from("examguard_roster").select("matrix_number,full_name").eq("session_id",sid)),
    fetchAll(db.from("examguard_participants").select("student_id,matrix_number,full_name,status,joined_at,last_seen_at").eq("session_id",sid)),
    fetchAll(db.from("examguard_answers").select("student_id,question_id,answer_text,answer_status,submitted_at,marks_awarded,feedback,marked_at").eq("session_id",sid)),
    fetchAll(db.from("examguard_events").select("student_id,event_type,event_result,source_app,source_url,content_type,occurred_at,activity_state,evidence").eq("session_id",sid).order("occurred_at")),
    fetchAll(db.from("examguard_question_views").select("student_id,question_id,open_count,first_opened_at,last_opened_at").eq("session_id",sid)),
-   fetchAll(db.from("examguard_results").select("student_id,total_awarded,total_possible,result_status,published_at,updated_at").eq("session_id",sid))
+   fetchAll(db.from("examguard_results").select("student_id,total_awarded,total_possible,result_status,published_at,updated_at").eq("session_id",sid)),
+   fetchAll(db.from("examguard_student_requests").select("student_id,prompt_key,prompt_label,custom_text,status,lecturer_response,created_at,reviewed_at").eq("session_id",sid)),
+   fetchAll(db.from("examguard_question_bank").select("source_student_id,question_text,review_status,created_at").eq("session_id",sid)),
+   fetchAll(db.from("examguard_student_messages").select("student_id,message_type,body,created_at,read_at").eq("session_id",sid))
   ]);
-  const backup={format:"ExamGuard-export-v1",exported_at:now(),session:{...selectedSession},questions,roster,participants,answers,events,question_views:views,results};
+  const backup={format:"ExamGuard-export-v2",exported_at:now(),session:{...selectedSession},questions,roster,participants,answers,events,question_views:views,results,student_requests:requests,question_bank:questionBank,student_messages:messages};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}),file=new File([blob],"ExamGuard-"+selectedSession.session_code+"-complete-records.json",{type:"application/json"});
   if(share&&navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({title:"ExamGuard examination records",text:"Complete examination backup and results",files:[file]});say("globalStatus","Backup shared to the destination selected in your device/browser share sheet.","success");}
   else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);say("globalStatus",share?"This browser cannot share files directly. The complete JSON backup was downloaded; upload it to your chosen destination.":"Complete JSON backup downloaded. Save it or upload it to your preferred destination.","success");}
