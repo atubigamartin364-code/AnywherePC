@@ -25,7 +25,7 @@ export function initExamGuardStudent(client){
  <div id="egExam" class="eg-card" hidden><div class="eg-grid"><div><h3 id="egExamTitle">Assessment</h3><div id="egExamStudent" class="eg-meta"></div></div><div style="text-align:right"><b id="egTimer">—</b><div class="eg-meta">Time remaining</div></div></div><div id="egLocalAlert" class="eg-alert" hidden role="alert"><b>ExamGuard alert</b><p id="egAlertText" style="color:#fff0d5">A detectable assessment event has been recorded. Continue the assessment normally.</p><button id="egDismissAlert" type="button">Acknowledge & dismiss</button></div><div id="egQuestions"></div><button id="egSaveAll" class="secondary">Save all answers</button><button id="egSubmit">Submit assessment</button><div id="egExamStatus" class="eg-status"></div></div>`;
  (document.getElementById("dashboard")||document.querySelector("main")).append(root);
  const $=id=>root.querySelector("#"+id),set=(id,v)=>{if($(id))$(id).textContent=v||"";};
- let user=null,session=null,participant=null,questions=[],answers=new Map(),eventCount=0,alertCount=0,tracking=false,submitted=false,alarmShown=false,audioContext=null,alarmOscillator=null,timer=null;
+ let user=null,session=null,participant=null,questions=[],answers=new Map(),eventCount=0,alertCount=0,tracking=false,submitted=false,alarmShown=false,audioContext=null,alarmOscillator=null,timer=null,viewObserver=null;
  const getUser=async()=>{const {data:{user},error}=await client.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in to continue.");return user;};
  const anyDetectionEnabled=()=>!!(session?.copy_paste_detection_enabled||session?.app_switch_detection_enabled);
  const record=async(type,evidence={})=>{
@@ -36,7 +36,7 @@ export function initExamGuardStudent(client){
   try{
    const {error}=await client.rpc("examguard_record_event",{p_session_id:session.id,p_event_type:type,p_event_result:"observed",p_source_app:null,p_source_url:null,p_content_type:type==="paste_event"?"text/plain":null,p_evidence:evidence});
    if(error)throw error;
-   eventCount++;if(["paste_event","visibility_hidden","fullscreen_exit"].includes(type))alertCount++;set("egExamStatus",eventCount+" ExamGuard event(s) recorded for this session. Evidence is timestamped and linked to your account.");
+   eventCount++;if(["paste_event","visibility_hidden","assessment_view_hidden","fullscreen_exit"].includes(type))alertCount++;set("egExamStatus",eventCount+" ExamGuard event(s) recorded for this session. Evidence is timestamped and linked to your account.");
    maybeAlert();
   }catch(e){console.warn("ExamGuard event could not be recorded",e?.message||e);}
  };
@@ -77,7 +77,7 @@ export function initExamGuardStudent(client){
     client.from("examguard_events").select("id,event_type,occurred_at").eq("session_id",session.id).eq("student_id",user.id)
    ]);
    if(q.error)throw q.error;if(a.error)throw a.error;if(e.error)throw e.error;
-   questions=q.data||[];answers=new Map((a.data||[]).map(x=>[x.question_id,x]));submitted=(a.data||[]).some(x=>x.answer_status==="submitted");eventCount=(e.data||[]).length;alertCount=(e.data||[]).filter(x=>["paste_event","visibility_hidden","fullscreen_exit"].includes(x.event_type)).length;
+   questions=q.data||[];answers=new Map((a.data||[]).map(x=>[x.question_id,x]));submitted=(a.data||[]).some(x=>x.answer_status==="submitted");eventCount=(e.data||[]).length;alertCount=(e.data||[]).filter(x=>["paste_event","visibility_hidden","assessment_view_hidden","fullscreen_exit"].includes(x.event_type)).length;
    set("egTitle",session.title);set("egInfo",(session.course_code||"Assessment")+" · "+new Date(session.starts_at).toLocaleString()+" to "+new Date(session.ends_at).toLocaleString());
    set("egInstructions",session.instructions||"Follow your lecturer's instructions. Your answers are saved only within this assessment.");
    $("egJoinCard").hidden=true;$("egBrief").hidden=false;
@@ -130,7 +130,7 @@ export function initExamGuardStudent(client){
    const {error}=await client.from("examguard_answers").update({answer_status:"submitted",submitted_at:now,last_saved_at:now})
     .eq("session_id",session.id).eq("student_id",user.id).eq("answer_status","draft");
    if(error)throw error;
-   submitted=true;tracking=false;clearInterval(timer);
+   submitted=true;tracking=false;clearInterval(timer);viewObserver?.disconnect();
    root.querySelectorAll("[data-answer]").forEach(x=>x.disabled=true);
    set("egExamStatus","Submission received. Your lecturer will review your answers. You can no longer edit this submission.");
    b.textContent="Submitted";
@@ -153,9 +153,12 @@ export function initExamGuardStudent(client){
    if(anyDetectionEnabled()){
     document.addEventListener("visibilitychange",()=>{if(!tracking)return;if(document.hidden)void record("visibility_hidden",{page_visibility:"hidden"});else void record("visibility_returned",{page_visibility:"visible"});});
     document.addEventListener("fullscreenchange",()=>{if(tracking&&!document.fullscreenElement)void record("fullscreen_exit",{fullscreen:"exited"});});
+    let viewWasHidden=root.classList.contains("apc-view-hidden");
+    viewObserver=new MutationObserver(()=>{const hidden=root.classList.contains("apc-view-hidden");if(hidden!==viewWasHidden){viewWasHidden=hidden;void record(hidden?"assessment_view_hidden":"assessment_view_returned",{assessment_view:hidden?"hidden":"visible"});}});
+    viewObserver.observe(root,{attributes:true,attributeFilter:["class"]});
    }
    maybeAlert();
   }catch(e){set("egBeginStatus",e?.message||String(e));}
  };
- client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){tracking=false;submitted=true;clearInterval(timer);root.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=true);set("egJoinStatus","You signed out. Sign in again to join another assessment.");}});
+ client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){tracking=false;submitted=true;clearInterval(timer);viewObserver?.disconnect();root.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=true);set("egJoinStatus","You signed out. Sign in again to join another assessment.");}});
 }
