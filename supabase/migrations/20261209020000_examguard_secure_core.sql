@@ -330,6 +330,7 @@ as $$
 declare s public.examguard_sessions%rowtype; r public.examguard_roster%rowtype; existing public.examguard_student_profiles%rowtype; participant_id uuid;
 begin
   if auth.uid() is null then raise exception 'Sign in before joining an examination.'; end if;
+  if p_photo_path is not null and p_photo_path not like ('profiles/'||auth.uid()::text||'/%') then raise exception 'Profile photo path must be in your own private profile folder.'; end if;
   select * into s from public.examguard_sessions where session_code=upper(trim(p_session_code)) and status='active' and now() between starts_at and coalesce(ends_at,'infinity'::timestamptz) limit 1;
   if not found then raise exception 'Session code is invalid or the examination is not active.'; end if;
   select * into r from public.examguard_roster where session_id=s.id and upper(trim(matrix_number))=upper(trim(p_matrix_number)) and upper(trim(full_name))=upper(trim(p_full_name)) limit 1;
