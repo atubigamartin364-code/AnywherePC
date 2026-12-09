@@ -35,7 +35,7 @@ jobs:
       - name: Check Windows agent Python sources
         run: python -m compileall -q windows-agent
       - name: Install frontend dependencies
-        run: npm ci
+        run: npm install
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -138,7 +138,7 @@ jobs:
               f.write(ico_header + ico_entry + dib)
           PY
       - name: Install frontend dependencies
-        run: npm ci
+        run: npm install
       - name: Package Windows monitoring agent into desktop installer
         if: matrix.target == 'windows'
         shell: pwsh
