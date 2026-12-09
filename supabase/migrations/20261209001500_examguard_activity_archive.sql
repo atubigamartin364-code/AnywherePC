@@ -1,2 +1,0 @@
--- Superseded by supabase/migrations/20261209020000_examguard_secure_core.sql.
--- Kept as a no-op migration placeholder to preserve chronological migration history.
