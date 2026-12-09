@@ -12,6 +12,7 @@ import { initDesktopAuth, startDesktopGoogleOAuth, isDesktopShell } from "./desk
 import { initSubscriptionCenter } from "./subscription-center.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { BiometricAuth } from "@aparajita/capacitor-biometric-auth";
 import { invoke } from "@tauri-apps/api/core";
 const NativeLocation = registerPlugin("DeviceLocation");
 const NativeRecovery = registerPlugin("DeviceRecovery");
@@ -50,20 +51,27 @@ async function apcAuthenticateUnlock(){
  if(!apcAppLockEnabled()||apcUnlockInProgress)return;
  apcUnlockInProgress=true;
  let overlay=document.getElementById("apcBiometricLock");
- if(!overlay){overlay=document.createElement("div");overlay.id="apcBiometricLock";overlay.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#071426f5;color:#edf4ff;display:grid;place-items:center;padding:24px;text-align:center";overlay.innerHTML='<section style="max-width:360px"><div style="font-size:42px">🔐</div><h2>AnywherePC is locked</h2><p id="apcLockMessage">Confirm your identity using your phone biometrics or device screen lock.</p><button id="apcUnlockNow" type="button">Unlock AnywherePC</button><button id="apcLockSignOut" type="button" style="display:block;margin:12px auto;background:#30445f;color:white">Sign out</button></section>';document.body.append(overlay);overlay.querySelector("#apcUnlockNow").onclick=()=>apcAuthenticateUnlock();overlay.querySelector("#apcLockSignOut").onclick=async()=>{localStorage.removeItem("apc-biometric-lock-v1");await client?.auth.signOut();overlay.remove()};}
+ if(!overlay){overlay=document.createElement("div");overlay.id="apcBiometricLock";overlay.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#071426f5;color:#edf4ff;display:grid;place-items:center;padding:24px;text-align:center";overlay.innerHTML='<section style="max-width:360px"><div style="font-size:42px">🔐</div><h2>AnywherePC is locked</h2><p id="apcLockMessage">Confirm your identity using Face ID, Touch ID or your device passcode.</p><button id="apcUnlockNow" type="button">Unlock AnywherePC</button><button id="apcLockSignOut" type="button" style="display:block;margin:12px auto;background:#30445f;color:white">Sign out</button></section>';document.body.append(overlay);overlay.querySelector("#apcUnlockNow").onclick=()=>apcAuthenticateUnlock();overlay.querySelector("#apcLockSignOut").onclick=async()=>{localStorage.removeItem("apc-biometric-lock-v1");await client?.auth.signOut();overlay.remove()};}
  overlay.style.display="grid";
  const msg=overlay.querySelector("#apcLockMessage");
  try{
-  if(!isNativeAndroid)throw new Error("Biometric App Lock is available in the installed Android app only.");
-  const available=await NativeAppLock.isAvailable();
-  if(!available?.available)throw new Error(available?.message||"No supported biometric or secure device credential is enrolled.");
-  await NativeAppLock.authenticate({reason:"Unlock your AnywherePC account"});
+  if(isNativeAndroid){
+   const available=await NativeAppLock.isAvailable();
+   if(!available?.available)throw new Error(available?.message||"No supported biometric or secure device credential is enrolled.");
+   await NativeAppLock.authenticate({reason:"Unlock your AnywherePC account"});
+  }else if(isNativeIOS){
+   const available=await BiometricAuth.checkBiometry();
+   if(!available?.isAvailable)throw new Error(available?.reason||"Face ID or Touch ID is not available. Check that a passcode and biometrics are enrolled in iPhone Settings.");
+   await BiometricAuth.authenticate({reason:"Unlock your AnywherePC account",allowDeviceCredential:true,iosFallbackTitle:"Use passcode"});
+  }else{
+   throw new Error("Native biometric unlock is available in the installed AnywherePC mobile app.");
+  }
   overlay.remove();
  }catch(e){msg.textContent=(e?.message||String(e))+" You can retry or sign out.";}
  finally{apcUnlockInProgress=false;}
 }
 function apcSetupBiometricLock(){
- if(!isNativeAndroid||window.__apcBiometricLockEvents)return;
+ if((!isNativeAndroid&&!isNativeIOS)||window.__apcBiometricLockEvents)return;
  window.__apcBiometricLockEvents=true;
  document.addEventListener("visibilitychange",()=>{if(document.hidden){apcLastHiddenAt=Date.now();}else if(apcAppLockEnabled()&&apcLastHiddenAt&&Date.now()-apcLastHiddenAt>30000){void apcAuthenticateUnlock();}});
  window.addEventListener("pageshow",()=>{if(apcAppLockEnabled())void apcAuthenticateUnlock();});
@@ -805,11 +813,12 @@ function ensureDashboardNavigation() {
       if(backgroundRow){backgroundRow.querySelector("strong").textContent="iOS background activity";backgroundRow.querySelector("p").textContent="iOS controls background execution and app permissions. Continuous device heartbeat and unrestricted background monitoring are not available in this build.";backgroundRow.querySelector("button").textContent="View iOS Settings";}
       const notificationRow=modal.querySelector("#apcNotificationInfo");
       if(notificationRow){notificationRow.querySelector("strong").textContent="iOS platform limits";notificationRow.querySelector("p").textContent="iOS does not expose Android device-administration, unrestricted background monitoring or equivalent recovery APIs to ordinary apps. These features must not be assumed to work on iPhone."}
-      modal.querySelector("#apcEnableBiometricLock")?.closest(".setting-row")?.setAttribute("hidden","");
+      const biometricRow=modal.querySelector("#apcEnableBiometricLock")?.closest(".setting-row");
+      if(biometricRow){biometricRow.querySelector("strong").textContent="Face ID / Touch ID app lock";biometricRow.querySelector("p").textContent="Protect AnywherePC with Face ID or Touch ID, with your iPhone passcode as the system fallback. Authentication is performed by iOS; your cloud sign-in remains saved.";modal.querySelector("#apcEnableBiometricLock").textContent="Set up Face ID / Touch ID";}
     }
     modal.querySelector("#apcCloseSettings").onclick=()=>modal.classList.remove("open");
     modal.querySelector("#apcOpenPhoneSettings").onclick=openPhoneSystemSettings;
-    modal.querySelector("#apcEnableBiometricLock").onclick=async()=>{const out=modal.querySelector("#apcBiometricStatus");const button=modal.querySelector("#apcEnableBiometricLock");button.disabled=true;out.textContent="Checking Android fingerprint, face and screen-lock support…";try{if(!isNativeAndroid)throw new Error("Install the Android app to enable biometric app lock.");const a=await NativeAppLock.isAvailable();if(!a?.available)throw new Error(a?.message||"No compatible biometric or secure screen lock is available. Enrol one in Android Settings, then try again.");out.textContent="Android authentication is available. Confirm your identity in the system prompt.";await NativeAppLock.authenticate({reason:"Confirm biometric app lock setup"});localStorage.setItem("apc-biometric-lock-v1","enabled");apcSetupBiometricLock();out.textContent="App lock enabled. After AnywherePC is in the background for 30 seconds, Android will request an enrolled fingerprint, supported face biometric, or secure screen-lock credential. Your Google session remains saved.";}catch(e){out.textContent=(e?.message||String(e))+" Your app-lock setting was not enabled. You can try again or use Disable app lock."; }finally{button.disabled=false;}};
+    modal.querySelector("#apcEnableBiometricLock").onclick=async()=>{const out=modal.querySelector("#apcBiometricStatus");const button=modal.querySelector("#apcEnableBiometricLock");button.disabled=true;out.textContent=isNativeIOS?"Checking Face ID / Touch ID availability…":"Checking Android fingerprint, face and screen-lock support…";try{if(isNativeAndroid){const a=await NativeAppLock.isAvailable();if(!a?.available)throw new Error(a?.message||"No compatible biometric or secure screen lock is available. Enrol one in Android Settings, then try again.");await NativeAppLock.authenticate({reason:"Confirm biometric app lock setup"});out.textContent="Android authentication confirmed.";}else if(isNativeIOS){const a=await BiometricAuth.checkBiometry();if(!a?.isAvailable)throw new Error(a?.reason||"Face ID or Touch ID is unavailable. Enrol biometrics and set an iPhone passcode in Settings.");await BiometricAuth.authenticate({reason:"Confirm AnywherePC app lock setup",allowDeviceCredential:true,iosFallbackTitle:"Use passcode"});out.textContent="Face ID / Touch ID authentication confirmed.";}else{throw new Error("Install the native AnywherePC app to enable biometric app lock.");}localStorage.setItem("apc-biometric-lock-v1","enabled");apcSetupBiometricLock();out.textContent=isNativeIOS?"iPhone app lock enabled. When AnywherePC returns after being in the background for more than 30 seconds, iOS will request Face ID / Touch ID or your device passcode. Your cloud sign-in remains saved.":"Android app lock enabled. After AnywherePC is in the background for 30 seconds, Android will request an enrolled fingerprint, supported face biometric, or secure screen-lock credential. Your Google session remains saved.";}catch(e){out.textContent=(e?.message||String(e))+" Your app-lock setting was not enabled. You can try again or use Disable app lock.";}finally{button.disabled=false;}};
     modal.querySelector("#apcDisableBiometricLock").onclick=()=>{localStorage.removeItem("apc-biometric-lock-v1");document.getElementById("apcBiometricLock")?.remove();modal.querySelector("#apcBiometricStatus").textContent="Biometric app lock disabled."};
     modal.querySelector("#apcCheckConnection").onclick=async()=>{const out=modal.querySelector("#apcSettingsStatus");out.textContent="Checking...";try{const {data:{session},error}=await client.auth.getSession();if(error)throw error;out.textContent=session?"Connected · signed-in session valid.":"No active session. Sign in again."}catch(e){out.textContent="Connection check failed: "+errorText(e)}};
   }
