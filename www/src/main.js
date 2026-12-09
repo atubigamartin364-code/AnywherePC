@@ -19,6 +19,7 @@ const NativeDeviceAdmin = registerPlugin("DeviceAdmin");
 const NativeMonitoring = registerPlugin("DeviceMonitoring");
 const NativeAppLock = registerPlugin("AppLock");
 const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+const isNativeIOS = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
 
 const $ = (id) => document.getElementById(id);
 initUpdateCenter();
@@ -737,6 +738,7 @@ function ensureFeatureCenters() {
 
 function openAnywherePCSettings(){document.getElementById("apcAppSettings")?.classList.add("open");}
 async function openPhoneSystemSettings(){
+ if(isNativeIOS){alert("iOS manages app permissions and background activity in Settings. Open Settings > Apps > AnywherePC to review the permissions available for this app. iOS does not allow Android-style unrestricted background monitoring.");return;}
  if(isNativeAndroid){
   try{await NativeMonitoring.openBatterySettings();alert("In Android battery settings, find AnywherePC and set it to Unrestricted battery use. Also allow notifications and enable Auto-start if your phone offers that setting.");}
   catch(e){alert("Open Settings > Apps > AnywherePC > Battery, then choose Unrestricted battery use. Also allow notifications and Auto-start if available.\n\n"+errorText(e));}
@@ -798,6 +800,13 @@ function ensureDashboardNavigation() {
     const modal=document.createElement("div");modal.id="apcAppSettings";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.setAttribute("aria-label","AnywherePC settings");
     modal.innerHTML='<div class="settings-card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="eyebrow">DWSE TECHNOLOGIES</div><h2>AnywherePC settings</h2><div class="muted" style="font-size:13px">Workspace, device and notification preferences</div></div><button class="close-settings" id="apcCloseSettings" type="button">Close</button></div><div class="setting-row"><strong>Appearance</strong><p>Blue professional command-centre theme with grouped tools and a slide-out feature menu.</p></div><div class="setting-row"><strong>Keep device heartbeat running</strong><p>AnywherePC uses an Android foreground monitoring service. After you start monitoring once, it can resume when the app reopens and after a normal phone restart. For the best background reliability, set battery use to Unrestricted battery use, allow notifications, and enable Auto-start if your phone provides it.</p><button id="apcOpenPhoneSettings" class="secondary" type="button">Configure background heartbeat</button></div><div class="setting-row" id="apcNotificationInfo"><strong>Background operation limits</strong><p>Android and phone manufacturers can still stop background work after a force-stop, power-off, battery exhaustion, or restrictive system policy. A powered-off device cannot send heartbeats. Cloud push notifications also require a separate Firebase Cloud Messaging setup.</p></div><div class="setting-row"><strong>Biometric app lock</strong><p>Use any fingerprint or face method Android supports on this phone, or your secure screen lock, to unlock AnywherePC after it has been in the background. Android chooses from the methods enrolled on your device and may offer more than one. Your Google account session remains saved; this is an additional local app lock.</p><button id="apcEnableBiometricLock" type="button">Set up fingerprint / face lock</button> <button id="apcDisableBiometricLock" class="secondary" type="button">Disable app lock</button><div id="apcBiometricStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div><div class="setting-row"><strong>Account connection</strong><p>Check your signed-in cloud session.</p><button id="apcCheckConnection" type="button">Check connection</button><div id="apcSettingsStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div></div>';
     document.body.append(modal);modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("open")});
+    if(isNativeIOS){
+      const backgroundRow=modal.querySelector("#apcOpenPhoneSettings")?.closest(".setting-row");
+      if(backgroundRow){backgroundRow.querySelector("strong").textContent="iOS background activity";backgroundRow.querySelector("p").textContent="iOS controls background execution and app permissions. Continuous device heartbeat and unrestricted background monitoring are not available in this build.";backgroundRow.querySelector("button").textContent="View iOS Settings";}
+      const notificationRow=modal.querySelector("#apcNotificationInfo");
+      if(notificationRow){notificationRow.querySelector("strong").textContent="iOS platform limits";notificationRow.querySelector("p").textContent="iOS does not expose Android device-administration, unrestricted background monitoring or equivalent recovery APIs to ordinary apps. These features must not be assumed to work on iPhone."}
+      modal.querySelector("#apcEnableBiometricLock")?.closest(".setting-row")?.setAttribute("hidden","");
+    }
     modal.querySelector("#apcCloseSettings").onclick=()=>modal.classList.remove("open");
     modal.querySelector("#apcOpenPhoneSettings").onclick=openPhoneSystemSettings;
     modal.querySelector("#apcEnableBiometricLock").onclick=async()=>{const out=modal.querySelector("#apcBiometricStatus");const button=modal.querySelector("#apcEnableBiometricLock");button.disabled=true;out.textContent="Checking Android fingerprint, face and screen-lock support…";try{if(!isNativeAndroid)throw new Error("Install the Android app to enable biometric app lock.");const a=await NativeAppLock.isAvailable();if(!a?.available)throw new Error(a?.message||"No compatible biometric or secure screen lock is available. Enrol one in Android Settings, then try again.");out.textContent="Android authentication is available. Confirm your identity in the system prompt.";await NativeAppLock.authenticate({reason:"Confirm biometric app lock setup"});localStorage.setItem("apc-biometric-lock-v1","enabled");apcSetupBiometricLock();out.textContent="App lock enabled. After AnywherePC is in the background for 30 seconds, Android will request an enrolled fingerprint, supported face biometric, or secure screen-lock credential. Your Google session remains saved.";}catch(e){out.textContent=(e?.message||String(e))+" Your app-lock setting was not enabled. You can try again or use Disable app lock."; }finally{button.disabled=false;}};
@@ -927,6 +936,17 @@ async function ensureNativeDeviceMonitoring() {
 }
 
 
+function ensureIOSCapabilityNotice() {
+  if (!isNativeIOS || document.getElementById("apcIOSCapabilityNotice")) return;
+  const notice = document.createElement("section");
+  notice.id = "apcIOSCapabilityNotice";
+  notice.setAttribute("role", "status");
+  notice.style.cssText = "margin:14px 0;padding:15px 17px;border:1px solid #d6a84b88;border-radius:13px;background:#382d18;color:#ffe7b0;line-height:1.6";
+  notice.innerHTML = "<strong>iPhone version — feature status</strong><br>Your account, cloud dashboard, device list and web-based workspace are available. Native iPhone heartbeat/telemetry, continuous background monitoring, location/recovery services, biometric app lock and native screen capture are not implemented in this iOS build yet. Android-only controls are not available on iPhone; we will not report them as working until implemented and tested on a real iPhone.";
+  const target = document.querySelector("#dashboard .topline");
+  if (target) target.insertAdjacentElement("afterend", notice);
+}
+
 function ensureBrowserMonitoringHint() {
   if (isNativeAndroid || !/Android/i.test(navigator.userAgent) || document.getElementById("apcBrowserMonitoringHint")) return;
   const hint = document.createElement("section");
@@ -942,6 +962,7 @@ function startDashboard() {
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   ensureBrowserMonitoringHint();
   show("dashboard");
+  ensureIOSCapabilityNotice();
   ["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre","apcSubscriptionCenter"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
   $("logout").classList.remove("hidden");
   $("headerLogin").classList.add("hidden");
