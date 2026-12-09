@@ -20,7 +20,7 @@ async function fetchAllRows(queryFactory){
  while(true){const {data,error}=await queryFactory().range(offset,offset+999);if(error)throw error;const page=data||[];all.push(...page);if(page.length<1000)break;offset+=page.length;}
  return all;
 }
-function setTab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","add","attendance","results","documents","backups","audit"].forEach(n=>$("tab-"+n).classList.toggle("hidden",n!==name));if(name==="documents")loadDocuments();if(name==="backups")loadBackups();if(name==="audit")loadAudit();if(name==="results")loadResults();if(name==="attendance")populateAttendanceStudents();}
+function setTab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","add","attendance","results","documents","backups","staff","audit"].forEach(n=>$("tab-"+n).classList.toggle("hidden",n!==name));if(name==="documents")loadDocuments();if(name==="backups")loadBackups();if(name==="audit")loadAudit();if(name==="results")loadResults();if(name==="attendance")populateAttendanceStudents();if(name==="staff")loadStaff();}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 
 async function loadOrganizations(){
@@ -314,6 +314,39 @@ async function restoreBackup(){
  await logAction("backup_restored","backup",null,{student_count:records.length,attendance_count:attendance.length,result_count:results.length,source:file.name});
  await loadStudents();say("backupStatus","Restore completed: "+records.length+" students, "+(backup.attendance||[]).length+" attendance records and "+(backup.results||[]).length+" academic results. Existing cloud documents were not duplicated; their original cloud paths remain referenced in the backup.","success");$("restoreFile").value="";
 }
+async function loadStaff(){
+ const {data:members,error}=await client.from("organization_members").select("user_id,role,joined_at").eq("organization_id",org.id).order("joined_at");
+ if(error)throw error;
+ $("staffMembers").innerHTML=members?.length?members.map(m=>'<div class="doc"><div><b>'+esc(m.role)+'</b><div class="muted">'+esc(m.user_id)+' · joined '+fmtDate(m.joined_at)+'</div></div><span class="pill">'+esc(m.user_id===user.id?"You":"Member")+'</span></div>').join(""):'<div class="empty">No members found.</div>';
+ const {data:invites,error:inviteError}=await client.from("organization_invitations").select("id,email,role,expires_at,accepted_at,created_at").eq("organization_id",org.id).order("created_at",{ascending:false});
+ if(inviteError){$("staffInvitations").textContent="Only institution administrators can manage invitations. "+inviteError.message;return;}
+ $("staffInvitations").innerHTML=invites?.length?invites.map(i=>'<div class="doc"><div><b>'+esc(i.email)+'</b><div class="muted">'+esc(i.role)+' · '+(i.accepted_at?"Accepted "+fmtDate(i.accepted_at):"Expires "+fmtDate(i.expires_at))+'</div></div><div class="actions">'+(!i.accepted_at?'<button class="secondary" data-copy-invite="'+i.id+'">Copy link</button><button class="danger" data-revoke-invite="'+i.id+'">Revoke</button>':'<span class="pill">Accepted</span>')+'</div></div>').join(""):'<div class="empty">No invitations yet.</div>';
+ $("staffInvitations").querySelectorAll("[data-copy-invite]").forEach(b=>b.onclick=()=>copyInvitation(b.dataset.copyInvite));
+ $("staffInvitations").querySelectorAll("[data-revoke-invite]").forEach(b=>b.onclick=()=>revokeInvitation(b.dataset.revokeInvite));
+}
+async function createStaffInvitation(){
+ const email=$("staffEmail").value.trim().toLowerCase(),role=$("staffRole").value;
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error("Enter a valid staff email address.");
+ const token=crypto.randomUUID(),expires=new Date(Date.now()+7*86400000).toISOString();
+ const {data,error}=await client.from("organization_invitations").insert({organization_id:org.id,email,role,invite_token:token,invited_by:user.id,expires_at:expires}).select().single();
+ if(error)throw error;
+ const inviteUrl=location.origin+location.pathname+"?invite="+token;
+ await logAction("staff_invitation_created","invitation",data.id,{email,role,expires_at:expires});
+ $("staffEmail").value="";await loadStaff();
+ try{await navigator.clipboard.writeText(inviteUrl);say("staffInviteStatus","Invitation created. Link copied to clipboard: "+inviteUrl,"success");}
+ catch{say("staffInviteStatus","Invitation created. Share this link with the invited email: "+inviteUrl,"success");}
+}
+async function copyInvitation(id){
+ const {data,error}=await client.from("organization_invitations").select("invite_token,email").eq("id",id).eq("organization_id",org.id).single();if(error)throw error;
+ const url=location.origin+location.pathname+"?invite="+data.invite_token;
+ try{await navigator.clipboard.writeText(url);say("staffInviteStatus","Invitation link copied for "+data.email,"success");}
+ catch{prompt("Copy this invitation link:",url);}
+}
+async function revokeInvitation(id){
+ if(!confirm("Revoke this staff invitation? The link will no longer work."))return;
+ const {error}=await client.from("organization_invitations").delete().eq("id",id).eq("organization_id",org.id);if(error)throw error;
+ await logAction("staff_invitation_revoked","invitation",id,{});await loadStaff();
+}
 async function loadAudit(){
  const {data,error}=await client.from("institution_audit_log").select("*").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(100);
  if(error){$("auditList").textContent="Audit history is restricted to institution administrators: "+error.message;return;}
@@ -323,7 +356,7 @@ $("orgSelect").onchange=()=>selectOrganization($("orgSelect").value).catch(e=>sa
 $("createOrg").onclick=async()=>{const b=$("createOrg");b.disabled=true;try{await createOrganization()}catch(e){say("status",e.message,"error")}finally{b.disabled=false}};
 $("search").oninput=renderStudents;$("statusFilter").onchange=renderStudents;
 $("studentForm").onsubmit=async e=>{const b=$("saveStudent");b.disabled=true;try{await saveStudent(e)}catch(err){e.preventDefault();say("formStatus",err.message,"error")}finally{b.disabled=false}};
-$("cancelEdit").onclick=clearForm;$("loadAttendance").onclick=()=>loadAttendanceRegister().catch(e=>say("attendanceStatus",e.message,"error"));$("saveAttendance").onclick=()=>saveAttendance().catch(e=>say("attendanceStatus",e.message,"error"));$("attClass").onchange=()=>populateAttendanceStudents().catch(e=>say("attendanceStatus",e.message,"error"));$("resultForm").onsubmit=e=>saveResult(e).catch(err=>{e.preventDefault();say("resultStatus",err.message,"error")});$("refreshStudents").onclick=()=>loadStudents().catch(e=>say("studentStatus",e.message,"error"));
+$("cancelEdit").onclick=clearForm;$("sendStaffInvite").onclick=async()=>{const b=$("sendStaffInvite");b.disabled=true;try{await createStaffInvitation()}catch(e){say("staffInviteStatus",e.message,"error")}finally{b.disabled=false}};$("loadAttendance").onclick=()=>loadAttendanceRegister().catch(e=>say("attendanceStatus",e.message,"error"));$("saveAttendance").onclick=()=>saveAttendance().catch(e=>say("attendanceStatus",e.message,"error"));$("attClass").onchange=()=>populateAttendanceStudents().catch(e=>say("attendanceStatus",e.message,"error"));$("resultForm").onsubmit=e=>saveResult(e).catch(err=>{e.preventDefault();say("resultStatus",err.message,"error")});$("refreshStudents").onclick=()=>loadStudents().catch(e=>say("studentStatus",e.message,"error"));
 $("exportCsv").onclick=exportCsv;$("downloadTemplate").onclick=downloadTemplate;
 $("importCsv").onclick=async()=>{try{await importCsv()}catch(e){say("studentStatus",e.message,"error")}};
 $("uploadDoc").onclick=async()=>{const b=$("uploadDoc");b.disabled=true;try{await uploadDocument()}catch(e){say("docStatus",e.message,"error")}finally{b.disabled=false}};
@@ -336,7 +369,10 @@ $("signOut").onclick=async()=>{await client?.auth.signOut();location.href="./ind
   if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("AnywherePC cloud connection is not configured.");
   client=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:"anywherepc-auth-v1"}});
   const {data:{user:current},error}=await client.auth.getUser();if(error)throw error;if(!current)throw new Error("Sign in to AnywherePC before opening institution records.");
-  user=current;await loadOrganizations();
+  user=current;
+  const inviteToken=new URLSearchParams(location.search).get("invite");
+  if(inviteToken){const {data:joinedOrg,error:inviteError}=await client.rpc("accept_organization_invitation",{p_invite_token:inviteToken});if(inviteError)throw inviteError;history.replaceState({}, "", location.pathname);say("status","Invitation accepted. You have joined the institution.","success");}
+  await loadOrganizations();
   if(!org){say("status","No school workspace is linked to this account. Create an institution above, or ask its owner to add your account.","status");}
  }catch(e){say("status",e.message,"error");}
 })();
