@@ -24,9 +24,9 @@ export function initLecturerWorkspace(client){
  $("lwBack").onclick=()=>window.apcShowDashboardFeature?window.apcShowDashboardFeature("apcOverview"):root.classList.add("apc-view-hidden");
  async function access(){
   user=await getUser();
-  const [p,a]=await Promise.all([client.from("lecturer_profiles").select("*").eq("user_id",user.id).maybeSingle(),client.from("platform_admins").select("user_id").eq("user_id",user.id).eq("is_active",true).maybeSingle()]);
+  const [p,a]=await Promise.all([client.from("lecturer_profiles").select("*").eq("user_id",user.id).maybeSingle(),client.rpc("is_platform_admin")]);
   if(p.error)throw p.error;if(a.error)throw a.error;
-  isAdmin=!!a.data;isApproved=isAdmin||p.data?.status==="approved";
+  isAdmin=a.data===true;isApproved=isAdmin||p.data?.status==="approved";
   $("lwAccess").hidden=isApproved;$("lwApp").hidden=!isApproved;$("lwAdmin").hidden=!isAdmin;
   if(p.data){$("lwInstitution").value=p.data.institution||"";$("lwDepartment").value=p.data.department||"";$("lwStaff").value=p.data.staff_id||"";set("lwAccessStatus","Application status: "+p.data.status+(p.data.review_note?" · "+p.data.review_note:""));}
   if(isAdmin)await loadRequests();if(isApproved)await refresh();
