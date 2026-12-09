@@ -19,7 +19,8 @@ export default defineConfig({
         privacy: resolve(process.cwd(), "www/privacy.html"),
         examguard: resolve(process.cwd(), "www/examguard.html"),
         examguardActivities: resolve(process.cwd(), "www/examguard-activities.html"),
-        examguardLive: resolve(process.cwd(), "www/examguard-live.html")
+        examguardLive: resolve(process.cwd(), "www/examguard-live.html"),
+        institution: resolve(process.cwd(), "www/institution.html")
       }
     }
   }
