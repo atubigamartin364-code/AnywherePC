@@ -177,6 +177,9 @@ async function loadStudentAnswers(){
  const {data,error}=await db.from("examguard_answers").select("id,question_id,answer_text,answer_status,marks_awarded,feedback,marked_at").eq("session_id",selectedSession.id).eq("student_id",user.id);
  if(error){say("answerStatus","Could not load saved answers: "+error.message,"error");return;}
  const answers=Object.fromEntries((data||[]).map(a=>[a.question_id,a]));
+ const earned=(data||[]).reduce((sum,a)=>sum+(a.marks_awarded===null?0:Number(a.marks_awarded)||0),0),marked=(data||[]).filter(a=>a.marks_awarded!==null).length;
+ const possible=questions.reduce((sum,q)=>sum+Number(q.max_marks??10),0);
+ $("studentScoreSummary").textContent="Marks released: "+earned+" / "+possible+" · "+marked+" of "+questions.length+" questions marked";
  $("studentAnswers").innerHTML=questions.map(q=>{
   const a=answers[q.id],locked=a?.answer_status==="submitted";
   return '<div class="question" data-student-question="'+q.id+'"><b>Question '+q.question_number+' · '+esc(q.max_marks??10)+' marks</b><p>'+esc(q.question_text)+'</p><textarea data-answer="'+q.id+'" '+(locked?'disabled':'')+' placeholder="Write your answer here…">'+esc(a?.answer_text||'')+'</textarea><div class="row"><span class="small" data-save-state="'+q.id+'">'+(locked?'Submitted':a?'Draft saved':'Not yet saved')+'</span><button data-submit-answer="'+q.id+'" '+(locked?'disabled':'')+'>Submit answer</button></div><div class="small">'+(a?.marks_awarded!==null&&a?.marks_awarded!==undefined?'Marks awarded: <b>'+esc(a.marks_awarded)+' / '+esc(q.max_marks??10)+'</b>':'Not yet marked')+(a?.feedback?'<br>Lecturer feedback: '+esc(a.feedback):'')+'</div></div>';
@@ -219,6 +222,8 @@ async function loadMarking(){
  ]);
  if(ar.error||qr.error){say("markingStatus",(ar.error||qr.error).message,"error");return;}
  const answers=Object.fromEntries((ar.data||[]).map(a=>[a.question_id,a]));
+ const earned=(ar.data||[]).reduce((sum,a)=>sum+(a.marks_awarded===null?0:Number(a.marks_awarded)||0),0),possible=(qr.data||[]).reduce((sum,q)=>sum+Number(q.max_marks??10),0),marked=(ar.data||[]).filter(a=>a.marks_awarded!==null).length;
+ $("markingSummary").textContent="Total awarded: "+earned+" / "+possible+" · "+marked+" questions marked";
  $("markingList").innerHTML=(qr.data||[]).map(q=>{
   const a=answers[q.id];return '<div class="question"><b>Question '+q.question_number+' · Maximum '+esc(q.max_marks??10)+' marks</b><p>'+esc(q.question_text)+'</p><div class="notice">'+(a?esc(a.answer_text||"(Empty answer)"):"No answer saved yet")+'</div>'+(a?.answer_status==="submitted"?'<span class="pill">Submitted '+esc(date(a.submitted_at))+'</span>':'<span class="pill warn">Draft / not submitted</span>')+(a?'<div class="grid"><div><label>Marks awarded (0–'+esc(q.max_marks??10)+')</label><input type="number" min="0" max="'+esc(q.max_marks??10)+'" step="0.5" data-mark="'+a.id+'" value="'+(a.marks_awarded??'')+'"></div><div><label>Feedback</label><input data-feedback="'+a.id+'" value="'+esc(a.feedback||'')+'" placeholder="Optional feedback"></div></div><button data-save-mark="'+a.id+'" data-max="'+esc(q.max_marks??10)+'">Save marks</button>':'');
  }).join("")||'<p class="muted">No questions found.</p>';
