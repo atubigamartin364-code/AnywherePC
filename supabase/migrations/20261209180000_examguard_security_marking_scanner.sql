@@ -60,13 +60,38 @@ with check (student_id=(select auth.uid()) and answer_status in ('draft','submit
   and exists(select 1 from public.examguard_sessions s where s.id=examguard_answers.session_id and s.status='active')
   and exists(select 1 from public.examguard_questions q
     where q.id=examguard_answers.question_id and q.session_id=examguard_answers.session_id));
-create policy examguard_answers_monitor_update on public.examguard_answers
-for update to authenticated
-using ((select private.examguard_is_monitor(session_id)))
-with check ((select private.examguard_is_monitor(session_id)));
+drop policy if exists examguard_answers_monitor_update on public.examguard_answers;
 revoke update on public.examguard_answers from authenticated;
-grant update (answer_text, answer_status, submitted_at, last_saved_at, marks_awarded, feedback, marked_by, marked_at)
+grant update (answer_text, answer_status, submitted_at, last_saved_at)
   on public.examguard_answers to authenticated;
+
+create or replace function private.examguard_mark_answer(p_answer_id uuid,p_marks numeric,p_feedback text default null)
+returns boolean language plpgsql security definer
+set search_path = pg_catalog, public, private, auth
+as $function$
+declare v_session_id uuid; v_max_marks numeric; v_status text;
+begin
+  if auth.uid() is null then raise exception 'Authentication required.'; end if;
+  select a.session_id,q.max_marks,a.answer_status into v_session_id,v_max_marks,v_status
+    from public.examguard_answers a join public.examguard_questions q on q.id=a.question_id
+    where a.id=p_answer_id;
+  if not found then raise exception 'Answer submission not found.'; end if;
+  if not private.examguard_is_monitor(v_session_id) then raise exception 'Only the assigned lecturer or assessment monitor can mark this answer.'; end if;
+  if v_status<>'submitted' then raise exception 'Only submitted answers can be marked.'; end if;
+  if p_marks is null or p_marks<0 or p_marks>v_max_marks then raise exception 'Marks must be between zero and the question maximum.'; end if;
+  update public.examguard_answers set marks_awarded=p_marks,feedback=left(coalesce(p_feedback,''),2000),marked_by=auth.uid(),marked_at=now()
+    where id=p_answer_id;
+  return true;
+end;
+$function$;
+revoke all on function private.examguard_mark_answer(uuid,numeric,text) from public,anon;
+grant execute on function private.examguard_mark_answer(uuid,numeric,text) to authenticated;
+drop function if exists public.examguard_mark_answer(uuid,numeric,text);
+create function public.examguard_mark_answer(p_answer_id uuid,p_marks numeric,p_feedback text default null)
+returns boolean language sql security invoker set search_path=pg_catalog,private
+as $function$ select private.examguard_mark_answer(p_answer_id,p_marks,p_feedback); $function$;
+revoke all on function public.examguard_mark_answer(uuid,numeric,text) from public,anon;
+grant execute on function public.examguard_mark_answer(uuid,numeric,text) to authenticated;
 
 -- Participant status and identity cannot be altered by direct student updates.
 drop policy if exists examguard_participants_update on public.examguard_participants;
