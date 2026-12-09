@@ -46,12 +46,12 @@ create policy examguard_answers_student_update_draft on public.examguard_answers
 for update to authenticated
 using (student_id=(select auth.uid()) and answer_status='draft'
   and exists(select 1 from public.examguard_sessions s where s.id=examguard_answers.session_id
-    and s.status='active' and now() between s.starts_at and s.ends_at))
+    and s.status='active' and now() <= s.ends_at + interval '2 minutes'))
 with check (student_id=(select auth.uid()) and answer_status in ('draft','submitted')
   and marks_awarded is null and marked_by is null and marked_at is null
-  and ((answer_status='draft' and submitted_at is null) or (answer_status='submitted' and submitted_at is not null))
-  and exists(select 1 from public.examguard_sessions s where s.id=examguard_answers.session_id
-    and s.status='active' and now() between s.starts_at and s.ends_at)
+  and ((answer_status='draft' and submitted_at is null and now() <= (select s.ends_at from public.examguard_sessions s where s.id=examguard_answers.session_id))
+    or (answer_status='submitted' and submitted_at is not null and now() <= (select s.ends_at + interval '2 minutes' from public.examguard_sessions s where s.id=examguard_answers.session_id)))
+  and exists(select 1 from public.examguard_sessions s where s.id=examguard_answers.session_id and s.status='active')
   and exists(select 1 from public.examguard_questions q
     where q.id=examguard_answers.question_id and q.session_id=examguard_answers.session_id));
 create policy examguard_answers_monitor_update on public.examguard_answers
