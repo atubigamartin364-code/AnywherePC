@@ -220,7 +220,7 @@ begin
   new.updated_at:=now();
   return new;
 end;
-$;
+$profile_guard$;
 drop trigger if exists examguard_guard_profile_identity on public.examguard_student_profiles;
 create trigger examguard_guard_profile_identity before update on public.examguard_student_profiles
 for each row execute function public.examguard_guard_profile_identity();
