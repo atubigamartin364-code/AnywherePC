@@ -277,7 +277,7 @@ async function loadBackups(){
  if(!org)return;
  const {data,error}=await client.from("institution_backups").select("*").eq("organization_id",org.id).order("created_at",{ascending:false});
  if(error)throw error;backups=data||[];
- $("backupList").innerHTML=backups.length?backups.map(b=>'<div class="backup"><div><b>'+esc(b.backup_name)+'</b><div class="muted">'+fmtDate(b.created_at)+' · '+b.student_count+' students · '+b.document_count+' file references</div></div><button class="secondary" data-get-backup="'+b.id+'">Download</button></div>').join(""):'<div class="empty">No cloud backups yet.</div>';
+ $("backupList").innerHTML=backups.length?backups.map(b=>'<div class="backup"><div><b>'+esc(b.backup_name)+'</b><div class="muted">'+fmtDate(b.created_at)+' · '+b.student_count+' students · '+b.document_count+' file references</div></div><div class="actions"><button class="secondary" data-get-backup="'+b.id+'">Download</button><button class="danger" data-delete-backup="'+b.id+'">Delete</button></div></div>').join(""):'<div class="empty">No cloud backups yet.</div>';
  $("backupList").querySelectorAll("[data-get-backup]").forEach(b=>b.onclick=()=>downloadCloudBackup(b.dataset.getBackup));
  $("backupList").querySelectorAll("[data-delete-backup]").forEach(b=>b.onclick=()=>deleteBackup(b.dataset.deleteBackup));
 }
