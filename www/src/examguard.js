@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { recognizeAnswerScript, parseNumberedAnswers, normalizedAnswer, scoreAgainstRubric } from "./examguard-scan.js";
 const $=id=>document.getElementById(id),url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY;
 const UsageHistory=registerPlugin("UsageHistory");
 let db,user,selectedSession=null,participant=null,questions=[],capture=null,usageTimer=null,sessionTimer=null,locationWatch=null,liveChannel=null,portalMessageChannel=null,lastUsageEvent=0,sessionStart=0,participantOffset=0,participantRows=[];
@@ -325,6 +326,7 @@ async function loadMarkingStudents(){
  const old=$("markingStudent").value;
  $("markingStudent").innerHTML='<option value="">Select a student</option>'+(data||[]).map(p=>'<option value="'+esc(p.student_id)+'">'+esc(p.matrix_number)+' · '+esc(p.full_name)+'</option>').join("");
  if(old&&data?.some(p=>p.student_id===old))$("markingStudent").value=old;
+ if($("scanStudent"))$("scanStudent").innerHTML='<option value="">Select a student</option>'+(data||[]).map(p=>'<option value="'+esc(p.student_id)+'">'+esc(p.matrix_number)+' · '+esc(p.full_name)+'</option>').join("");
  await loadMarking();
 }
 async function loadMarking(){
@@ -348,6 +350,53 @@ async function loadMarking(){
   const {error}=await db.from("examguard_answers").update({marks_awarded:value,feedback:feedback.value.trim()||null}).eq("id",id);
   if(error){say("markingStatus",error.message,"error");return;}say("markingStatus","Marks and feedback saved.","success");await loadMarking();
  }));
+}
+async function recognizePaperScript(){
+ const file=$("answerScriptImage")?.files?.[0];if(!file){$("scanMarkStatus").textContent="Choose a clear answer-sheet image first.";return;}
+ $("recognizeScript").disabled=true;$("scanProgress").textContent="Loading OCR engine on demand…";
+ try{const result=await recognizeAnswerScript(file,p=>$("scanProgress").textContent="Reading image… "+p+"%");
+ $("recognizedAnswers").value=result.text;$("scanProgress").textContent="OCR complete · confidence "+Math.round(result.confidence)+"% · "+result.words+" words. Check the transcription.";
+ $("scanMarkStatus").textContent="OCR finished. Correct any mistakes, then analyse the answers.";
+ }catch(e){$("scanProgress").textContent="OCR unavailable";$("scanMarkStatus").textContent="Could not read this image: "+(e.message||e);}
+ finally{$("recognizeScript").disabled=false;}
+}
+async function applyScannedMarks(){
+ if(!selectedSession){$("scanMarkStatus").textContent="Select an examination first.";return;}
+ const studentId=$("scanStudent").value;if(!studentId){$("scanMarkStatus").textContent="Select the student whose paper you are marking.";return;}
+ const answers=parseNumberedAnswers($("recognizedAnswers").value);if(!answers.size){$("scanMarkStatus").textContent="No numbered answers found. Use Q1: answer, Q2: answer, etc.";return;}
+ const {data:qs,error}=await db.from("examguard_questions").select("id,question_number,question_text,max_marks,auto_mark,accepted_answers").eq("session_id",selectedSession.id).order("question_number");
+ if(error){$("scanMarkStatus").textContent=error.message;return;}
+ const rubric=$("theoryRubric").value.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join(" ");
+ const proposals=[];
+ for(const q of qs||[]){
+  if(!answers.has(Number(q.question_number)))continue;
+  const answer=answers.get(Number(q.question_number)),max=Number(q.max_marks||10);
+  if(q.auto_mark&&Array.isArray(q.accepted_answers)&&q.accepted_answers.length){
+   const norm=normalizedAnswer(answer),matched=q.accepted_answers.some(x=>normalizedAnswer(x)===norm);
+   proposals.push({q,answer,marks:matched?max:0,feedback:"OCR-assisted objective comparison against lecturer's answer key. Lecturer confirmation required.",kind:"objective",matched});
+  }else if(rubric){
+   const score=scoreAgainstRubric(answer,rubric,max);
+   proposals.push({q,answer,marks:score.proposed,feedback:"Provisional rubric keyword coverage "+Math.round(score.coverage*100)+"%; lecturer must review meaning, calculations and diagrams.",kind:"theory",matched:score.matched});
+  }else proposals.push({q,answer,marks:null,feedback:"OCR transcription only. Lecturer marking required.",kind:"manual"});
+ }
+ if(!proposals.length){$("scanMarkStatus").textContent="No recognized answer numbers matched this examination's question numbers.";return;}
+ const preview=proposals.map(p=>"Q"+p.q.question_number+": "+(p.kind==="objective"?(p.matched?"Key match":"No exact key match")+" · "+p.marks+"/"+p.q.max_marks:p.kind==="theory"?"Provisional rubric estimate · "+p.marks+"/"+p.q.max_marks:"Manual marking required")+"\n"+p.answer.slice(0,180)).join("\n\n");
+ $("scanMarkStatus").textContent="Review preview:\n"+preview;
+ if(!confirm("Review the OCR transcription and proposed marks shown above. Save these marks to the selected student's record? Theory marks are keyword estimates only; diagrams and calculations need human review."))return;
+ $("applyScannedMarks").disabled=true;
+ try{
+  for(const p of proposals){
+   const payload={session_id:selectedSession.id,question_id:p.q.id,student_id:studentId,answer_text:p.answer,answer_status:"submitted",marks_awarded:p.marks,feedback:p.feedback};
+   const {error:saveError}=await db.from("examguard_answers").upsert(payload,{onConflict:"question_id,student_id"});
+   if(saveError)throw saveError;
+  }
+  $("scanMarkStatus").textContent="Saved "+proposals.length+" scanned answers. Refresh marking to verify each question and check any theory, diagram or calculation manually.";
+  await loadMarkingStudents();
+ }catch(e){$("scanMarkStatus").textContent="Some marks could not be saved: "+(e.message||e);}
+ finally{$("applyScannedMarks").disabled=false;}
+}
+function clearPaperScript(){
+ $("answerScriptImage").value="";$("recognizedAnswers").value="";$("theoryRubric").value="";$("scanProgress").textContent="OCR is idle. No background scanning.";$("scanMarkStatus").textContent="";
 }
 async function recordEvent(type,result="observed",evidence={},sourceApp=null,contentType=null){
  if(!participant||!selectedSession)return;
@@ -417,7 +466,7 @@ function setupSecureQuiz(){
  document.addEventListener("visibilitychange",handleVisibility);
 }
 async function leaveExam(){await recordEvent("student_left_exam","observed",{});await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");say("joinStatus","You have left the examination monitoring session.");}
-$("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("moreParticipants").addEventListener("click",()=>loadParticipants(false));$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("exportFullRecords").addEventListener("click",()=>exportFullRecords(false));$("shareFullRecords").addEventListener("click",()=>exportFullRecords(true));$("refreshStudentResults").addEventListener("click",()=>Promise.all([loadStudentPortal(),loadStudentMessages()]));$("openProjection").addEventListener("click",()=>{if(!selectedSession){say("globalStatus","Select an examination first.","error");return;}window.open("./examguard-live.html?session="+encodeURIComponent(selectedSession.id),"_blank","noopener");});$("markingStudent").addEventListener("change",loadMarking);$("refreshMarking").addEventListener("click",loadMarkingStudents);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
+$("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("moreParticipants").addEventListener("click",()=>loadParticipants(false));$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("exportFullRecords").addEventListener("click",()=>exportFullRecords(false));$("shareFullRecords").addEventListener("click",()=>exportFullRecords(true));$("refreshStudentResults").addEventListener("click",()=>Promise.all([loadStudentPortal(),loadStudentMessages()]));$("openProjection").addEventListener("click",()=>{if(!selectedSession){say("globalStatus","Select an examination first.","error");return;}window.open("./examguard-live.html?session="+encodeURIComponent(selectedSession.id),"_blank","noopener");});$("markingStudent").addEventListener("change",loadMarking);$("recognizeScript")?.addEventListener("click",recognizePaperScript);$("applyScannedMarks")?.addEventListener("click",applyScannedMarks);$("clearScannedScript")?.addEventListener("click",clearPaperScript);$("refreshMarking").addEventListener("click",loadMarkingStudents);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
 document.querySelectorAll("[data-student-prompt]").forEach(button=>button.addEventListener("click",()=>sendStudentPrompt(button.dataset.studentPrompt)));
 setupSecureQuiz();
  window.addEventListener("beforeunload",()=>{stopEvidence();if(portalMessageChannel)db?.removeChannel(portalMessageChannel);if(liveChannel)db?.removeChannel(liveChannel);if(locationWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(locationWatch);});
