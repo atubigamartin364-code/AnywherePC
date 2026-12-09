@@ -207,7 +207,7 @@ for each row execute function public.examguard_add_owner_monitor();
 -- Verified student identity fields cannot be edited after registration.
 create or replace function public.examguard_guard_profile_identity()
 returns trigger language plpgsql set search_path=public
-as $
+as $profile_guard$
 begin
   if new.matrix_number is distinct from old.matrix_number
      or new.full_name is distinct from old.full_name
