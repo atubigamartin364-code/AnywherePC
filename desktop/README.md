@@ -9,7 +9,7 @@ The CI workflow builds native bundles on:
 - macOS: application and DMG formats supported by Tauri.
 - Linux: AppImage, DEB and RPM formats supported by Tauri.
 
-Installers are CI beta artifacts. The Windows workflow supports Authenticode signing for the bundled agent and setup installer when DWSE configures `ANYWHEREPC_WINDOWS_SIGNING_CERT_B64` and `ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD` as GitHub Actions secrets. Until a publicly trusted certificate is supplied and verified, Windows may display **Unknown Publisher**. Download platform-specific artifacts from a successful **Build AnywherePC Desktop Apps** workflow run.
+Installers are CI beta artifacts. The Windows workflow supports Authenticode signing for the bundled agent and setup installer when DWSE configures `ANYWHEREPC_WINDOWS_SIGNING_CERT_B64` and `ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD` as GitHub Actions secrets. A trusted certificate displays a verified publisher name, but SmartScreen can still warn until publisher/file reputation accumulates. Microsoft Store MSIX distribution is the most reliable route to avoid SmartScreen download warnings. Download platform-specific artifacts from a successful **Build AnywherePC Desktop Apps** workflow run.
 
 ## Build locally
 
