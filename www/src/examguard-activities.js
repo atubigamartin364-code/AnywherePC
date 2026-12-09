@@ -39,7 +39,7 @@ async function loadActivities(reset=false) {
     const events=data||[];
     rows=reset?events:rows.concat(events);
     offset+=events.length;
-    const ids=[...new Set(events.map(e=>e.student_id))];
+    const ids=[...new Set(rows.map(e=>e.student_id))];
     let people={};
     if(ids.length){
       const {data:participants}=await client.from("examguard_participants").select("student_id,matrix_number,full_name,photo_path").eq("session_id",sessionId()).in("student_id",ids);
