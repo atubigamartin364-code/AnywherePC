@@ -9,7 +9,7 @@ The CI workflow builds native bundles on:
 - macOS: application and DMG formats supported by Tauri.
 - Linux: AppImage, DEB and RPM formats supported by Tauri.
 
-Installers are currently CI beta artifacts, not signed production releases. Download them from the successful **Build AnywherePC Desktop Apps** workflow run. Each artifact is platform-specific and tied to the source commit shown in the run.
+Installers are CI beta artifacts. The Windows workflow supports Authenticode signing for the bundled agent and setup installer when DWSE configures `ANYWHEREPC_WINDOWS_SIGNING_CERT_B64` and `ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD` as GitHub Actions secrets. Until a publicly trusted certificate is supplied and verified, Windows may display **Unknown Publisher**. Download platform-specific artifacts from a successful **Build AnywherePC Desktop Apps** workflow run.
 
 ## Build locally
 
@@ -27,7 +27,7 @@ npm run desktop:dev
 npm run desktop:build
 ```
 
-The Vite build receives the public Supabase URL and publishable/anon key through `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never use a Supabase service-role key in a desktop client, website, or APK.
+The Vite build receives the public Supabase URL and publishable/anon key through `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The Windows monitoring agent also receives these public project settings during CI packaging, so end users do not have to configure a Supabase project. Users still sign in through AnywherePC and must supply a device UUID and owner-issued device token when registering the Windows agent. Never use a Supabase service-role key in a desktop client, website, or APK.
 
 ## Feature scope and current limits
 
@@ -42,7 +42,8 @@ Google OAuth and password recovery must be tested in the packaged desktop WebVie
 - Supabase Row Level Security and Edge Function authorization remain mandatory.
 - Remote access and screen sharing must require explicit approval by the device owner.
 - The public Supabase publishable/anon key is not a secret; service-role keys, signing keys and user passwords must never be embedded in the app.
-- Current CI packages are unsigned beta builds. Code signing, notarization, installer upgrade/uninstall testing, auto-update signing, privacy review and physical-device acceptance tests are production release gates.
+- Windows Authenticode signing is conditional on DWSE providing a publicly trusted code-signing certificate. Self-signed certificates do not remove SmartScreen reputation warnings. macOS notarization and platform-specific signing remain separate release gates.
+- Installer upgrade/uninstall testing, auto-update signing, privacy review and physical-device acceptance tests remain production release gates.
 - Windows 7 is not a supported Tauri target. Its separate legacy Python agent path is testing-only; Windows 7 is end-of-life.
 
 
