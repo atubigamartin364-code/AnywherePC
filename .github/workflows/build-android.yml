@@ -116,6 +116,9 @@ jobs:
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/ScreenCapturePlugin.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/ScreenCaptureService.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/AndroidWebRtcCapture.java
+          test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/AppLockPlugin.java
+          grep -q "AppLockPlugin.class" android/app/src/main/java/com/dwsetechnologies/anywherepc/MainActivity.java
+          grep -q "androidx.biometric:biometric" android/app/build.gradle
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceCredentialStore.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringService.java
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/DeviceMonitoringPlugin.java
