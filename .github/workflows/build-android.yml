@@ -119,7 +119,7 @@ jobs:
               marker = "dependencies {"
               if marker not in source:
                   raise SystemExit("Could not locate Android Gradle dependencies block.")
-              source = source.replace(marker, marker + "\\n    " + dependency, 1)
+              source = source.replace(marker, marker + "\n    " + dependency, 1)
               path.write_text(source)
           PY
 
