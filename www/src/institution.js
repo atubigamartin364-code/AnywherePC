@@ -168,6 +168,65 @@ async function deleteDocument(id){
  const {error}=await client.from("institution_student_documents").delete().eq("id",id).eq("organization_id",org.id);if(error)throw error;
  await logAction("document_deleted","document",id,{file_name:d.file_name});await loadDocuments();await loadDocumentsCount();
 }
+async function populateAttendanceStudents(){
+ const active=students.filter(s=>!s.archived_at&&s.status==="active");
+ const cls=$("attClass").value.trim().toLowerCase();
+ const filtered=cls?active.filter(s=>[s.class_group,s.level,s.programme,s.department].some(v=>String(v||"").toLowerCase().includes(cls))):active;
+ $("attendanceRegister").innerHTML=filtered.length?'<div class="tablewrap"><table><thead><tr><th>Student number</th><th>Student name</th><th>Attendance</th><th>Note</th></tr></thead><tbody>'+filtered.map(s=>'<tr><td>'+esc(s.student_number)+'</td><td>'+esc(s.full_name)+'</td><td><select data-att-status="'+s.id+'"><option value="">Select status</option><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select></td><td><input data-att-note="'+s.id+'" placeholder="Optional note"></td></tr>').join("")+'</tbody></table></div>':'<div class="empty">No active students match this class filter.</div>';
+}
+async function loadAttendanceRegister(){
+ if(!$("attDate").value)$("attDate").value=new Date().toISOString().slice(0,10);
+ await populateAttendanceStudents();
+ say("attendanceStatus","Class register ready. Set an attendance status for every listed student before saving.");
+}
+async function saveAttendance(){
+ const controls=[...$("attendanceRegister").querySelectorAll("[data-att-status]")];
+ if(!controls.length)throw new Error("Load a class register first.");
+ const records=controls.map(control=>({student_id:control.dataset.attStatus,status:control.value,note:$("attendanceRegister").querySelector('[data-att-note="'+control.dataset.attStatus+'"]')?.value.trim()||null}));
+ if(records.some(r=>!r.status))throw new Error("Choose a status for every student before saving attendance.");
+ const {data:session,error}=await client.from("institution_attendance_sessions").insert({
+  organization_id:org.id,session_date:$("attDate").value,course_name:$("attCourse").value.trim()||null,
+  course_code:$("attCode").value.trim()||null,topic:$("attTopic").value.trim()||null,
+  academic_year:$("attYear").value.trim()||null,term:$("attTerm").value.trim()||null,
+  class_group:$("attClass").value.trim()||null,created_by:user.id
+ }).select().single();
+ if(error)throw error;
+ const payload=records.map(r=>({organization_id:org.id,attendance_session_id:session.id,student_id:r.student_id,attendance_status:r.status,notes:r.note,check_in_time:["present","late"].includes(r.status)?new Date().toISOString():null,recorded_by:user.id}));
+ const {error:saveError}=await client.from("institution_attendance_records").upsert(payload,{onConflict:"attendance_session_id,student_id"});
+ if(saveError)throw saveError;
+ await logAction("attendance_saved","attendance_session",session.id,{date:session.session_date,student_count:payload.length,course:session.course_name});
+ say("attendanceStatus","Attendance saved for "+payload.length+" students.","success");
+}
+async function loadResults(){
+ const select=$("resultStudent"),previous=select.value;select.replaceChildren(new Option("Choose student",""));
+ students.filter(s=>!s.archived_at).forEach(s=>select.add(new Option(s.full_name+" · "+s.student_number,s.id)));
+ if(previous)select.value=previous;
+ const {data,error}=await client.from("institution_academic_results").select("*").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(150);
+ if(error)throw error;
+ const byId=new Map(students.map(s=>[s.id,s]));
+ $("resultList").innerHTML=data?.length?'<div class="tablewrap"><table><thead><tr><th>Student</th><th>Course / assessment</th><th>Academic period</th><th>Score</th><th>Grade</th><th>Recorded</th><th></th></tr></thead><tbody>'+data.map(r=>{const s=byId.get(r.student_id);return '<tr><td>'+esc(s?.full_name||"Student record")+'<div class="muted">'+esc(s?.student_number||"")+'</div></td><td>'+esc(r.course_name)+'<div class="muted">'+esc([r.course_code,r.assessment_type].filter(Boolean).join(" · "))+'</div></td><td>'+esc([r.academic_year,r.term].filter(Boolean).join(" · "))+'</td><td><b>'+esc(r.score)+' / '+esc(r.max_score)+'</b></td><td>'+esc(r.grade||"—")+'</td><td>'+fmtDate(r.created_at)+'</td><td><button class="danger" data-delete-result="'+r.id+'">Delete</button></td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty">No academic results recorded yet.</div>';
+ $("resultList").querySelectorAll("[data-delete-result]").forEach(b=>b.onclick=()=>deleteResult(b.dataset.deleteResult));
+}
+async function saveResult(event){
+ event.preventDefault();
+ const studentId=$("resultStudent").value,score=Number($("resultScore").value),max=Number($("resultMax").value);
+ if(!studentId)throw new Error("Choose a student.");
+ if(!Number.isFinite(score)||!Number.isFinite(max)||max<=0||score<0||score>max)throw new Error("Score must be between zero and the maximum score.");
+ const {data,error}=await client.from("institution_academic_results").insert({
+  organization_id:org.id,student_id:studentId,academic_year:$("resultYear").value.trim()||null,
+  term:$("resultTerm").value.trim()||null,course_code:$("resultCode").value.trim()||null,
+  course_name:$("resultCourse").value.trim(),assessment_type:$("resultType").value,score,max_score:max,
+  grade:$("resultGrade").value.trim()||null,remarks:$("resultRemarks").value.trim()||null,recorded_by:user.id
+ }).select().single();
+ if(error)throw error;
+ await logAction("academic_result_created","academic_result",data.id,{student_id:studentId,course:data.course_name,score,max_score:max});
+ $("resultForm").reset();$("resultMax").value="100";await loadResults();say("resultStatus","Academic result saved.","success");
+}
+async function deleteResult(id){
+ if(!confirm("Delete this academic result?"))return;
+ const {error}=await client.from("institution_academic_results").delete().eq("id",id).eq("organization_id",org.id);if(error)throw error;
+ await logAction("academic_result_deleted","academic_result",id,{});await loadResults();
+}
 function exportCsv(){
  const headers=["student_number","full_name","email","phone","date_of_birth","gender","admission_date","academic_year","department","programme","level","class_group","status","guardian_name","guardian_phone","emergency_contact","address","notes","archived_at"];
  const lines=[headers.join(","),...students.map(s=>headers.map(k=>csvCell(s[k])).join(","))];
@@ -193,12 +252,16 @@ async function importCsv(){
 function downloadTemplate(){const cols=["student_number","full_name","email","phone","date_of_birth","gender","admission_date","academic_year","department","programme","level","class_group","status","guardian_name","guardian_phone","emergency_contact","address","notes"];downloadBlob(new Blob([cols.join(",")+"\r\n"],{type:"text/csv"}),"institution-student-template.csv");}
 async function createBackup(){
  say("backupStatus","Preparing institution records and file index…");
- const [{data:rows,error:e1},{data:docs,error:e2}]=await Promise.all([
+ const [studentsResult,docsResult,sessionsResult,attendanceResult,resultsResult]=await Promise.all([
   client.from("institution_students").select("*").eq("organization_id",org.id),
-  client.from("institution_student_documents").select("id,student_id,file_name,storage_path,mime_type,size_bytes,category,created_at").eq("organization_id",org.id)
+  client.from("institution_student_documents").select("id,student_id,file_name,storage_path,mime_type,size_bytes,category,created_at").eq("organization_id",org.id),
+  client.from("institution_attendance_sessions").select("*").eq("organization_id",org.id),
+  client.from("institution_attendance_records").select("*").eq("organization_id",org.id),
+  client.from("institution_academic_results").select("*").eq("organization_id",org.id)
  ]);
- if(e1)throw e1;if(e2)throw e2;
- const payload={format:"anywherepc-institution-backup",version:1,organization:{id:org.id,name:org.name,slug:org.slug},exported_at:new Date().toISOString(),students:rows||[],documents:docs||[]};
+ for(const result of [studentsResult,docsResult,sessionsResult,attendanceResult,resultsResult])if(result.error)throw result.error;
+ const rows=studentsResult.data||[],docs=docsResult.data||[];
+ const payload={format:"anywherepc-institution-backup",version:1,organization:{id:org.id,name:org.name,slug:org.slug},exported_at:new Date().toISOString(),students:rows,documents:docs,attendance_sessions:sessionsResult.data||[],attendance:attendanceResult.data||[],results:resultsResult.data||[]};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
  const stamp=new Date().toISOString().replace(/[:.]/g,"-");
  const fileName="institution-backup-"+stamp+".json",path=org.id+"/backups/"+crypto.randomUUID()+"-"+fileName;
@@ -238,8 +301,14 @@ async function restoreBackup(){
  if(!confirm("Restore "+backup.students.length+" student record(s) into "+org.name+"? Existing records with matching IDs will be updated."))return;
  const records=backup.students.map(s=>({...s,organization_id:org.id,created_by:user.id,updated_at:new Date().toISOString()}));
  for(let i=0;i<records.length;i+=250){const {error}=await client.from("institution_students").upsert(records.slice(i,i+250),{onConflict:"id"});if(error)throw error;}
- await logAction("backup_restored","backup",null,{student_count:records.length,source:file.name});
- await loadStudents();say("backupStatus","Restore completed for "+records.length+" student record(s). Existing cloud documents were not duplicated; their original cloud paths remain referenced in the backup.","success");$("restoreFile").value="";
+ const sessions=(backup.attendance_sessions||[]).map(s=>({...s,organization_id:org.id,created_by:user.id}));
+ for(let i=0;i<sessions.length;i+=250){const {error}=await client.from("institution_attendance_sessions").upsert(sessions.slice(i,i+250),{onConflict:"id"});if(error)throw error;}
+ const attendance=(backup.attendance||[]).map(a=>({...a,organization_id:org.id,recorded_by:user.id}));
+ for(let i=0;i<attendance.length;i+=250){const {error}=await client.from("institution_attendance_records").upsert(attendance.slice(i,i+250),{onConflict:"id"});if(error)throw error;}
+ const results=(backup.results||[]).map(r=>({...r,organization_id:org.id,recorded_by:user.id}));
+ for(let i=0;i<results.length;i+=250){const {error}=await client.from("institution_academic_results").upsert(results.slice(i,i+250),{onConflict:"id"});if(error)throw error;}
+ await logAction("backup_restored","backup",null,{student_count:records.length,attendance_count:attendance.length,result_count:results.length,source:file.name});
+ await loadStudents();say("backupStatus","Restore completed: "+records.length+" students, "+(backup.attendance||[]).length+" attendance records and "+(backup.results||[]).length+" academic results. Existing cloud documents were not duplicated; their original cloud paths remain referenced in the backup.","success");$("restoreFile").value="";
 }
 async function loadAudit(){
  const {data,error}=await client.from("institution_audit_log").select("*").eq("organization_id",org.id).order("created_at",{ascending:false}).limit(100);
@@ -250,7 +319,7 @@ $("orgSelect").onchange=()=>selectOrganization($("orgSelect").value).catch(e=>sa
 $("createOrg").onclick=async()=>{const b=$("createOrg");b.disabled=true;try{await createOrganization()}catch(e){say("status",e.message,"error")}finally{b.disabled=false}};
 $("search").oninput=renderStudents;$("statusFilter").onchange=renderStudents;
 $("studentForm").onsubmit=async e=>{const b=$("saveStudent");b.disabled=true;try{await saveStudent(e)}catch(err){e.preventDefault();say("formStatus",err.message,"error")}finally{b.disabled=false}};
-$("cancelEdit").onclick=clearForm;$("refreshStudents").onclick=()=>loadStudents().catch(e=>say("studentStatus",e.message,"error"));
+$("cancelEdit").onclick=clearForm;$("loadAttendance").onclick=()=>loadAttendanceRegister().catch(e=>say("attendanceStatus",e.message,"error"));$("saveAttendance").onclick=()=>saveAttendance().catch(e=>say("attendanceStatus",e.message,"error"));$("attClass").onchange=()=>populateAttendanceStudents().catch(e=>say("attendanceStatus",e.message,"error"));$("resultForm").onsubmit=e=>saveResult(e).catch(err=>{e.preventDefault();say("resultStatus",err.message,"error")});$("refreshStudents").onclick=()=>loadStudents().catch(e=>say("studentStatus",e.message,"error"));
 $("exportCsv").onclick=exportCsv;$("downloadTemplate").onclick=downloadTemplate;
 $("importCsv").onclick=async()=>{try{await importCsv()}catch(e){say("studentStatus",e.message,"error")}};
 $("uploadDoc").onclick=async()=>{const b=$("uploadDoc");b.disabled=true;try{await uploadDocument()}catch(e){say("docStatus",e.message,"error")}finally{b.disabled=false}};
