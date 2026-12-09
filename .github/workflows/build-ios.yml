@@ -56,6 +56,7 @@ jobs:
       - name: Generate native iOS project
         run: |
           npx cap add ios
+          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'AnywherePC uses Face ID to protect access to your account on this device.'" ios/App/App/Info.plist
           npx cap sync ios
           test -d ios/App/App.xcodeproj
           test -f ios/App/Podfile
