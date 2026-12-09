@@ -124,7 +124,8 @@ export function initExamGuardStudent(client){
   if(!confirm("Submit your answers now? You cannot edit them after submission."))return;
   const b=$("egSubmit");b.disabled=true;
   try{
-   await saveAll();
+   if(Date.now()<=new Date(session.ends_at).getTime())await saveAll();
+   else set("egExamStatus","The assessment deadline has passed. Submitting the last successfully saved drafts within the short submission grace period.");
    const now=new Date().toISOString();
    const {error}=await client.from("examguard_answers").update({answer_status:"submitted",submitted_at:now,last_saved_at:now})
     .eq("session_id",session.id).eq("student_id",user.id).eq("answer_status","draft");
