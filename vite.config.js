@@ -2,6 +2,13 @@ import { defineConfig } from "vite";
 import { resolve } from "node:path";
 
 export default defineConfig({
+  plugins: [{
+    name: "anywherepc-global-navigation",
+    transformIndexHtml(html) {
+      if (html.includes("./src/navigation.js")) return html;
+      return html.replace("</body>", '<script type="module" src="./src/navigation.js"></script></body>');
+    }
+  }],
   envDir: process.cwd(),
   root: "www",
   base: "./",
