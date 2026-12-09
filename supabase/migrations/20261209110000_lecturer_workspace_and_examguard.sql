@@ -64,6 +64,11 @@ for all to authenticated using (lecturer_id = (select auth.uid()))
 with check (lecturer_id = (select auth.uid()));
 grant select, insert, update, delete on public.lecturer_question_bank to authenticated;
 
+alter table public.examguard_questions
+  add column if not exists question_type text not null default 'short_answer'
+    check (question_type in ('short_answer','essay','multiple_choice','true_false')),
+  add column if not exists choices jsonb not null default '[]'::jsonb;
+
 alter table public.examguard_sessions
   add column if not exists assessment_type text not null default 'exam'
     check (assessment_type in ('exam','quiz','assignment','practice')),
