@@ -1,7 +1,7 @@
 name: Build AnywherePC Desktop Apps
 on:
   push:
-    branches: [anywherepc-integrated-upgrade]
+    branches: [anywherepc-integrated-upgrade, examguard-foundation]
     paths:
       - 'www/**'
       - 'supabase/functions/**'
