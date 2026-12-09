@@ -92,11 +92,36 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$APP" AnywherePC-iOS-Unsigned-Device.zip
 
+      - name: Assemble combined iOS delivery package
+        run: |
+          set -euo pipefail
+          mkdir -p ios-delivery
+          cp AnywherePC-iOS-Simulator.zip ios-delivery/
+          cp AnywherePC-iOS-Unsigned-Device.zip ios-delivery/
+          cat > ios-delivery/README.txt <<'EOF'
+          AnywherePC iOS build delivery
+          =============================
+
+          This package contains two separate build targets:
+          1. AnywherePC-iOS-Simulator.zip — unsigned iOS Simulator .app.
+          2. AnywherePC-iOS-Unsigned-Device.zip — unsigned physical-iPhone .app.
+
+          These are not interchangeable and are not signed IPA installers.
+          A physical iPhone installation requires Apple signing and provisioning.
+          Face ID / Touch ID and device-specific behavior still require a real iPhone test.
+          The simulator workflow verifies installation and launch only; it does not prove
+          remote screen capture, persistent background monitoring, push notifications,
+          or Android feature parity on iOS.
+          EOF
+          (cd ios-delivery && shasum -a 256 *.zip > SHA256SUMS.txt)
+          ditto -c -k --sequesterRsrc --keepParent ios-delivery AnywherePC-iOS-Combined-Delivery.zip
+
       - name: Upload iOS build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: AnywherePC-iOS-Builds-${{ github.sha }}
           path: |
+            AnywherePC-iOS-Combined-Delivery.zip
             AnywherePC-iOS-Simulator.zip
             AnywherePC-iOS-Unsigned-Device.zip
           if-no-files-found: error
