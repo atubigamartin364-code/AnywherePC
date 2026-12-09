@@ -1,29 +1,29 @@
 # AnywherePC for iOS — build status
 
-The repository now includes the Capacitor iOS platform dependency and a macOS/Xcode CI workflow.
+The repository contains the Capacitor iOS platform and a macOS/Xcode build workflow.
 
-## What the iOS workflow does
+## Automated build outputs
 
-- Builds the existing AnywherePC web application with the configured Supabase build secrets.
-- Generates a native Capacitor iOS project.
-- Synchronizes the web application into the iOS project.
-- Compiles an unsigned iOS Simulator application with Xcode.
-- Uploads the simulator build as a GitHub Actions artifact for 14 days.
+The workflow builds and uploads two separate artifacts:
+- An unsigned iOS Simulator app for simulator testing.
+- An unsigned iPhone-device app build for later signing.
 
-## Important distribution limitation
+Both are unsigned. Neither is an installable IPA or a TestFlight package.
 
-The CI output is an **unsigned iOS Simulator build**, not an installable iPhone IPA. A physical iPhone release requires an Apple Developer team, a registered bundle identifier, signing certificates/profiles, and an archive/export process. Those account credentials and agreements must be supplied/accepted by the account owner.
+## Signing and distribution
 
-## Native feature parity work still required
+Installing on a physical iPhone requires signing with an Apple Developer team and provisioning for that device. Free Apple ID personal signing generally requires Xcode on a Mac and is intended for personal testing with short-lived provisioning. TestFlight and App Store distribution require paid Apple Developer Program membership. Never share Apple ID passwords or two-factor codes in this repository or chat.
 
-The existing Android application contains Android-only Java plugins for device monitoring, location, recovery, device administration, usage history, notifications, media access, app lock, and screen capture. These are not automatically implemented on iOS by adding Capacitor iOS. Each feature needs an iOS capability review and, where Apple's APIs permit it, a separate Swift/Capacitor implementation. Some Android capabilities (notably device-admin controls and unrestricted background monitoring) do not have equivalent public iOS APIs.
+## iOS feature boundaries
 
-Remote screen sharing, device telemetry, biometric authentication, background execution, and push notifications must be tested on physical iPhones and designed around Apple's permission and background-execution rules before claiming feature parity.
+The shared AnywherePC dashboard, authentication, cloud device registry, and other web-based features can run inside the iOS app. Android-only Java plugins are not iOS implementations. iOS requires separate Swift/Capacitor work where Apple exposes an equivalent API. Device administration, unrestricted background monitoring, and some Android recovery/app-control features have no equivalent public iOS API.
+
+Remote screen sharing, telemetry, biometrics, background execution, and push notifications need physical-iPhone implementation and testing under Apple's permissions and background-execution rules. Do not claim Android feature parity on iOS until each capability is implemented and tested.
 
 ## Current status
 
-- Capacitor iOS dependency: added.
-- iOS CI workflow: added.
-- Simulator compilation: runs in GitHub Actions; check the workflow result before treating it as built.
-- Signed iPhone IPA / TestFlight / App Store: not yet available.
-- Native iOS feature parity: not yet implemented or certified.
+- Capacitor iOS dependency: declared in package.json.
+- iOS Simulator build: automated.
+- Unsigned physical-iPhone build: automated.
+- Signed IPA / TestFlight / App Store: not available until Apple signing is configured.
+- Native iOS feature parity: partial; platform-specific work and physical-device tests remain.
