@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const $=id=>document.getElementById(id),url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY;
 const UsageHistory=registerPlugin("UsageHistory");
-let db,user,selectedSession=null,participant=null,questions=[],capture=null,usageTimer=null,sessionTimer=null,locationWatch=null,lastUsageEvent=0,sessionStart=0,participantOffset=0,participantRows=[];
+let db,user,selectedSession=null,participant=null,questions=[],capture=null,usageTimer=null,sessionTimer=null,locationWatch=null,liveChannel=null,lastUsageEvent=0,sessionStart=0,participantOffset=0,participantRows=[];
 const say=(id,msg,kind="")=>{$(id).textContent=msg||"";$(id).className="status "+kind};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const now=()=>new Date().toISOString();
@@ -45,6 +45,7 @@ async function selectSession(){
  $("sessionDetails").innerHTML='<div class="session"><h3>'+esc(s.title)+'</h3><div class="code">'+esc(s.session_code)+'</div><p>'+esc(s.course_code||"")+' · '+esc(s.institution||"")+'</p><p>Status: <b>'+esc(s.status)+'</b> · Starts: '+esc(date(s.starts_at))+'</p><div class="row"><button data-state="active">Activate</button><button data-state="paused" class="secondary">Pause</button><button data-state="ended" class="danger">End session</button></div></div>';
  $("sessionDetails").querySelectorAll("[data-state]").forEach(b=>b.addEventListener("click",()=>setSessionState(b.dataset.state)));
  await Promise.all([loadRosterCount(),loadMonitors(),loadParticipants(),loadEvents()]);
+ subscribeLiveEvents();
 }
 async function setSessionState(status){
  if(status==="ended"&&!confirm("End this examination? Student monitoring and location collection will stop."))return;
@@ -93,6 +94,17 @@ async function loadParticipants(reset=true){
  $("participants").innerHTML=participantRows.length?participantRows.map(p=>'<div class="participant" data-person="'+esc(p.student_id)+'"><img class="avatar" src="" alt="Student photo"><div><b>'+esc(p.matrix_number)+' · '+esc(p.full_name)+'</b><div class="small">'+esc(p.status)+' · Last seen '+esc(date(p.last_seen_at))+'</div></div></div>').join(''):'<p class="muted">No students have joined this examination.</p>';
  await Promise.all(participantRows.filter(p=>p.photo_path).map(async p=>{const {data:signed}=await db.storage.from("examguard-private").createSignedUrl(p.photo_path,1800);const img=$("participants").querySelector('[data-person="'+p.student_id+'"] img');if(img&&signed?.signedUrl)img.src=signed.signedUrl;}));
  $("moreParticipants").disabled=page.length<100;
+}
+function subscribeLiveEvents(){
+ if(liveChannel){db.removeChannel(liveChannel);liveChannel=null;}
+ if(!selectedSession)return;
+ liveChannel=db.channel("examguard-live-"+selectedSession.id)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"examguard_events",filter:"session_id=eq."+selectedSession.id},payload=>{
+    loadEvents();
+    if(document.visibilityState==="visible"&&navigator.vibrate)navigator.vibrate(70);
+  })
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"examguard_participants",filter:"session_id=eq."+selectedSession.id},()=>loadParticipants(true))
+  .subscribe();
 }
 async function loadEvents(){
  if(!selectedSession)return;const {data,error}=await db.from("examguard_events").select("id,student_id,event_type,event_result,source_app,occurred_at,evidence,activity_state").eq("session_id",selectedSession.id).order("occurred_at",{ascending:false}).limit(30);
@@ -216,4 +228,6 @@ function setupSecureQuiz(){
 }
 async function leaveExam(){await recordEvent("student_left_exam","observed",{});await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");say("joinStatus","You have left the examination monitoring session.");}
 $("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("moreParticipants").addEventListener("click",()=>loadParticipants(false));$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
-setupSecureQuiz();init().catch(e=>say("globalStatus",e.message||String(e),"error"));
+setupSecureQuiz();
+ window.addEventListener("beforeunload",()=>{stopEvidence();if(liveChannel)db?.removeChannel(liveChannel);if(locationWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(locationWatch);});
+ init().catch(e=>say("globalStatus",e.message||String(e),"error"));
