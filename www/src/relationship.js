@@ -163,7 +163,7 @@ async function receiveScreenOffer(row,signal){
  await logEvent(signal.media==="whatsapp"?"whatsapp_screen":"browser_screen","screen_share_accepted","Accepted a voluntary live "+signal.media+" screen share");
 }
 async function stopScreenShare(notify=true){
- if(notify&&connection&&partnerId&&screenPc){try{await sendSignal(partnerId,{type:"screen_stop"});}catch{}}
+ if(notify&&connection&&partnerId&&(screenPc||nativeScreenShare)){try{await sendSignal(partnerId,{type:"screen_stop"});}catch{}}
  if(screenPc){screenPc.onicecandidate=null;screenPc.close();screenPc=null;}
  if(screenStream){screenStream.getTracks().forEach(t=>t.stop());screenStream=null;}
  if(screenNativePoll){clearInterval(screenNativePoll);screenNativePoll=null;}
