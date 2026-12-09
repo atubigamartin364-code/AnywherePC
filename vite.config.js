@@ -16,7 +16,8 @@ export default defineConfig({
         recovery: resolve(process.cwd(), "www/recovery.html"),
         relationship: resolve(process.cwd(), "www/relationship.html"),
         admin: resolve(process.cwd(), "www/admin.html"),
-        privacy: resolve(process.cwd(), "www/privacy.html")
+        privacy: resolve(process.cwd(), "www/privacy.html"),
+        examguardActivities: resolve(process.cwd(), "www/examguard-activities.html")
       }
     }
   }
