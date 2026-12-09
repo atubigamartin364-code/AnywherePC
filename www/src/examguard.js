@@ -31,7 +31,7 @@ async function createSession(){
  try{
   const payload={lecturer_id:user.id,title,course_code:course||null,institution:institution||null,question_text:parts.join("\n\n"),starts_at:now(),ends_at:$("endTime").value?new Date($("endTime").value).toISOString():null,status:"draft",alarm_enabled:$("alarm").checked,alarm_sound_enabled:$("sound").checked,alarm_vibration_enabled:$("vibration").checked,location_enabled:$("location").checked};
   const {data:s,error}=await db.from("examguard_sessions").insert(payload).select("*").single();if(error)throw error;
-  const qs=parts.map((question,i)=>({session_id:s.id,question_number:i+1,question_text:question}));
+  const qs=parts.map((question,i)=>({session_id:s.id,question_number:i+1,question_text:question,max_marks:10}));
   const {error:qerr}=await db.from("examguard_questions").insert(qs);if(qerr)throw qerr;
   say("createStatus","Examination created. Session code: "+s.session_code+". Import the official class roster, then activate the session.","success");
   await loadSessions();$("sessionSelect").value=s.id;await selectSession();
@@ -153,11 +153,71 @@ async function joinExam(){
   sessionTimer=setInterval(async()=>{const {data:s}=await db.from("examguard_sessions").select("status").eq("id",sessions.id).maybeSingle();if(!s||s.status==="ended"){await stopStudentMonitoring();$("studentSessionState").textContent="Session ended";say("studentCaptureNotice","The lecturer has ended this examination. Monitoring has stopped.","success");}},10000);
  }catch(e){say("joinStatus",e.message||String(e),"error");}
 }
+const answerTimers=new Map();
 async function loadQuestions(){
- const {data,error}=await db.from("examguard_questions").select("id,question_number,question_text").eq("session_id",selectedSession.id).order("question_number");
+ const {data,error}=await db.from("examguard_questions").select("id,question_number,question_text,max_marks").eq("session_id",selectedSession.id).order("question_number");
  if(error){$("questionList").textContent=error.message;return;}questions=data||[];
- $("questionList").innerHTML=questions.map(q=>'<div class="question"><b>Question '+q.question_number+'</b><p>'+esc(q.question_text)+'</p><button data-open-question="'+q.id+'">Open / view question</button><span class="small" id="view-'+q.id+'"></span></div>').join("")||'<p class="muted">No questions have been published.</p>';
+ $("questionList").innerHTML=questions.map(q=>'<div class="question"><b>Question '+q.question_number+'</b><p>'+esc(q.question_text)+'</p><span class="small">Maximum marks: '+esc(q.max_marks??10)+'</span> <button data-open-question="'+q.id+'">Open / view question</button><span class="small" id="view-'+q.id+'"></span></div>').join("")||'<p class="muted">No questions have been published.</p>';
  $("questionList").querySelectorAll("[data-open-question]").forEach(b=>b.addEventListener("click",async()=>{const {data,error}=await db.rpc("examguard_record_question_view",{p_question_id:b.dataset.openQuestion});if(error){say("answerStatus",error.message,"error");return;}$("view-"+b.dataset.openQuestion).textContent=" Viewed "+data+" time(s)";}));
+ await loadStudentAnswers();
+}
+async function loadStudentAnswers(){
+ if(!participant)return;
+ const {data,error}=await db.from("examguard_answers").select("id,question_id,answer_text,answer_status,marks_awarded,feedback,marked_at").eq("session_id",selectedSession.id).eq("student_id",user.id);
+ if(error){say("answerStatus","Could not load saved answers: "+error.message,"error");return;}
+ const answers=Object.fromEntries((data||[]).map(a=>[a.question_id,a]));
+ $("studentAnswers").innerHTML=questions.map(q=>{
+  const a=answers[q.id],locked=a?.answer_status==="submitted";
+  return '<div class="question" data-student-question="'+q.id+'"><b>Question '+q.question_number+' · '+esc(q.max_marks??10)+' marks</b><p>'+esc(q.question_text)+'</p><textarea data-answer="'+q.id+'" '+(locked?'disabled':'')+' placeholder="Write your answer here…">'+esc(a?.answer_text||'')+'</textarea><div class="row"><span class="small" data-save-state="'+q.id+'">'+(locked?'Submitted':a?'Draft saved':'Not yet saved')+'</span><button data-submit-answer="'+q.id+'" '+(locked?'disabled':'')+'>Submit answer</button></div><div class="small">'+(a?.marks_awarded!==null&&a?.marks_awarded!==undefined?'Marks awarded: <b>'+esc(a.marks_awarded)+' / '+esc(q.max_marks??10)+'</b>':'Not yet marked')+(a?.feedback?'<br>Lecturer feedback: '+esc(a.feedback):'')+'</div></div>';
+ }).join("")||'<p class="muted">No questions are available.</p>';
+ $("studentAnswers").querySelectorAll("[data-answer]").forEach(el=>el.addEventListener("input",()=>{
+  const qid=el.dataset.answer;if(answerTimers.has(qid))clearTimeout(answerTimers.get(qid));
+  $("studentAnswers").querySelector('[data-save-state="'+qid+'"]').textContent="Saving draft…";
+  answerTimers.set(qid,setTimeout(()=>saveStudentAnswer(qid,false),750));
+ }));
+ $("studentAnswers").querySelectorAll("[data-submit-answer]").forEach(btn=>btn.addEventListener("click",async()=>{
+  const qid=btn.dataset.submitAnswer;if(!confirm("Submit this answer? You will not be able to edit it afterwards."))return;
+  if(answerTimers.has(qid))clearTimeout(answerTimers.get(qid));
+  await saveStudentAnswer(qid,true);
+ }));
+}
+async function saveStudentAnswer(questionId,submit){
+ const el=$("studentAnswers").querySelector('[data-answer="'+questionId+'"]');if(!el||!participant)return;
+ const q=questions.find(x=>x.id===questionId);if(!q)return;
+ const payload={session_id:selectedSession.id,question_id:questionId,student_id:user.id,answer_text:el.value,answer_status:submit?"submitted":"draft"};
+ const {error}=await db.from("examguard_answers").upsert(payload,{onConflict:"question_id,student_id"});
+ if(error){say("answerStatus","Answer save failed: "+error.message,"error");return;}
+ const state=$("studentAnswers").querySelector('[data-save-state="'+questionId+'"]');if(state)state.textContent=submit?"Submitted successfully":"Draft saved";
+ if(submit){el.disabled=true;const btn=$("studentAnswers").querySelector('[data-submit-answer="'+questionId+'"]');if(btn)btn.disabled=true;await recordEvent("answer_submitted","observed",{question_number:q.question_number});}
+}
+async function loadMarkingStudents(){
+ if(!selectedSession)return;
+ const {data,error}=await db.from("examguard_participants").select("student_id,matrix_number,full_name").eq("session_id",selectedSession.id).order("matrix_number");
+ if(error){say("markingStatus",error.message,"error");return;}
+ const old=$("markingStudent").value;
+ $("markingStudent").innerHTML='<option value="">Select a student</option>'+(data||[]).map(p=>'<option value="'+esc(p.student_id)+'">'+esc(p.matrix_number)+' · '+esc(p.full_name)+'</option>').join("");
+ if(old&&data?.some(p=>p.student_id===old))$("markingStudent").value=old;
+ await loadMarking();
+}
+async function loadMarking(){
+ if(!selectedSession||!$("markingStudent").value){$("markingList").innerHTML='<p class="muted">Select a student to review submitted answers.</p>';return;}
+ const sid=$("markingStudent").value;
+ const [ar,qr]=await Promise.all([
+  db.from("examguard_answers").select("id,question_id,answer_text,answer_status,marks_awarded,feedback,submitted_at").eq("session_id",selectedSession.id).eq("student_id",sid).order("last_saved_at"),
+  db.from("examguard_questions").select("id,question_number,question_text,max_marks").eq("session_id",selectedSession.id).order("question_number")
+ ]);
+ if(ar.error||qr.error){say("markingStatus",(ar.error||qr.error).message,"error");return;}
+ const answers=Object.fromEntries((ar.data||[]).map(a=>[a.question_id,a]));
+ $("markingList").innerHTML=(qr.data||[]).map(q=>{
+  const a=answers[q.id];return '<div class="question"><b>Question '+q.question_number+' · Maximum '+esc(q.max_marks??10)+' marks</b><p>'+esc(q.question_text)+'</p><div class="notice">'+(a?esc(a.answer_text||"(Empty answer)"):"No answer saved yet")+'</div>'+(a?.answer_status==="submitted"?'<span class="pill">Submitted '+esc(date(a.submitted_at))+'</span>':'<span class="pill warn">Draft / not submitted</span>')+(a?'<div class="grid"><div><label>Marks awarded (0–'+esc(q.max_marks??10)+')</label><input type="number" min="0" max="'+esc(q.max_marks??10)+'" step="0.5" data-mark="'+a.id+'" value="'+(a.marks_awarded??'')+'"></div><div><label>Feedback</label><input data-feedback="'+a.id+'" value="'+esc(a.feedback||'')+'" placeholder="Optional feedback"></div></div><button data-save-mark="'+a.id+'" data-max="'+esc(q.max_marks??10)+'">Save marks</button>':'');
+ }).join("")||'<p class="muted">No questions found.</p>';
+ $("markingList").querySelectorAll("[data-save-mark]").forEach(btn=>btn.addEventListener("click",async()=>{
+  const id=btn.dataset.saveMark,markInput=$("markingList").querySelector('[data-mark="'+id+'"]'),feedback=$("markingList").querySelector('[data-feedback="'+id+'"]');
+  const value=markInput.value.trim()===""?null:Number(markInput.value),max=Number(btn.dataset.max);
+  if(value!==null&&(!Number.isFinite(value)||value<0||value>max)){say("markingStatus","Marks must be between 0 and "+max+".","error");return;}
+  const {error}=await db.from("examguard_answers").update({marks_awarded:value,feedback:feedback.value.trim()||null}).eq("id",id);
+  if(error){say("markingStatus",error.message,"error");return;}say("markingStatus","Marks and feedback saved.","success");await loadMarking();
+ }));
 }
 async function recordEvent(type,result="observed",evidence={},sourceApp=null,contentType=null){
  if(!participant||!selectedSession)return;
@@ -227,7 +287,7 @@ function setupSecureQuiz(){
  document.addEventListener("visibilitychange",handleVisibility);
 }
 async function leaveExam(){await recordEvent("student_left_exam","observed",{});await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");say("joinStatus","You have left the examination monitoring session.");}
-$("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("moreParticipants").addEventListener("click",()=>loadParticipants(false));$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
+$("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("moreParticipants").addEventListener("click",()=>loadParticipants(false));$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("openProjection").addEventListener("click",()=>{if(!selectedSession){say("globalStatus","Select an examination first.","error");return;}window.open("./examguard-live.html?session="+encodeURIComponent(selectedSession.id),"_blank","noopener");});$("markingStudent").addEventListener("change",loadMarking);$("refreshMarking").addEventListener("click",loadMarkingStudents);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
 setupSecureQuiz();
  window.addEventListener("beforeunload",()=>{stopEvidence();if(liveChannel)db?.removeChannel(liveChannel);if(locationWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(locationWatch);});
  init().catch(e=>say("globalStatus",e.message||String(e),"error"));
