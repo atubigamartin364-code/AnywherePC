@@ -173,7 +173,7 @@ async function reviewStudentRequest(id,decision){
   }
   if(decision==="accepted"&&req.prompt_key==="start_exam"){
    const {data:s}=await db.from("examguard_sessions").select("status,starts_at,ends_at").eq("id",req.session_id).single();
-   if(s?.status==="draft"&&Date.now()>=new Date(s.starts_at).getTime()&&Date.now()<new Date(s.ends_at).getTime()){
+   if(["draft","paused"].includes(s?.status)&&Date.now()>=new Date(s.starts_at).getTime()&&Date.now()<new Date(s.ends_at).getTime()){
     const {error:startError}=await db.from("examguard_sessions").update({status:"active"}).eq("id",req.session_id);if(startError)throw startError;
    }
   }
