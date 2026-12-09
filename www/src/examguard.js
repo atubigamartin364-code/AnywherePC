@@ -140,6 +140,13 @@ async function uploadProfilePhoto(file){
  const path="profiles/"+user.id+"/"+Date.now()+"."+ext;
  const {error}=await db.storage.from("examguard-private").upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;return path;
 }
+function subscribeStudentAnswerUpdates(){
+ if(liveChannel){db.removeChannel(liveChannel);liveChannel=null;}
+ liveChannel=db.channel("examguard-student-grades-"+selectedSession.id+"-"+user.id)
+ .on("postgres_changes",{event:"*",schema:"public",table:"examguard_answers",filter:"session_id=eq."+selectedSession.id},payload=>{
+  const row=payload.new||payload.old;if(row?.student_id===user.id)loadStudentAnswers();
+ }).subscribe();
+}
 async function joinExam(){
  const code=$("joinCode").value.trim().toUpperCase(),matrix=$("matrix").value.trim(),name=$("fullName").value.trim(),file=$("studentPhoto").files[0];
  if(!code||!matrix||!name||!file){say("joinStatus","Enter the session code, matrix number, full name and profile photo.","error");return;}
@@ -151,7 +158,7 @@ async function joinExam(){
   const {data:sessions,error:sErr}=await db.from("examguard_sessions").select("*").eq("session_code",code).limit(1).single();if(sErr)throw sErr;
   participant={id:participantId,session_id:sessions.id,matrix_number:matrix,full_name:name,photo_path:photoPath};selectedSession=sessions;sessionStart=Date.now();
   $("studentExamTitle").textContent=sessions.title+" · "+(sessions.course_code||"Examination");$("studentExam").classList.remove("hidden");say("joinStatus","Identity verified. You have joined the examination.","success");
-  await loadQuestions();await recordEvent("student_joined","observed",{matrix_number:matrix});
+  await loadQuestions();subscribeStudentAnswerUpdates();await recordEvent("student_joined","observed",{matrix_number:matrix});
   if(sessions.location_enabled&&$("locationConsent").checked)await startLocation();
   startUsageMonitoring();
   sessionTimer=setInterval(async()=>{const {data:s}=await db.from("examguard_sessions").select("status").eq("id",sessions.id).maybeSingle();if(!s||s.status==="ended"){await stopStudentMonitoring();$("studentSessionState").textContent="Session ended";say("studentCaptureNotice","The lecturer has ended this examination. Monitoring has stopped.","success");}},10000);
