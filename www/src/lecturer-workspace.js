@@ -65,5 +65,6 @@ export function initLecturerWorkspace(client){
  async function loadEvents(){const id=$("lwEventSelect").value;if(!id)return;const {data,error}=await client.from("examguard_events").select("id,student_id,event_type,event_result,source_app,occurred_at,evidence,activity_state").eq("session_id",id).order("occurred_at",{ascending:false}).limit(100);if(error){set("lwEventsList",error.message);return;}eventRows=data||[];renderEvents();}
  $("lwEventSelect").onchange=loadEvents;
  $("lwRefresh").onclick=()=>access().catch(e=>alert(e.message||e));
+ client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){user=null;isAdmin=false;isApproved=false;selected=null;assessments=[];$("lwAccess").hidden=false;$("lwApp").hidden=true;$("lwAdmin").hidden=true;set("lwAccessStatus","Sign in to continue.");}else if(event==="SIGNED_IN"||event==="USER_UPDATED"){setTimeout(()=>access().catch(e=>error("lwAccessStatus",e)),0);}});
  access().catch(e=>{set("lwAccessStatus","Workspace failed to load: "+(e.message||e));console.error(e);});
 }
