@@ -11,7 +11,7 @@ grant select (id, session_id, question_number, question_text, created_at, max_ma
   on public.examguard_questions to authenticated;
 
 drop function if exists public.examguard_get_marking_key(uuid);
-create function public.examguard_get_marking_key(p_session_id uuid)
+create or replace function private.examguard_get_marking_key(p_session_id uuid)
 returns table(question_id uuid, question_number integer, max_marks numeric, auto_mark boolean, accepted_answers jsonb, marking_scheme text)
 language plpgsql security definer set search_path = pg_catalog, public, private
 as $function$
@@ -23,6 +23,12 @@ begin
     from public.examguard_questions q where q.session_id=p_session_id order by q.question_number;
 end;
 $function$;
+revoke all on function private.examguard_get_marking_key(uuid) from public, anon;
+grant execute on function private.examguard_get_marking_key(uuid) to authenticated;
+create function public.examguard_get_marking_key(p_session_id uuid)
+returns table(question_id uuid, question_number integer, max_marks numeric, auto_mark boolean, accepted_answers jsonb, marking_scheme text)
+language sql security invoker set search_path = pg_catalog, private
+as $function$ select * from private.examguard_get_marking_key(p_session_id); $function$;
 revoke all on function public.examguard_get_marking_key(uuid) from public, anon;
 grant execute on function public.examguard_get_marking_key(uuid) to authenticated;
 
@@ -32,7 +38,7 @@ drop policy if exists examguard_answers_student_insert on public.examguard_answe
 create policy examguard_answers_student_insert on public.examguard_answers
 for insert to authenticated with check (
   student_id=(select auth.uid()) and answer_status='draft'
-  and marks_awarded is null and marked_by is null and marked_at is null and submitted_at is null
+  and marks_awarded is null and marked_by is null and marked_at is null and submitted_at is null and feedback is null
   and exists(select 1 from public.examguard_participants p join public.examguard_sessions s on s.id=p.session_id
     where p.session_id=examguard_answers.session_id and p.student_id=(select auth.uid())
       and s.status='active' and now() between s.starts_at and s.ends_at)
@@ -48,7 +54,7 @@ using (student_id=(select auth.uid()) and answer_status='draft'
   and exists(select 1 from public.examguard_sessions s where s.id=examguard_answers.session_id
     and s.status='active' and now() <= s.ends_at + interval '2 minutes'))
 with check (student_id=(select auth.uid()) and answer_status in ('draft','submitted')
-  and marks_awarded is null and marked_by is null and marked_at is null
+  and marks_awarded is null and marked_by is null and marked_at is null and feedback is null
   and ((answer_status='draft' and submitted_at is null and now() <= (select s.ends_at from public.examguard_sessions s where s.id=examguard_answers.session_id))
     or (answer_status='submitted' and submitted_at is not null and now() <= (select s.ends_at + interval '2 minutes' from public.examguard_sessions s where s.id=examguard_answers.session_id)))
   and exists(select 1 from public.examguard_sessions s where s.id=examguard_answers.session_id and s.status='active')
