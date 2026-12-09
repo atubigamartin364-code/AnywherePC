@@ -13,6 +13,7 @@
     .apc-global-page-nav button:focus-visible,.apc-global-page-nav a:focus-visible{outline:3px solid #087f7240;outline-offset:2px}
   `;
   document.head.appendChild(style);
+  document.querySelectorAll('header a[href="./index.html"]').forEach(a => { if (a.textContent.trim().toLowerCase() === "dashboard") a.remove(); });
   document.body.prepend(nav);
   nav.querySelector(".apc-nav-back").addEventListener("click", () => {
     let safe = false;
