@@ -40,7 +40,7 @@ public final class AndroidWebRtcCapture {
         textureHelper = SurfaceTextureHelper.create("AnywherePC-ScreenCapture", eglBase.getEglBaseContext());
         videoSource = factory.createVideoSource(true);
         capturer.initialize(textureHelper, app, videoSource.getCapturerObserver());
-        capturer.startCapture(1280, 720, 15);
+        capturer.startCapture(960, 540, 8);
         videoTrack = factory.createVideoTrack("anywherepc-screen", videoSource);
         videoTrack.setEnabled(true);
         return videoTrack;
