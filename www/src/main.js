@@ -17,6 +17,7 @@ const NativeLocation = registerPlugin("DeviceLocation");
 const NativeRecovery = registerPlugin("DeviceRecovery");
 const NativeDeviceAdmin = registerPlugin("DeviceAdmin");
 const NativeMonitoring = registerPlugin("DeviceMonitoring");
+const NativeAppLock = registerPlugin("AppLock");
 const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +43,31 @@ function setAuthMode(mode) {
  $("signupBtn").classList.toggle("hidden", signup);
 }
 function errorText(e) { return e?.message || String(e); }
+function apcAppLockEnabled(){try{return localStorage.getItem("apc-biometric-lock-v1")==="enabled"}catch{return false}}
+let apcUnlockInProgress=false,apcLastHiddenAt=0;
+async function apcAuthenticateUnlock(){
+ if(!apcAppLockEnabled()||apcUnlockInProgress)return;
+ apcUnlockInProgress=true;
+ let overlay=document.getElementById("apcBiometricLock");
+ if(!overlay){overlay=document.createElement("div");overlay.id="apcBiometricLock";overlay.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#071426f5;color:#edf4ff;display:grid;place-items:center;padding:24px;text-align:center";overlay.innerHTML='<section style="max-width:360px"><div style="font-size:42px">🔐</div><h2>AnywherePC is locked</h2><p id="apcLockMessage">Confirm your identity using your phone biometrics or device screen lock.</p><button id="apcUnlockNow" type="button">Unlock AnywherePC</button><button id="apcLockSignOut" type="button" style="display:block;margin:12px auto;background:#30445f;color:white">Sign out</button></section>';document.body.append(overlay);overlay.querySelector("#apcUnlockNow").onclick=()=>apcAuthenticateUnlock();overlay.querySelector("#apcLockSignOut").onclick=async()=>{localStorage.removeItem("apc-biometric-lock-v1");await client?.auth.signOut();overlay.remove()};}
+ overlay.style.display="grid";
+ const msg=overlay.querySelector("#apcLockMessage");
+ try{
+  if(!isNativeAndroid)throw new Error("Biometric App Lock is available in the installed Android app only.");
+  const available=await NativeAppLock.isAvailable();
+  if(!available?.available)throw new Error(available?.message||"No supported biometric or secure device credential is enrolled.");
+  await NativeAppLock.authenticate({reason:"Unlock your AnywherePC account"});
+  overlay.remove();
+ }catch(e){msg.textContent=(e?.message||String(e))+" You can retry or sign out.";}
+ finally{apcUnlockInProgress=false;}
+}
+function apcSetupBiometricLock(){
+ if(!isNativeAndroid||window.__apcBiometricLockEvents)return;
+ window.__apcBiometricLockEvents=true;
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){apcLastHiddenAt=Date.now();}else if(apcAppLockEnabled()&&apcLastHiddenAt&&Date.now()-apcLastHiddenAt>30000){void apcAuthenticateUnlock();}});
+ window.addEventListener("pageshow",()=>{if(apcAppLockEnabled())void apcAuthenticateUnlock();});
+}
+
 function isOnline(row) {
  if (!row.last_heartbeat) return false;
  const age = Date.now() - new Date(row.last_heartbeat).getTime();
@@ -770,10 +796,12 @@ function ensureDashboardNavigation() {
   }
   if(!document.getElementById("apcAppSettings")){
     const modal=document.createElement("div");modal.id="apcAppSettings";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.setAttribute("aria-label","AnywherePC settings");
-    modal.innerHTML='<div class="settings-card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="eyebrow">DWSE TECHNOLOGIES</div><h2>AnywherePC settings</h2><div class="muted" style="font-size:13px">Workspace, device and notification preferences</div></div><button class="close-settings" id="apcCloseSettings" type="button">Close</button></div><div class="setting-row"><strong>Appearance</strong><p>Blue professional command-centre theme with grouped tools and a slide-out feature menu.</p></div><div class="setting-row"><strong>Keep device heartbeat running</strong><p>AnywherePC uses an Android foreground monitoring service. After you start monitoring once, it can resume when the app reopens and after a normal phone restart. For the best background reliability, set battery use to Unrestricted battery use, allow notifications, and enable Auto-start if your phone provides it.</p><button id="apcOpenPhoneSettings" class="secondary" type="button">Configure background heartbeat</button></div><div class="setting-row" id="apcNotificationInfo"><strong>Background operation limits</strong><p>Android and phone manufacturers can still stop background work after a force-stop, power-off, battery exhaustion, or restrictive system policy. A powered-off device cannot send heartbeats. Cloud push notifications also require a separate Firebase Cloud Messaging setup.</p></div><div class="setting-row"><strong>Account connection</strong><p>Check your signed-in cloud session.</p><button id="apcCheckConnection" type="button">Check connection</button><div id="apcSettingsStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div></div>';
+    modal.innerHTML='<div class="settings-card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="eyebrow">DWSE TECHNOLOGIES</div><h2>AnywherePC settings</h2><div class="muted" style="font-size:13px">Workspace, device and notification preferences</div></div><button class="close-settings" id="apcCloseSettings" type="button">Close</button></div><div class="setting-row"><strong>Appearance</strong><p>Blue professional command-centre theme with grouped tools and a slide-out feature menu.</p></div><div class="setting-row"><strong>Keep device heartbeat running</strong><p>AnywherePC uses an Android foreground monitoring service. After you start monitoring once, it can resume when the app reopens and after a normal phone restart. For the best background reliability, set battery use to Unrestricted battery use, allow notifications, and enable Auto-start if your phone provides it.</p><button id="apcOpenPhoneSettings" class="secondary" type="button">Configure background heartbeat</button></div><div class="setting-row" id="apcNotificationInfo"><strong>Background operation limits</strong><p>Android and phone manufacturers can still stop background work after a force-stop, power-off, battery exhaustion, or restrictive system policy. A powered-off device cannot send heartbeats. Cloud push notifications also require a separate Firebase Cloud Messaging setup.</p></div><div class="setting-row"><strong>Biometric app lock</strong><p>Use Android fingerprint, supported face authentication, or your device screen lock to unlock AnywherePC after it has been in the background. Your Google account session remains saved; this is an additional local app lock.</p><button id="apcEnableBiometricLock" type="button">Enable fingerprint / face lock</button> <button id="apcDisableBiometricLock" class="secondary" type="button">Disable app lock</button><div id="apcBiometricStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div><div class="setting-row"><strong>Account connection</strong><p>Check your signed-in cloud session.</p><button id="apcCheckConnection" type="button">Check connection</button><div id="apcSettingsStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div></div>';
     document.body.append(modal);modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("open")});
     modal.querySelector("#apcCloseSettings").onclick=()=>modal.classList.remove("open");
     modal.querySelector("#apcOpenPhoneSettings").onclick=openPhoneSystemSettings;
+    modal.querySelector("#apcEnableBiometricLock").onclick=async()=>{const out=modal.querySelector("#apcBiometricStatus");try{if(!isNativeAndroid)throw new Error("Install the Android app to enable biometric app lock.");const a=await NativeAppLock.isAvailable();if(!a?.available)throw new Error(a?.message||"Enroll a fingerprint, face, or secure screen lock in Android settings first.");await NativeAppLock.authenticate({reason:"Confirm biometric app lock setup"});localStorage.setItem("apc-biometric-lock-v1","enabled");apcSetupBiometricLock();out.textContent="Biometric app lock enabled. It will request authentication after the app has been in the background for 30 seconds.";}catch(e){out.textContent=e?.message||String(e);}};
+    modal.querySelector("#apcDisableBiometricLock").onclick=()=>{localStorage.removeItem("apc-biometric-lock-v1");document.getElementById("apcBiometricLock")?.remove();modal.querySelector("#apcBiometricStatus").textContent="Biometric app lock disabled."};
     modal.querySelector("#apcCheckConnection").onclick=async()=>{const out=modal.querySelector("#apcSettingsStatus");out.textContent="Checking...";try{const {data:{session},error}=await client.auth.getSession();if(error)throw error;out.textContent=session?"Connected · signed-in session valid.":"No active session. Sign in again."}catch(e){out.textContent="Connection check failed: "+errorText(e)}};
   }
   const stats=dashboard.querySelector(".stats");if(stats){stats.id="apcOverview";}
@@ -781,8 +809,10 @@ function ensureDashboardNavigation() {
   const openSupport=$("apcOpenSupport");if(openSupport)openSupport.onclick=()=>showDashboardFeature("apcSupportCenter");
   const settings=$("settings");if(settings)settings.onclick=openAnywherePCSettings;
 }
-function showDashboardFeature(targetId){
+function showDashboardFeature(targetId, recordHistory=true){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
+ if(!history.state?.apcDashboard)history.replaceState({apcDashboard:true,feature:"apcOverview"},"",location.href);
+ if(recordHistory&&history.state?.feature!==targetId)history.pushState({apcDashboard:true,feature:targetId},"",location.href);
  const historyNames={apcOverview:"Workspace overview",deviceList:"My devices",apcFeatureCenters:"Device tools",apcDocumentTools:"PDF tools, converter and scanner",anywherepcPairing:"Device pairing",anywherepcInvitations:"Device invitations",apcStudyCenter:"Study centre",apcEduVault:"AnywherePC EduVault",apcAITSupport:"AI IT Assistant",apcSupportCenter:"Support centre",apcFilesPanel:"File transfer",apcStreamPanel:"Screen sharing",apcCloudPanel:"Cloud files",apcActivityCentre:"Activity Centre",apcSubscriptionCenter:"My plan & usage"};
  const historyTarget=targetId==="deviceList"?"#deviceList":"#"+targetId;
  window.apcRecordWorkspaceActivity?.({kind:"page",action:"visit",title:historyNames[targetId]||targetId,destination:historyTarget});
@@ -810,6 +840,7 @@ function showDashboardFeature(targetId){
  root.classList.add("apc-feature-view");
  target.scrollIntoView({behavior:"smooth",block:"start"});
 }
+window.addEventListener("popstate",event=>{if(event.state?.apcDashboard)showDashboardFeature(event.state.feature||"apcOverview",false)});
 window.apcNavigateTo=(targetId)=>showDashboardFeature(String(targetId||"apcOverview").replace(/^#/,""));
 function openAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.add("open");document.getElementById("apcMenuShade")?.classList.add("open");}
 function closeAnywherePCMenu(){document.getElementById("apcSideMenu")?.classList.remove("open");document.getElementById("apcMenuShade")?.classList.remove("open");}
