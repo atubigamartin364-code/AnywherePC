@@ -1,6 +1,6 @@
 name: Build AnywherePC Android APK
 
-# Build and validate AnywherePC Android plus ExamGuard web, database and monitoring modules.
+# Build and validate AnywherePC and ExamGuard modules, including secure web and native integration.
 on:
   workflow_dispatch:
   push:
