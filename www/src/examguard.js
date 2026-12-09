@@ -101,15 +101,18 @@ async function loadEvents(){
 }
 async function exportReport(){
  if(!selectedSession){say("globalStatus","Select an examination to export.","error");return;}
- const [ps,ev,qv]=await Promise.all([
- db.from("examguard_participants").select("student_id,matrix_number,full_name,status,joined_at,last_seen_at").eq("session_id",selectedSession.id),
- db.from("examguard_events").select("student_id,event_type,event_result,source_app,source_url,content_type,occurred_at,activity_state,evidence").eq("session_id",selectedSession.id).order("occurred_at"),
- db.from("examguard_question_views").select("student_id,question_id,open_count,first_opened_at,last_opened_at").eq("session_id",selectedSession.id)
- ]);
- if(ps.error||ev.error||qv.error){say("globalStatus","Report error: "+(ps.error||ev.error||qv.error).message,"error");return;}
- const names=Object.fromEntries((ps.data||[]).map(p=>[p.student_id,p.matrix_number+" "+p.full_name]));
- const records=(ev.data||[]).map(e=>[names[e.student_id]||e.student_id,e.event_type,e.event_result,e.source_app,e.source_url,e.content_type,e.occurred_at,e.activity_state,JSON.stringify(e.evidence)]);
- const rows=[["Student","Activity","Result","Application","URL","Content type","Timestamp","Dashboard state","Evidence"],...records];
+ const fetchAll=async builder=>{let all=[],from=0;while(true){const {data,error}=await builder.range(from,from+999);if(error)throw error;all=all.concat(data||[]);if(!data||data.length<1000)break;from+=1000;}return all;};
+ let ps,ev,qv,qs;try{[ps,ev,qv,qs]=await Promise.all([
+ fetchAll(db.from("examguard_participants").select("student_id,matrix_number,full_name,status,joined_at,last_seen_at").eq("session_id",selectedSession.id)),
+ fetchAll(db.from("examguard_events").select("student_id,event_type,event_result,source_app,source_url,content_type,occurred_at,activity_state,evidence").eq("session_id",selectedSession.id).order("occurred_at")),
+ fetchAll(db.from("examguard_question_views").select("student_id,question_id,open_count,first_opened_at,last_opened_at").eq("session_id",selectedSession.id)),
+ fetchAll(db.from("examguard_questions").select("id,question_number").eq("session_id",selectedSession.id))
+ ]);}catch(e){say("globalStatus","Report error: "+e.message,"error");return;}
+ const names=Object.fromEntries(ps.map(p=>[p.student_id,p.matrix_number+" "+p.full_name]));
+ const records=ev.map(e=>[names[e.student_id]||e.student_id,e.event_type,e.event_result,e.source_app,e.source_url,e.content_type,e.occurred_at,e.activity_state,JSON.stringify(e.evidence)]);
+ const qnum=Object.fromEntries(qs.map(q=>[q.id,q.question_number]));
+ const viewRows=qv.map(v=>[names[v.student_id]||v.student_id,"question_opened","observed","Question "+(qnum[v.question_id]||""),"", "",v.last_opened_at,"count="+v.open_count,""]);
+ const rows=[["Student","Activity","Result","Application / Question","URL","Content type","Timestamp","Dashboard state / count","Evidence"],...records,...viewRows];
  const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ExamGuard-"+selectedSession.session_code+"-report.csv";a.click();URL.revokeObjectURL(a.href);
 }
