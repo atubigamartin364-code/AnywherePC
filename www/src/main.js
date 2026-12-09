@@ -791,7 +791,7 @@ function ensureDashboardNavigation() {
     const screenShareLink=menu.querySelector('a[href="#apcStreamPanel"]');
     if(screenShareLink && (isNativeAndroid || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent))) screenShareLink.hidden=true;
     menu.querySelector("#apcMenuSettings").onclick=()=>{closeAnywherePCMenu();openAnywherePCSettings()};
-    menu.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{const targetId=(a.getAttribute("href")||"").slice(1);setTimeout(()=>showDashboardFeature(targetId),0);closeAnywherePCMenu()}));
+    menu.querySelectorAll("a").forEach(a=>a.addEventListener("click",event=>{const href=a.getAttribute("href")||"";if(href.startsWith("#")){event.preventDefault();showDashboardFeature(href.slice(1));}closeAnywherePCMenu()}));
     const toggle=document.createElement("button");toggle.id="apcMenuToggle";toggle.type="button";toggle.setAttribute("aria-label","Open feature menu");toggle.textContent="☰";toggle.onclick=openAnywherePCMenu;document.body.append(toggle);
   }
   if(!document.getElementById("apcAppSettings")){
@@ -992,6 +992,7 @@ async function signIn() {
   });
   if (error) throw error;
   if (!data?.session) throw new Error("Sign-in completed but no session was created. Please try again.");
+  try { localStorage.setItem("anywherepc-last-account", $("email").value.trim().toLowerCase()); } catch {}
   const { data: verified, error: verifyError } = await client.auth.getUser();
   if (verifyError) throw verifyError;
   if (!verified?.user) throw new Error("Your sign-in could not be verified. Please sign in again.");
@@ -1035,7 +1036,7 @@ async function googleSignIn() {
     }
     const { error } = await client.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: location.origin + location.pathname }
+      options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } }
     });
     if (error) throw error;
   } catch(e) {
@@ -1118,7 +1119,7 @@ $("logout").onclick = async () => {
 
   client.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
-      if (session) setTimeout(() => startDashboard(), 0);
+      if (session) { try { if(session.user?.email)localStorage.setItem("anywherepc-last-account",session.user.email); } catch {} setTimeout(() => startDashboard(), 0); }
     } else if (event === "SIGNED_OUT") {
       stopRefresh();
       featureModulesStarted = false;
@@ -1129,5 +1130,6 @@ $("logout").onclick = async () => {
     }
   });
 
+  try { const remembered=localStorage.getItem("anywherepc-last-account"); if(remembered && $("email")) $("email").value=remembered; } catch {}
   show("auth");
 })();
