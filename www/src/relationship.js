@@ -1,8 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+const NativeScreenCapture=registerPlugin("ScreenCapture");
 const $=id=>document.getElementById(id);
 const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase=createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:"anywherepc-auth-v1"}});
-let user=null,connection=null,partnerId=null,partnerEmail="",presenceChannel=null,chatChannel=null,pc=null,localStream=null,callPoll=null,seenSignalIds=new Set(),pendingCandidates=[],lastPartnerOnline=null,heartbeatTimer=null,screenPc=null,screenStream=null,screenCandidates=[],screenKind=null;
+let user=null,connection=null,partnerId=null,partnerEmail="",presenceChannel=null,chatChannel=null,pc=null,localStream=null,callPoll=null,seenSignalIds=new Set(),pendingCandidates=[],lastPartnerOnline=null,heartbeatTimer=null,screenPc=null,screenStream=null,screenCandidates=[],screenKind=null,nativeScreenShare=false,screenNativePoll=null;
 const err=e=>e?.message||String(e);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||""};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -56,7 +58,18 @@ async function sendSignal(recipient,signal){const {error}=await supabase.from("r
 async function startCall(kind){if(!connection||!partnerId)return;try{say("callStatus","Requesting "+(kind==="video"?"camera and microphone":"microphone")+" permission…");localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind==="video"});$("localVideo").srcObject=localStream;pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));pc.ontrack=e=>{$("remoteVideo").srcObject=e.streams[0]};pc.onicecandidate=e=>{if(e.candidate)sendSignal(partnerId,{type:"candidate",candidate:e.candidate.toJSON()}).catch(error=>say("callStatus",err(error)));};pc.onconnectionstatechange=()=>say("callStatus","Call connection: "+pc.connectionState);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendSignal(partnerId,{type:"offer",description:offer,media:kind});$("hangup").disabled=false;say("callStatus","Calling your partner… waiting for them to answer.");await logEvent(kind==="video"?"video_call":"audio_call","call_started","Started an in-app "+kind+" call");startCallPolling();}catch(e){say("callStatus",err(e));await endCall(false);}}
 $("audioCall").onclick=()=>startCall("audio");$("videoCall").onclick=()=>startCall("video");
 async function pollSignals(){if(!connection)return;const {data,error}=await supabase.from("relationship_call_signals").select("id,sender_id,signal").eq("recipient_id",user.id).eq("connection_id",connection.id).order("created_at",{ascending:true}).limit(50);if(error)throw error;for(const row of data||[]){if(seenSignalIds.has(row.id))continue;seenSignalIds.add(row.id);const s=row.signal||{};
-if(s.type==="screen_offer"){await receiveScreenOffer(row,s);}
+if(s.type==="screen_request"){await receiveNativeScreenRequest(row,s);}
+else if(s.type==="screen_viewer_offer"&&nativeScreenShare&&Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
+ const state=await NativeScreenCapture.getStatus();
+ if(state?.state!=="capturing-local"){await sendSignal(row.sender_id,{type:"screen_decline",reason:"capture_not_active"});await stopScreenShare(false);continue;}
+ const answer=await NativeScreenCapture.connectToOffer({sdp:s.description?.sdp||""});
+ await sendSignal(row.sender_id,{type:"screen_viewer_answer",description:{type:"answer",sdp:answer.sdp}});
+ say("screenShareStatus","Your approved Android screen is now being shared with your partner.");
+}
+else if(s.type==="screen_viewer_answer"&&screenPc&&screenPc.signalingState==="have-local-offer"){
+ await screenPc.setRemoteDescription(s.description);say("screenShareStatus","Your partner's Android screen is now being shared.");
+}
+else if(s.type==="screen_offer"){await receiveScreenOffer(row,s);}
 else if(s.type==="screen_answer"&&screenPc&&screenPc.signalingState==="have-local-offer"){await screenPc.setRemoteDescription(s.description);for(const candidate of screenCandidates.splice(0)){try{await screenPc.addIceCandidate(candidate)}catch{}}say("screenShareStatus","Your partner accepted. Your selected screen is now being shared.");}
 else if(s.type==="screen_candidate"&&s.candidate){if(screenPc&&screenPc.remoteDescription){try{await screenPc.addIceCandidate(s.candidate)}catch{}}else screenCandidates.push(s.candidate);}
 else if(s.type==="screen_stop"){await stopScreenShare(false);say("screenShareStatus","Your partner stopped sharing their screen.");}
@@ -72,7 +85,6 @@ async function startScreenShare(kind){
  if(!connection||!partnerId)return;
  const field=kind==="whatsapp"?"share_whatsapp_screen":"share_browser_screen";
  try{
-  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error("This browser/app does not support live screen capture. Open AnywherePC in Chrome or a supported desktop browser.");
   const {data:mine,error:mineError}=await supabase.from("relationship_sharing_settings").select("share_whatsapp_screen,share_browser_screen,duration_until").eq("connection_id",connection.id).eq("user_id",user.id).maybeSingle();
   if(mineError)throw mineError;
   if(!mine?.[field]||(mine.duration_until&&new Date(mine.duration_until)<=new Date()))throw new Error("First enable and save your "+(kind==="whatsapp"?"WhatsApp":"browser")+" screen-sharing consent in Your sharing controls.");
@@ -80,6 +92,23 @@ async function startScreenShare(kind){
   if(partnerError)throw partnerError;
   if(!partner?.allow_partner_screen_share||(partner.duration_until&&new Date(partner.duration_until)<=new Date()))throw new Error("Your partner has not enabled consent to receive a live screen share.");
   if(screenPc)await stopScreenShare(true);
+  if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
+   say("screenShareStatus","Android will ask you to approve screen capture. A persistent AnywherePC notification will remain visible while sharing.");
+   const grant=await NativeScreenCapture.requestPermission();
+   if(!grant?.granted)throw new Error("Android screen-capture permission was not granted.");
+   let captureState="starting";
+   for(let attempt=0;attempt<15;attempt++){const state=await NativeScreenCapture.getStatus();captureState=state?.state||"unknown";if(captureState==="capturing-local")break;if(captureState==="error"||captureState==="stopped-by-system")throw new Error(state?.error||"Android screen capture could not start.");await new Promise(resolve=>setTimeout(resolve,400));}
+   if(captureState!=="capturing-local")throw new Error("Android screen capture did not become active. Please try again.");
+   nativeScreenShare=true;screenKind=kind;
+   await sendSignal(partnerId,{type:"screen_request",media:kind});
+   $("stopScreenShare").disabled=false;
+   say("screenShareStatus","Android screen capture is active. Your partner must accept before viewing. You can switch to WhatsApp; the persistent notification provides a Stop sharing control.");
+   await logEvent(kind==="whatsapp"?"whatsapp_screen":"browser_screen","screen_share_requested","Requested a voluntary Android "+kind+" screen share");
+   if(screenNativePoll)clearInterval(screenNativePoll);
+   screenNativePoll=setInterval(async()=>{if(!nativeScreenShare)return;try{const state=await NativeScreenCapture.getStatus();if(state?.state!=="capturing-local"){clearInterval(screenNativePoll);screenNativePoll=null;nativeScreenShare=false;if(connection&&partnerId)await sendSignal(partnerId,{type:"screen_stop"});$("stopScreenShare").disabled=true;say("screenShareStatus","Android screen capture stopped or was revoked.");}}catch{}},2500);
+   return;
+  }
+  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error("This browser does not support live screen capture. Use the installed Android app for Android screen sharing or a supported desktop browser.");
   say("screenShareStatus","Choose the WhatsApp window or browser screen in the operating-system screen picker. Nothing is captured until you select it.");
   screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:false});
   $("localScreenVideo").srcObject=screenStream;screenKind=kind;
@@ -94,6 +123,22 @@ async function startScreenShare(kind){
   say("screenShareStatus","Screen sharing request sent. Your selected screen is visible only after your partner accepts.");
   await logEvent(kind==="whatsapp"?"whatsapp_screen":"browser_screen","screen_share_requested","Requested a voluntary live "+kind+" screen share");
  }catch(e){say("screenShareStatus",err(e));if(screenStream||screenPc)await stopScreenShare(false);}
+}
+async function receiveNativeScreenRequest(row,signal){
+ if(screenPc){await sendSignal(row.sender_id,{type:"screen_decline",reason:"busy"});return;}
+ const {data:mine,error:mineError}=await supabase.from("relationship_sharing_settings").select("allow_partner_screen_share,duration_until").eq("connection_id",connection.id).eq("user_id",user.id).maybeSingle();
+ const {data:sender,error:senderError}=await supabase.from("relationship_sharing_settings").select("share_whatsapp_screen,share_browser_screen,duration_until").eq("connection_id",connection.id).eq("user_id",row.sender_id).maybeSingle();
+ if(mineError||senderError)throw mineError||senderError;
+ const allowed=signal.media==="whatsapp"?sender?.share_whatsapp_screen:signal.media==="browser"?sender?.share_browser_screen:false;
+ const activeUntil=x=>!x?.duration_until||new Date(x.duration_until)>new Date();
+ if(!mine?.allow_partner_screen_share||!activeUntil(mine)||!allowed||!activeUntil(sender)){await sendSignal(row.sender_id,{type:"screen_decline",reason:"consent_not_enabled"});return;}
+ if(!confirm("Your partner requests to share their Android "+(signal.media==="whatsapp"?"WhatsApp":"browser")+" screen. Android shares the entire screen, not just WhatsApp. Accept this live share?")){await sendSignal(row.sender_id,{type:"screen_decline",reason:"declined"});return;}
+ screenKind=signal.media;screenPc=new RTCPeerConnection({iceServers:screenIceServers});screenPc.addTransceiver("video",{direction:"recvonly"});
+ screenPc.ontrack=e=>{$("partnerScreenVideo").srcObject=e.streams[0];say("screenShareStatus","Your partner is sharing their Android screen. You can stop viewing at any time.");};
+ const offer=await screenPc.createOffer();await screenPc.setLocalDescription(offer);
+ await new Promise(resolve=>{if(screenPc.iceGatheringState==="complete")return resolve();const timer=setTimeout(resolve,9000);screenPc.addEventListener("icegatheringstatechange",()=>{if(screenPc?.iceGatheringState==="complete"){clearTimeout(timer);resolve();}});});
+ await sendSignal(row.sender_id,{type:"screen_viewer_offer",description:screenPc.localDescription,media:signal.media});
+ say("screenShareStatus","Accepted. Connecting to your partner's Android screen…");
 }
 async function receiveScreenOffer(row,signal){
  if(screenPc){await sendSignal(row.sender_id,{type:"screen_decline",reason:"busy"});return;}
@@ -121,6 +166,9 @@ async function stopScreenShare(notify=true){
  if(notify&&connection&&partnerId&&screenPc){try{await sendSignal(partnerId,{type:"screen_stop"});}catch{}}
  if(screenPc){screenPc.onicecandidate=null;screenPc.close();screenPc=null;}
  if(screenStream){screenStream.getTracks().forEach(t=>t.stop());screenStream=null;}
+ if(screenNativePoll){clearInterval(screenNativePoll);screenNativePoll=null;}
+ if(nativeScreenShare&&Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){try{await NativeScreenCapture.stop();}catch{}}
+ nativeScreenShare=false;
  screenCandidates=[];$("localScreenVideo").srcObject=null;$("partnerScreenVideo").srcObject=null;$("stopScreenShare").disabled=true;
  say("screenShareStatus","Screen sharing is off.");
  if(connection&&screenKind)await logEvent(screenKind==="whatsapp"?"whatsapp_screen":"browser_screen","screen_share_ended","Ended the voluntary screen share");
