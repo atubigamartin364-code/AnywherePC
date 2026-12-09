@@ -16,7 +16,7 @@
 - Device tokens are stored in Windows Credential Manager. Never enter a Supabase service-role key or your account password into the agent.
 - If Windows displays **Unknown Publisher**, the executable is not signed by a certificate Windows currently trusts. The GitHub Actions workflow supports Authenticode signing when DWSE supplies a publicly trusted code-signing certificate as `ANYWHEREPC_WINDOWS_SIGNING_CERT_B64` and `ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD`.
 - A self-signed certificate, changing the executable name, or repackaging the ZIP does not remove SmartScreen reputation warnings. The publisher name and SmartScreen reputation depend on trusted code signing and distribution history.
-- Until a trusted certificate is configured, review the source and download only from the official DWSE repository/release. Do not turn off SmartScreen or antivirus protection to install the beta.
+- A trusted certificate identifies the verified publisher but does not guarantee an immediate SmartScreen pass; reputation builds over time. Microsoft says Store-distributed MSIX apps are re-signed by Microsoft and avoid SmartScreen download warnings. Until then, review the source and download only from the official DWSE release. Do not turn off SmartScreen or antivirus protection to install the beta.
 
 ## Important capability boundaries
 
