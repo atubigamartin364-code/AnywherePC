@@ -22,6 +22,23 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r windows-agent/requirements.txt pyinstaller
+      - name: Embed official DWSE cloud endpoint and public key
+        shell: pwsh
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Url = if ($env:VITE_SUPABASE_URL) { $env:VITE_SUPABASE_URL.TrimEnd("/") } else { "https://eaacprilevlxphhipldr.supabase.co" }
+          $Key = $env:VITE_SUPABASE_ANON_KEY
+          if ([string]::IsNullOrWhiteSpace($Key)) { throw "VITE_SUPABASE_ANON_KEY is required to build the official preconfigured Windows package." }
+          $UrlLiteral = ConvertTo-Json -InputObject $Url -Compress
+          $KeyLiteral = ConvertTo-Json -InputObject $Key -Compress
+          @"
+          BUILD_SUPABASE_URL = $UrlLiteral
+          BUILD_SUPABASE_KEY = $KeyLiteral
+          "@ | Set-Content -Encoding UTF8 windows-agent/build_config.py
+          Write-Host "Official cloud configuration embedded. The key is a public client key; device tokens remain per-user credentials."
       - name: Compile and package standalone Windows agent
         shell: pwsh
         run: |
@@ -85,6 +102,29 @@ jobs:
           This is a beta console-based monitoring agent, not a signed MSI or GUI desktop client. Screen sharing is a separate experimental component and is not included in this package.
           '@ | Set-Content -Encoding UTF8 package/AnywherePC/README-Windows.txt
           Compress-Archive -Path package/AnywherePC -DestinationPath AnywherePC-Windows-x64.zip -Force
+      - name: Authenticode-sign Windows executable when DWSE certificate is configured
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERT_B64: ${{ secrets.ANYWHEREPC_WINDOWS_SIGNING_CERT_B64 }}
+          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Exe = "package/AnywherePC/AnywherePC-Agent.exe"
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_B64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD)) {
+            Write-Warning "No trusted Authenticode certificate is configured. This beta remains unsigned and Windows SmartScreen may show Unknown Publisher. A public-trust code-signing certificate and reputation are required to remove that warning."
+          } else {
+            $Pfx = Join-Path $env:RUNNER_TEMP "anywherepc-code-signing.pfx"
+            [IO.File]::WriteAllBytes($Pfx,[Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_B64))
+            $SignTool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $SignTool) { throw "Windows SDK signtool.exe was not found." }
+            & $SignTool.FullName sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $Pfx /p $env:WINDOWS_SIGNING_CERT_PASSWORD $Exe
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed." }
+            & $SignTool.FullName verify /pa /v $Exe
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signature verification failed." }
+            Remove-Item $Pfx -Force
+            Compress-Archive -Path package/AnywherePC -DestinationPath AnywherePC-Windows-x64.zip -Force
+            Write-Host "Windows executable signed and verified."
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: AnywherePC-Windows-x64
