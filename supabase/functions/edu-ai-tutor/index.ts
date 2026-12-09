@@ -140,7 +140,10 @@ Deno.serve(async (req: Request) => {
     // The lighter model is used only when the primary model is overloaded,
     // rate-limited, unavailable or times out. It stays on the same Google API key.
     const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.5-flash-lite";
-    const models = [...new Set([primaryModel, fallbackModel].filter(Boolean))];
+    // A third independent route reduces the chance that one model outage
+    // immediately forces learners into offline mode.
+    const lastResortModel = Deno.env.get("GEMINI_LAST_RESORT_MODEL") || "gemini-3.1-flash-lite";
+    const models = [...new Set([primaryModel, fallbackModel, lastResortModel].filter(Boolean))];
     let model = primaryModel;
     let response: Response | null = null;
     let payload: any = {};
@@ -178,7 +181,7 @@ Deno.serve(async (req: Request) => {
                 },
               },
             }),
-            signal: AbortSignal.timeout(modelIndex === 0 ? 12000 : 9000),
+            signal: AbortSignal.timeout(modelIndex === 0 ? 10000 : modelIndex === 1 ? 8000 : 7000),
           });
           payload = await response.json().catch(() => ({}));
         } catch (requestError) {
@@ -186,7 +189,7 @@ Deno.serve(async (req: Request) => {
             provider, model, attempt: attempt + 1,
             timeout: requestError instanceof DOMException && requestError.name === "TimeoutError",
           }));
-          if (modelIndex === 0 && models.length > 1) {
+          if (modelIndex < models.length - 1) {
             response = null;
             break;
           }
@@ -208,7 +211,7 @@ Deno.serve(async (req: Request) => {
           message: providerMessage,
         }));
 
-        if (retryable && modelIndex === 0 && models.length > 1) {
+        if (retryable && modelIndex < models.length - 1) {
           response = null;
           break;
         }
@@ -228,7 +231,7 @@ Deno.serve(async (req: Request) => {
 
     if (!response?.ok) {
       return reply({
-        error: "The primary and fallback AI models are temporarily unavailable. Please retry shortly.",
+        error: "Online AI is temporarily busy across the available models. Your request was not counted. Please retry shortly; Offline Study Mode remains available.",
         code: "AI_MODELS_UNAVAILABLE", provider, model,
       }, 503);
     }
