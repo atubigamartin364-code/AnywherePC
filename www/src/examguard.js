@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 const $=id=>document.getElementById(id),url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY;
 const UsageHistory=registerPlugin("UsageHistory");
-let db,user,selectedSession=null,participant=null,questions=[],capture=null,usageTimer=null,locationWatch=null,lastUsageEvent=0,sessionStart=0;
+let db,user,selectedSession=null,participant=null,questions=[],capture=null,usageTimer=null,sessionTimer=null,locationWatch=null,lastUsageEvent=0,sessionStart=0,participantOffset=0,participantRows=[];
 const say=(id,msg,kind="")=>{$(id).textContent=msg||"";$(id).className="status "+kind};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const now=()=>new Date().toISOString();
@@ -68,8 +68,8 @@ async function importRoster(){
  if(!selectedSession){say("rosterStatus","Select an examination first.","error");return;}
  try{const raw=await readRoster(),rows=csvRows(raw);if(!rows.length)throw new Error("No valid matrix number/full name rows found.");
  const clean=rows.map(r=>({session_id:selectedSession.id,matrix_number:r.matrix_number.trim(),full_name:r.full_name.trim()}));
- const {error}=await db.from("examguard_roster").upsert(clean,{onConflict:"session_id,matrix_number"});if(error)throw error;
- say("rosterStatus","Imported "+clean.length+" roster entries.","success");await loadRosterCount();
+ for(let i=0;i<clean.length;i+=200){const {error}=await db.from("examguard_roster").upsert(clean.slice(i,i+200),{onConflict:"session_id,matrix_number"});if(error)throw error;}
+ say("rosterStatus","Imported "+clean.length+" roster entries in batches.","success");await loadRosterCount();
  }catch(e){say("rosterStatus",e.message||String(e),"error");}
 }
 async function loadRosterCount(){if(!selectedSession)return;const {count,error}=await db.from("examguard_roster").select("id",{count:"exact",head:true}).eq("session_id",selectedSession.id);if(error){say("rosterStatus",error.message,"error");return;}say("rosterStatus","Roster entries: "+(count??0));}
@@ -84,11 +84,15 @@ async function addMonitor(){
  const {error}=await db.from("examguard_monitors").insert({session_id:selectedSession.id,user_id:id,monitor_role:$("taRole").value,assigned_by:user.id});
  if(error){say("monitorStatus",error.message,"error");return;}say("monitorStatus","Monitor assigned.","success");$("taUserId").value="";await loadMonitors();
 }
-async function loadParticipants(){
- if(!selectedSession)return;const {data,error}=await db.from("examguard_participants").select("id,student_id,matrix_number,full_name,photo_path,status,joined_at,last_seen_at").eq("session_id",selectedSession.id).order("joined_at",{ascending:true}).limit(1000);
+async function loadParticipants(reset=true){
+ if(!selectedSession)return;
+ if(reset){participantOffset=0;participantRows=[];}
+ const {data,error}=await db.from("examguard_participants").select("id,student_id,matrix_number,full_name,photo_path,status,joined_at,last_seen_at").eq("session_id",selectedSession.id).order("joined_at",{ascending:true}).range(participantOffset,participantOffset+99);
  if(error){$("participants").textContent=error.message;return;}
- const people=data||[];$("participants").innerHTML=people.length?people.map(p=>'<div class="participant" data-person="'+esc(p.student_id)+'"><img class="avatar" src="" alt="Student photo"><div><b>'+esc(p.matrix_number)+' · '+esc(p.full_name)+'</b><div class="small">'+esc(p.status)+' · Last seen '+esc(date(p.last_seen_at))+'</div></div></div>').join(""):'<p class="muted">No students have joined this examination.</p>';
- for(const p of people){if(p.photo_path){const {data:signed}=await db.storage.from("examguard-private").createSignedUrl(p.photo_path,1800);const img=$("participants").querySelector('[data-person="'+p.student_id+'"] img');if(img&&signed?.signedUrl)img.src=signed.signedUrl;}}
+ const page=data||[];participantRows=participantRows.concat(page);participantOffset+=page.length;
+ $("participants").innerHTML=participantRows.length?participantRows.map(p=>'<div class="participant" data-person="'+esc(p.student_id)+'"><img class="avatar" src="" alt="Student photo"><div><b>'+esc(p.matrix_number)+' · '+esc(p.full_name)+'</b><div class="small">'+esc(p.status)+' · Last seen '+esc(date(p.last_seen_at))+'</div></div></div>').join(''):'<p class="muted">No students have joined this examination.</p>';
+ await Promise.all(participantRows.filter(p=>p.photo_path).map(async p=>{const {data:signed}=await db.storage.from("examguard-private").createSignedUrl(p.photo_path,1800);const img=$("participants").querySelector('[data-person="'+p.student_id+'"] img');if(img&&signed?.signedUrl)img.src=signed.signedUrl;}));
+ $("moreParticipants").disabled=page.length<100;
 }
 async function loadEvents(){
  if(!selectedSession)return;const {data,error}=await db.from("examguard_events").select("id,student_id,event_type,event_result,source_app,occurred_at,evidence,activity_state").eq("session_id",selectedSession.id).order("occurred_at",{ascending:false}).limit(30);
@@ -131,6 +135,7 @@ async function joinExam(){
   await loadQuestions();await recordEvent("student_joined","observed",{matrix_number:matrix});
   if(sessions.location_enabled&&$("locationConsent").checked)await startLocation();
   startUsageMonitoring();
+  sessionTimer=setInterval(async()=>{const {data:s}=await db.from("examguard_sessions").select("status").eq("id",sessions.id).maybeSingle();if(!s||s.status==="ended"){await stopStudentMonitoring();$("studentSessionState").textContent="Session ended";say("studentCaptureNotice","The lecturer has ended this examination. Monitoring has stopped.","success");}},10000);
  }catch(e){say("joinStatus",e.message||String(e),"error");}
 }
 async function loadQuestions(){
@@ -193,6 +198,7 @@ async function startLocation(){
 }
 async function stopStudentMonitoring(){
  if(usageTimer)clearInterval(usageTimer);usageTimer=null;
+ if(sessionTimer)clearInterval(sessionTimer);sessionTimer=null;
  if(locationWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(locationWatch);locationWatch=null;
  stopEvidence();
  if(selectedSession&&participant)await db.rpc("examguard_set_location_consent",{p_session_id:selectedSession.id,p_consent:false}).catch(()=>{});
@@ -204,5 +210,5 @@ function setupSecureQuiz(){
  document.addEventListener("visibilitychange",handleVisibility);
 }
 async function leaveExam(){await recordEvent("student_left_exam","observed",{});await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");say("joinStatus","You have left the examination monitoring session.");}
-$("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
+$("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("moreParticipants").addEventListener("click",()=>loadParticipants(false));$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
 setupSecureQuiz();init().catch(e=>say("globalStatus",e.message||String(e),"error"));
