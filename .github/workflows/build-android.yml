@@ -191,7 +191,24 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ANYWHEREPC_RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon lintDebug assembleDebug assembleRelease bundleRelease
+        run: |
+          set -euo pipefail
+          # Maven Central can temporarily rate-limit GitHub-hosted runners (HTTP 429).
+          # Retry the exact same deterministic build; Gradle's cache preserves successful downloads.
+          for attempt in 1 2 3 4; do
+            echo "Android build attempt $attempt of 4"
+            if ./gradlew --no-daemon --max-workers=2 --console=plain lintDebug assembleDebug assembleRelease bundleRelease; then
+              echo "Android lint, APK and AAB builds succeeded."
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "::error::Android build failed after four attempts. Inspect the Gradle error above."
+              exit 1
+            fi
+            delay=$((attempt * 30))
+            echo "::warning::Gradle build failed; waiting ${delay}s before retrying transient dependency resolution failures."
+            sleep "$delay"
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
