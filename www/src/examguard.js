@@ -311,13 +311,21 @@ async function loadStudentAnswers(){
  }));
 }
 async function saveStudentAnswer(questionId,submit){
- const el=$("studentAnswers").querySelector('[data-answer="'+questionId+'"]');if(!el||!participant)return;
- const q=questions.find(x=>x.id===questionId);if(!q)return;
+ const el=$("studentAnswers").querySelector('[data-answer="'+questionId+'"]');if(!el||!participant)return false;
+ const q=questions.find(x=>x.id===questionId);if(!q)return false;
  const payload={session_id:selectedSession.id,question_id:questionId,student_id:user.id,answer_text:el.value,answer_status:submit?"submitted":"draft"};
  const {error}=await db.from("examguard_answers").upsert(payload,{onConflict:"question_id,student_id"});
- if(error){say("answerStatus","Answer save failed: "+error.message,"error");return;}
+ if(error){say("answerStatus","Answer save failed: "+error.message,"error");return false;}
  const state=$("studentAnswers").querySelector('[data-save-state="'+questionId+'"]');if(state)state.textContent=submit?"Submitted successfully":"Draft saved";
  if(submit){el.disabled=true;const btn=$("studentAnswers").querySelector('[data-submit-answer="'+questionId+'"]');if(btn)btn.disabled=true;await recordEvent("answer_submitted","observed",{question_number:q.question_number});}
+ return true;
+}
+async function flushPendingStudentAnswers(){
+ for(const [questionId,timer] of answerTimers.entries()){
+  clearTimeout(timer);answerTimers.delete(questionId);
+  if(await saveStudentAnswer(questionId,false)!==true)return false;
+ }
+ return true;
 }
 async function loadMarkingStudents(){
  if(!selectedSession)return;
@@ -467,7 +475,15 @@ function setupSecureQuiz(){
  document.addEventListener("paste",e=>{if(!participant||!$("studentExam").contains(e.target))return;const text=e.clipboardData?.getData("text")||"";recordEvent("secure_quiz_paste","pasted",{pasted_text:text.slice(0,12000),destination:e.target?.id||e.target?.tagName||"ExamGuard page"},null,"text");},true);
  document.addEventListener("visibilitychange",handleVisibility);
 }
-async function leaveExam(){await recordEvent("student_left_exam","observed",{});await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");say("joinStatus","You have left the examination monitoring session.");}
+async function leaveExam(){
+ if(!participant)return;
+ if(!confirm("Exit the examination view? ExamGuard will first save pending answers. Your submitted and saved answers will remain in this examination; you can rejoin the same session with the same code. This does not end the examination."))return;
+ const saved=await flushPendingStudentAnswers();
+ if(!saved){say("answerStatus","Could not confirm that every pending answer was saved. Stay in the examination and check your connection before exiting.","error");return;}
+ await recordEvent("student_exam_view_closed","observed",{reason:"student_confirmed_exit_view"});
+ await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");
+ say("joinStatus","Examination view closed. Your saved answers remain attached to this session. Rejoin the same session code to continue; you do not need to start a new examination.","success");
+});await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");say("joinStatus","You have left the examination monitoring session.");}
 $("createSession").addEventListener("click",createSession);$("sessionSelect").addEventListener("change",selectSession);$("refreshSessions").addEventListener("click",loadSessions);$("moreParticipants").addEventListener("click",()=>loadParticipants(false));$("importRoster").addEventListener("click",importRoster);$("addMonitor").addEventListener("click",addMonitor);$("exportReport").addEventListener("click",exportReport);$("exportFullRecords").addEventListener("click",()=>exportFullRecords(false));$("shareFullRecords").addEventListener("click",()=>exportFullRecords(true));$("refreshStudentResults").addEventListener("click",()=>Promise.all([loadStudentPortal(),loadStudentMessages()]));$("openProjection").addEventListener("click",()=>{if(!selectedSession){say("globalStatus","Select an examination first.","error");return;}window.open("./examguard-live.html?session="+encodeURIComponent(selectedSession.id),"_blank","noopener");});$("markingStudent").addEventListener("change",loadMarking);$("recognizeScript")?.addEventListener("click",recognizePaperScript);$("applyScannedMarks")?.addEventListener("click",applyScannedMarks);$("clearScannedScript")?.addEventListener("click",clearPaperScript);$("refreshMarking").addEventListener("click",loadMarkingStudents);$("openActivity").addEventListener("click",()=>location.href="./examguard-activities.html");$("joinSession").addEventListener("click",joinExam);$("startEvidence").addEventListener("click",startEvidence);$("stopEvidence").addEventListener("click",stopEvidence);$("usagePermission").addEventListener("click",requestUsage);$("leaveExam").addEventListener("click",leaveExam);
 document.querySelectorAll("[data-student-prompt]").forEach(button=>button.addEventListener("click",()=>sendStudentPrompt(button.dataset.studentPrompt)));
 setupSecureQuiz();
