@@ -29,6 +29,7 @@
   nav.querySelector(".apc-nav-back").addEventListener("click", () => {
     let pages = [];
     try { pages = JSON.parse(sessionStorage.getItem(storageKey) || "[]"); } catch {}
+    if (history.state?.apcDashboard && history.state.feature && history.state.feature !== "apcOverview") { history.back(); return; }
     if (Array.isArray(pages) && pages.length > 1) {
       pages.pop();
       const previous = pages[pages.length - 1];
