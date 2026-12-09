@@ -22,7 +22,8 @@
     "@tauri-apps/plugin-deep-link": "2.6.3",
     "@tauri-apps/plugin-opener": "2.7.3",
     "@tauri-apps/api": "^2.6.0",
-    "@capacitor/ios": "^7.4.3"
+    "@capacitor/ios": "^7.4.3",
+    "@aparajita/capacitor-biometric-auth": "^9.1.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
