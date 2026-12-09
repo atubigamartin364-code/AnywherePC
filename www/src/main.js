@@ -971,6 +971,7 @@ function startDashboard() {
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   ensureBrowserMonitoringHint();
   show("dashboard");
+  if(apcAppLockEnabled()){apcSetupBiometricLock();void apcAuthenticateUnlock();}
   ensureIOSCapabilityNotice();
   ["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre","apcSubscriptionCenter"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
   $("logout").classList.remove("hidden");
