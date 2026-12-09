@@ -78,6 +78,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
 
+  const requestStartedAt = Date.now();
   try {
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace(/^Bearer\s+/i, "");
@@ -143,7 +144,7 @@ Deno.serve(async (req: Request) => {
     const fallbackModel = Deno.env.get("GEMINI_FALLBACK_MODEL") || "gemini-3.1-flash-lite";
     const lastResortModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
     const models = [...new Set([fastModel, fallbackModel, lastResortModel].filter(Boolean))];
-    let model = primaryModel;
+    let model = models[0] || fastModel;
     let response: Response | null = null;
     let payload: any = {};
     let fallbackUsed = false;
@@ -153,7 +154,6 @@ Deno.serve(async (req: Request) => {
       parts: [{ text: m.content }],
     }));
 
-    const requestStartedAt = Date.now();
     for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
       model = models[modelIndex];
       const attempts = 1;
