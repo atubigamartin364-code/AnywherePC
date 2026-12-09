@@ -122,8 +122,47 @@ Deno.serve(async (req: Request) => {
     if (!output.trim()) return reply({ error: "The scanner could not read a usable response from this scan. Try a clearer image." }, 502);
     const { error: usageWriteError } = await supabase.from("edu_ai_usage").insert({ user_id: user.id, prompt_chars: prompt.length });
     if (usageWriteError) throw usageWriteError;
-    let report: unknown = output;
-    try { report = JSON.parse(output); } catch { /* Preserve model text for lecturer review. */ }
+    let report: any = output;
+    try {
+      report = JSON.parse(output);
+      if (report && typeof report === "object" && Array.isArray(report.question_results)) {
+        let totalSuggested = 0;
+        let totalPossible = 0;
+        const reviewFlags = Array.isArray(report.review_flags) ? report.review_flags : [];
+        for (const question of assessment) totalPossible += Number(question.maximum_marks) || 0;
+        report.question_results = report.question_results.map((result: any) => {
+          const question = assessment.find((item: any) => String(item.question_number) === String(result.question_number));
+          const maximum = Number(question?.maximum_marks);
+          const theory = ["short_answer", "essay"].includes(String(question?.question_type));
+          const hasRubric = !!String(question?.theory_marking_scheme || "").trim();
+          const hasObjectiveKey = Array.isArray(question?.accepted_objective_answers) && question.accepted_objective_answers.length > 0;
+          const mark = Number(result.suggested_marks);
+          let reason = "";
+          if (!compareMarkingScheme) reason = "Comparison was disabled; no mark can be assigned.";
+          else if (!question) reason = "Question number could not be matched to the lecturer's assessment.";
+          else if (theory && !hasRubric) reason = "Lecturer has not supplied a theory marking scheme.";
+          else if (!theory && !hasObjectiveKey) reason = "Lecturer has not supplied an objective answer key.";
+          else if (!Number.isFinite(mark) || mark < 0 || mark > maximum) reason = "Suggested mark is missing or outside the question's maximum.";
+          if (reason) {
+            reviewFlags.push("Q" + String(result.question_number) + ": " + reason);
+            return { ...result, maximum_marks: Number.isFinite(maximum) ? maximum : result.maximum_marks, suggested_marks: null, needs_lecturer_review: true, marking_rationale: reason };
+          }
+          totalSuggested += mark;
+          return { ...result, maximum_marks: maximum, suggested_marks: mark, needs_lecturer_review: true };
+        });
+        report.total_possible_marks = totalPossible;
+        report.total_suggested_marks = compareMarkingScheme ? totalSuggested : null;
+        report.review_flags = [...new Set(reviewFlags)];
+      }
+    } catch {
+      report = compareMarkingScheme ? output : {
+        transcription: output,
+        question_results: [],
+        total_suggested_marks: null,
+        comparison_disabled: true,
+        review_flags: ["The scan response could not be parsed as structured results. Review the transcription manually."],
+      };
+    }
     return reply({
       report,
       student: { full_name: student.full_name, matrix_number: student.matrix_number },
