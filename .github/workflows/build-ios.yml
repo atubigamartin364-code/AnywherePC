@@ -21,9 +21,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ios-simulator:
+  ios-build:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -63,23 +63,27 @@ jobs:
       - name: Build unsigned iOS Simulator app
         run: |
           set -euo pipefail
-          xcodebuild \
-            -workspace ios/App/App.xcworkspace \
-            -scheme App \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/AnywherePC-iOS" \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-          APP="$RUNNER_TEMP/AnywherePC-iOS/Build/Products/Debug-iphonesimulator/App.app"
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/AnywherePC-Simulator" CODE_SIGNING_ALLOWED=NO build
+          APP="$RUNNER_TEMP/AnywherePC-Simulator/Build/Products/Debug-iphonesimulator/App.app"
           test -d "$APP"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$APP" AnywherePC-iOS-Simulator.zip
 
-      - name: Upload iOS Simulator build
+      - name: Build unsigned physical-iPhone app
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/AnywherePC-Device" CODE_SIGNING_ALLOWED=NO build
+          APP="$RUNNER_TEMP/AnywherePC-Device/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" AnywherePC-iOS-Unsigned-Device.zip
+
+      - name: Upload iOS build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AnywherePC-iOS-Simulator-${{ github.sha }}
-          path: AnywherePC-iOS-Simulator.zip
+          name: AnywherePC-iOS-Builds-${{ github.sha }}
+          path: |
+            AnywherePC-iOS-Simulator.zip
+            AnywherePC-iOS-Unsigned-Device.zip
           if-no-files-found: error
           retention-days: 14
