@@ -137,6 +137,23 @@ jobs:
           PY
       - name: Install frontend dependencies
         run: npm install
+      - name: Embed official DWSE cloud configuration for Windows agent
+        if: matrix.target == 'windows'
+        shell: pwsh
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Url = if ($env:VITE_SUPABASE_URL) { $env:VITE_SUPABASE_URL.TrimEnd("/") } else { "https://eaacprilevlxphhipldr.supabase.co" }
+          $Key = $env:VITE_SUPABASE_ANON_KEY
+          if ([string]::IsNullOrWhiteSpace($Key)) { throw "VITE_SUPABASE_ANON_KEY is required for the official Windows desktop build." }
+          $UrlLiteral = ConvertTo-Json -InputObject $Url -Compress
+          $KeyLiteral = ConvertTo-Json -InputObject $Key -Compress
+          @"
+          BUILD_SUPABASE_URL = $UrlLiteral
+          BUILD_SUPABASE_KEY = $KeyLiteral
+          "@ | Set-Content -Encoding UTF8 windows-agent/build_config.py
       - name: Package Windows monitoring agent into desktop installer
         if: matrix.target == 'windows'
         shell: pwsh
@@ -147,6 +164,28 @@ jobs:
           python -m PyInstaller --clean --noconfirm --onefile --noconsole --name AnywherePC-Agent --collect-all keyring --collect-all psutil --collect-all winotify windows-agent/anywherepc_windows_agent.py
           New-Item -ItemType Directory -Force -Path src-tauri/resources | Out-Null
           Copy-Item dist/AnywherePC-Agent.exe src-tauri/resources/AnywherePC-Agent.exe -Force
+      - name: Authenticode-sign bundled monitoring agent when certificate is configured
+        if: matrix.target == 'windows'
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERT_B64: ${{ secrets.ANYWHEREPC_WINDOWS_SIGNING_CERT_B64 }}
+          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Agent = "src-tauri/resources/AnywherePC-Agent.exe"
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_B64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD)) {
+            Write-Warning "No trusted Authenticode certificate is configured. The bundled agent and desktop installer will remain unsigned; Windows may show Unknown Publisher."
+          } else {
+            $Pfx = Join-Path $env:RUNNER_TEMP "anywherepc-code-signing.pfx"
+            [IO.File]::WriteAllBytes($Pfx,[Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_B64))
+            $SignTool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $SignTool) { throw "Windows SDK signtool.exe was not found." }
+            & $SignTool.FullName sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $Pfx /p $env:WINDOWS_SIGNING_CERT_PASSWORD $Agent
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing of bundled agent failed." }
+            & $SignTool.FullName verify /pa /v $Agent
+            if ($LASTEXITCODE -ne 0) { throw "Bundled agent signature verification failed." }
+            Remove-Item $Pfx -Force
+          }
       - name: Build desktop installers
         if: matrix.target == 'windows'
         env:
@@ -159,6 +198,33 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run desktop:build
+      - name: Authenticode-sign Windows installers when certificate is configured
+        if: matrix.target == 'windows'
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERT_B64: ${{ secrets.ANYWHEREPC_WINDOWS_SIGNING_CERT_B64 }}
+          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_B64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD)) {
+            Write-Warning "Windows installer remains unsigned. Configure a publicly trusted Authenticode certificate to remove Unknown Publisher warnings."
+          } else {
+            $Pfx = Join-Path $env:RUNNER_TEMP "anywherepc-installer-signing.pfx"
+            [IO.File]::WriteAllBytes($Pfx,[Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_B64))
+            $SignTool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $SignTool) { throw "Windows SDK signtool.exe was not found." }
+            $Bundle = "src-tauri/target/release/bundle"
+            $Installers = Get-ChildItem -Path $Bundle -Recurse -File | Where-Object { $_.Extension -in @(".exe",".msi") }
+            if (-not $Installers) { throw "No Windows installer binaries were found to sign." }
+            foreach ($Installer in $Installers) {
+              & $SignTool.FullName sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $Pfx /p $env:WINDOWS_SIGNING_CERT_PASSWORD $Installer.FullName
+              if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for $($Installer.Name)." }
+              & $SignTool.FullName verify /pa /v $Installer.FullName
+              if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $($Installer.Name)." }
+            }
+            Remove-Item $Pfx -Force
+            Write-Host "All Windows installers are Authenticode-signed and verified."
+          }
       - name: Publish Windows installers to public beta release
         if: matrix.target == 'windows'
         shell: pwsh
