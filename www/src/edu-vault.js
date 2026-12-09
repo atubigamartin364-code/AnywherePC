@@ -521,68 +521,54 @@ Please try one of these:
     if(latest)openSavedConversation(latest.id);else startNewConversation();
   }
   status("evHistorySearch").addEventListener("input",e=>renderConversationHistory(e.target.value));
-  status("evAsk").onclick=async()=>{
-    const question=status("evQuestion").value.trim();if(!question)return;
-    const button=status("evAsk");button.disabled=true;status("evTutorStatus").textContent="EduVault is thinking…";
-    if(!activeConversationId)activeConversationId=(globalThis.crypto?.randomUUID?.()||("chat-"+Date.now()));
-    const context=[["Country","evTutorCountry"],["University","evTutorUniversity"],["Programme","evTutorProgramme"],["Level","evTutorLevel"],["Course","evTutorCourse"],["Academic year","evTutorYear"]].map(([label,id])=>[label,status(id)?.value?.trim()]).filter(([,value])=>value).map(([label,value])=>label+": "+value).join("\n");
-    const contextualQuestion=(context?"Academic context:\n"+context+"\n\n":"")+question;
-    addChat("user",question);chat.push({role:"user",content:contextualQuestion});status("evQuestion").value="";persistConversation();
+  let tutorRequestInFlight = false;
+  const sendTutorMessage = async () => {
+    const question=status("evQuestion").value.trim();
+    if(!question || tutorRequestInFlight)return;
+    tutorRequestInFlight=true;
+    const button=status("evAsk"),input=status("evQuestion"),statusLine=status("evTutorStatus");
+    button.disabled=true;input.disabled=true;statusLine.textContent="EduVault is thinking…";
+    if(!activeConversationId)activeConversationId=makeConversationId();
+    const context=[["Country","evTutorCountry"],["University","evTutorUniversity"],["Programme","evTutorProgramme"],["Level","evTutorLevel"],["Course","evTutorCourse"],["Academic year","evTutorYear"]]
+      .map(([label,id])=>[label,status(id)?.value?.trim()]).filter(([,value])=>value)
+      .map(([label,value])=>label+": "+value).join("\\n");
+    const contextualQuestion=(context?"Academic context:\\n"+context+"\\n\\n":"")+question;
+    addChat("user",question);chat.push({role:"user",content:contextualQuestion});
+    input.value="";persistConversation();
+    const pending=document.createElement("div");pending.className="ev-msg assistant";pending.textContent="EduVault is thinking…";status("evChat").appendChild(pending);
     try{
       await userNow();
-      const accessToken = await getAuthenticatedAccessToken();
+      const accessToken=await getAuthenticatedAccessToken();
       const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:chat.slice(-12)},headers:{Authorization:"Bearer "+accessToken}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The AI tutor did not return an answer.");
-      const answerText=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\n\n### Sources\n"+data.sources.slice(0,8).map(s=>"- ["+s.title+"]("+s.url+")").join("\n"):"");chat.push({role:"assistant",content:answerText});addChat("assistant",answerText);persistConversation();status("evTutorStatus").textContent=data.search_used?"Here’s your answer · academic sources checked.":"Here’s your answer.";
+      pending.remove();
+      const answer=data.answer+(Array.isArray(data.sources)&&data.sources.length?"\\n\\n### Sources\\n"+data.sources.slice(0,8).map(x=>"- ["+x.title+"]("+x.url+")").join("\\n"):"");
+      chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
+      statusLine.textContent=data.search_used?"Answer ready · academic sources checked.":"Answer ready.";
     }catch(e){
-      let message=String(e?.message||e), failureCode="";
-      try{
-        if(e?.context && typeof e.context.clone==="function"){
-          const detail=await e.context.clone().json();
-          if(typeof detail?.error==="string")message=detail.error;
-          if(typeof detail?.code==="string")failureCode=detail.code;
-        }
-      }catch(_ignored){}
-      const providerUnavailable=/500|503|502|504|429|timeout|timed out|not configured|failed to send|network|fetch|edge function|quota|credit|insufficient|api error|provider|rate.?limit|could not process that request/i.test(message);
-      if(providerUnavailable){
-        const answer=offlineStudyAnswer(contextualQuestion,context);
-        chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
-        const dailyLimit=failureCode==="EDU_DAILY_LIMIT";
-        const quota=failureCode==="AI_PROVIDER_QUOTA_EXHAUSTED" || /credit|insufficient|provider.*quota/i.test(message);
-        status("evTutorStatus").textContent=dailyLimit
-          ?"Free offline study mode is active. You have reached the 30 successful online AI requests per 24 hours; the limit resets automatically."
-          :quota
-            ?"Free offline study mode is active. The connected AI provider has exhausted its API quota/credits; restore provider access to re-enable online AI and web search."
-            :"Free offline study mode is active. Online AI/web search is temporarily unavailable; this offline answer is not live AI or a verified past paper.";
+      pending.remove();
+      let message=String(e?.message||e),code="";
+      try{if(e?.context?.clone){const detail=await e.context.clone().json();message=detail?.error||message;code=detail?.code||"";}}catch(_){}
+      const unavailable=/500|503|502|504|429|timeout|timed out|not configured|network|fetch|edge function|quota|credit|insufficient|provider|rate.?limit/i.test(message);
+      let answer;
+      if(unavailable){
+        answer=offlineStudyAnswer(contextualQuestion,context);
+        statusLine.textContent=code==="EDU_DAILY_LIMIT"?"Free online request limit reached. Offline study mode is available.":/quota|credit|insufficient/i.test(message)?"Online AI provider quota is unavailable. Offline study mode is available.":"Online AI is temporarily unavailable. This is a clearly labelled offline study response.";
       }else{
-        status("evTutorStatus").textContent=message;
-        const answer="The tutor could not complete that request: "+message+"\n\nYour question has not been lost. Please retry, or use Free Offline Study Mode for the topics built into this device.";
-        chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
+        answer="I couldn't complete that request: "+message+"\\n\\nYour question is still saved in this conversation. Please try again.";
+        statusLine.textContent="Request failed. Your question has been kept.";
       }
+      chat.push({role:"assistant",content:answer});addChat("assistant",answer);persistConversation();
+    }finally{
+      tutorRequestInFlight=false;button.disabled=false;input.disabled=false;input.focus();
     }
-    finally{button.disabled=false;}
   };
-  // Capture keyboard actions at the tutor container so Android WebView IMEs,
-  // hardware keyboards and desktop browsers all use the same send path.
-  let lastTutorKeyboardSendAt = 0;
-  const sendTutorFromKeyboard = event => {
-    const isEnter = event.key === "Enter" || event.keyCode === 13 || event.which === 13 ||
-      event.inputType === "insertLineBreak" || event.inputType === "insertParagraph";
-    if (!isEnter || event.shiftKey || event.isComposing || event.keyCode === 229) return;
-    if (event.type === "beforeinput" && !/^insert(LineBreak|Paragraph)$/.test(event.inputType || "")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const now = Date.now();
-    if (now - lastTutorKeyboardSendAt < 500) return;
-    const question = status("evQuestion");
-    const send = status("evAsk");
-    if (!question || !send || send.disabled || !question.value.trim()) return;
-    lastTutorKeyboardSendAt = now;
-    send.click();
-  };
-  root.addEventListener("keydown", sendTutorFromKeyboard, true);
-  status("evQuestion").addEventListener("beforeinput", sendTutorFromKeyboard);
+  status("evAsk").addEventListener("click",sendTutorMessage);
+  status("evQuestion").addEventListener("keydown",event=>{
+    if(event.key!=="Enter" || event.shiftKey || event.isComposing || event.keyCode===229)return;
+    event.preventDefault();event.stopPropagation();sendTutorMessage();
+  });
   status("evClearChat").onclick=startNewConversation;
   loadConversationHistory().catch(e=>{status("evTutorStatus").textContent="Could not load saved chat history: "+e.message;});
 
