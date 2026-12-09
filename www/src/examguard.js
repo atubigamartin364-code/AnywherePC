@@ -364,15 +364,17 @@ async function applyScannedMarks(){
  if(!selectedSession){$("scanMarkStatus").textContent="Select an examination first.";return;}
  const studentId=$("scanStudent").value;if(!studentId){$("scanMarkStatus").textContent="Select the student whose paper you are marking.";return;}
  const answers=parseNumberedAnswers($("recognizedAnswers").value);if(!answers.size){$("scanMarkStatus").textContent="No numbered answers found. Use Q1: answer, Q2: answer, etc.";return;}
- const {data:qs,error}=await db.from("examguard_questions").select("id,question_number,question_text,max_marks,auto_mark,accepted_answers").eq("session_id",selectedSession.id).order("question_number");
- if(error){$("scanMarkStatus").textContent=error.message;return;}
+ const [{data:qs,error},{data:keyRows,error:keyError}]=await Promise.all([db.from("examguard_questions").select("id,question_number,question_text,max_marks").eq("session_id",selectedSession.id).order("question_number"),db.rpc("examguard_get_marking_key",{p_session_id:selectedSession.id})]);
+ if(error||keyError){$("scanMarkStatus").textContent=(error||keyError).message;return;}
+ const keyMap=new Map((keyRows||[]).map(k=>[k.question_id,k]));
  const rubric=$("theoryRubric").value.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join(" ");
  const proposals=[];
  for(const q of qs||[]){
   if(!answers.has(Number(q.question_number)))continue;
   const answer=answers.get(Number(q.question_number)),max=Number(q.max_marks||10);
-  if(q.auto_mark&&Array.isArray(q.accepted_answers)&&q.accepted_answers.length){
-   const norm=normalizedAnswer(answer),matched=q.accepted_answers.some(x=>normalizedAnswer(x)===norm);
+  const key=keyMap.get(q.id);
+  if(key?.auto_mark&&Array.isArray(key.accepted_answers)&&key.accepted_answers.length){
+   const norm=normalizedAnswer(answer),matched=key.accepted_answers.some(x=>normalizedAnswer(x)===norm);
    proposals.push({q,answer,marks:matched?max:0,feedback:"OCR-assisted objective comparison against lecturer's answer key. Lecturer confirmation required.",kind:"objective",matched});
   }else if(rubric){
    const score=scoreAgainstRubric(answer,rubric,max);
