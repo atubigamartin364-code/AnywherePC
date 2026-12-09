@@ -207,9 +207,10 @@ async function stopStudentMonitoring(){
  if(selectedSession&&participant)await db.rpc("examguard_set_location_consent",{p_session_id:selectedSession.id,p_consent:false}).catch(()=>{});
 }
 function setupSecureQuiz(){
- $("studentAnswer").addEventListener("copy",e=>{const text=window.getSelection()?.toString()||"";recordEvent("secure_quiz_copy","copied",{copied_text:text.slice(0,12000)},null,"text");});
- $("studentAnswer").addEventListener("cut",e=>{const text=window.getSelection()?.toString()||"";recordEvent("secure_quiz_cut","attempted",{cut_text:text.slice(0,12000)},null,"text");});
- $("studentAnswer").addEventListener("paste",e=>{const text=e.clipboardData?.getData("text")||"";recordEvent("secure_quiz_paste","pasted",{pasted_text:text.slice(0,12000),destination:"answer_area"},null,"text");});
+ const selectedText=target=>{if(target&&typeof target.selectionStart==="number"&&typeof target.selectionEnd==="number")return String(target.value||"").slice(target.selectionStart,target.selectionEnd);return window.getSelection()?.toString()||"";};
+ document.addEventListener("copy",e=>{if(!participant||!$("studentExam").contains(e.target))return;const text=selectedText(e.target);recordEvent("secure_quiz_copy","copied",{copied_text:text.slice(0,12000),source:"ExamGuard page"},null,"text");},true);
+ document.addEventListener("cut",e=>{if(!participant||!$("studentExam").contains(e.target))return;const text=selectedText(e.target);recordEvent("secure_quiz_cut","attempted",{cut_text:text.slice(0,12000),source:"ExamGuard page"},null,"text");},true);
+ document.addEventListener("paste",e=>{if(!participant||!$("studentExam").contains(e.target))return;const text=e.clipboardData?.getData("text")||"";recordEvent("secure_quiz_paste","pasted",{pasted_text:text.slice(0,12000),destination:e.target?.id||e.target?.tagName||"ExamGuard page"},null,"text");},true);
  document.addEventListener("visibilitychange",handleVisibility);
 }
 async function leaveExam(){await recordEvent("student_left_exam","observed",{});await stopStudentMonitoring();participant=null;$("studentExam").classList.add("hidden");say("joinStatus","You have left the examination monitoring session.");}
