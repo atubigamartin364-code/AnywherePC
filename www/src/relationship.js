@@ -20,6 +20,7 @@ async function refreshAll(){
  connection=(rows||[]).find(x=>x.status==="active")||null;
  if(!connection){partnerId=null;$("partnerStatus").textContent="No active relationship. Invite your partner or accept an invitation above.";$("presenceStatus").textContent="";$("endConnection").classList.add("hidden");disableSharedTools();return;}
  partnerId=connection.user_a===user.id?connection.user_b:connection.user_a;
+ ["saveSettings","sendChat","audioCall","videoCall","shareWhatsAppScreen","shareBrowserScreen"].forEach(id=>{const el=$(id);if(el)el.disabled=false;});
  $("endConnection").classList.remove("hidden");
  const {data:partner}=await supabase.from("relationship_presence").select("*").eq("user_id",partnerId).maybeSingle();
  const online=!!partner?.is_online&&Date.now()-new Date(partner.heartbeat_at).getTime()<90000;
