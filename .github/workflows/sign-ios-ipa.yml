@@ -15,15 +15,17 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - name: Check required Apple signing secrets
+      - name: Check required GitHub secrets
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
-          for name in IOS_CERTIFICATE_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_TEAM_ID; do
+          for name in IOS_CERTIFICATE_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_TEAM_ID VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing GitHub Actions secret: $name. See IOS_SIGNING_SETUP.md."
               exit 1
@@ -39,10 +41,13 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install web and iOS dependencies
+      - name: Set up Xcode
         run: |
-          npm install
-          npm install @capacitor/ios@^7.4.3
+          xcodebuild -version
+          xcodebuild -list -version
+
+      - name: Install locked dependencies
+        run: npm ci
 
       - name: Build web application
         env:
@@ -52,38 +57,63 @@ jobs:
 
       - name: Generate iOS project
         run: |
+          set -euo pipefail
           npx cap add ios
           /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'AnywherePC uses Face ID to protect access to your account on this device.'" ios/App/App/Info.plist
           npx cap sync ios
+          test -d ios/App/App.xcodeproj
+          test -d ios/App/App.xcworkspace
 
-      - name: Import Apple signing certificate and provisioning profile
+      - name: Import and validate Apple signing assets
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
           KEYCHAIN_PATH="$RUNNER_TEMP/anywherepc-signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
           CERT_PATH="$RUNNER_TEMP/apple-signing.p12"
           PROFILE_PATH="$RUNNER_TEMP/anywherepc.mobileprovision"
-          echo "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
-          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          DECODED_PROFILE="$RUNNER_TEMP/anywherepc-profile.plist"
+
+          printf '%s' "$IOS_CERTIFICATE_BASE64" | base64 -D > "$CERT_PATH"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$PROFILE_PATH"
+
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security import "$CERT_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print UUID' /dev/stdin < <(security cms -D -i "$PROFILE_PATH"))"
-          PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print Name' /dev/stdin < <(security cms -D -i "$PROFILE_PATH"))"
-          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F '"' '/Apple Distribution:/ {print $2; exit}')"
-          if [ -z "$IDENTITY" ]; then
-            echo "::error::No Apple Distribution identity was found in the uploaded certificate."
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+
+          security cms -D -i "$PROFILE_PATH" > "$DECODED_PROFILE"
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print UUID' "$DECODED_PROFILE")"
+          PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print Name' "$DECODED_PROFILE")"
+          PROFILE_TEAM="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$DECODED_PROFILE")"
+          PROFILE_APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$DECODED_PROFILE")"
+          PROFILE_EXPIRY="$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$DECODED_PROFILE")"
+
+          if [ "$PROFILE_TEAM" != "$IOS_TEAM_ID" ]; then
+            echo "::error::Provisioning profile Team ID does not match IOS_TEAM_ID."
             exit 1
           fi
+          case "$PROFILE_APP_ID" in
+            "$IOS_TEAM_ID.com.dwsetechnologies.anywherepc"|"$IOS_TEAM_ID.*") ;;
+            *) echo "::error::Provisioning profile does not authorize com.dwsetechnologies.anywherepc."; exit 1 ;;
+          esac
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F '"' '/Apple Distribution:/ {print $2; exit}')"
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No valid Apple Distribution signing identity was imported from the P12 file."
+            exit 1
+          fi
+
+          echo "Validated profile: $PROFILE_NAME ($PROFILE_UUID), expires $PROFILE_EXPIRY"
           echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
           echo "SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
@@ -94,7 +124,18 @@ jobs:
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
           set -euo pipefail
-          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/AnywherePC.xcarchive" archive CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" DEVELOPMENT_TEAM="$IOS_TEAM_ID" PROVISIONING_PROFILE="$PROFILE_UUID" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" PRODUCT_BUNDLE_IDENTIFIER=com.dwsetechnologies.anywherepc
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/AnywherePC.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
+            PRODUCT_BUNDLE_IDENTIFIER=com.dwsetechnologies.anywherepc \
+            archive
 
       - name: Export signed IPA
         env:
@@ -109,14 +150,23 @@ jobs:
             <key>teamID</key><string>$IOS_TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
             <key>provisioningProfiles</key><dict>
-              <key>com.dwsetechnologies.anywherepc</key><string>$PROFILE_NAME</string>
+              <key>com.dwsetechnologies.anywherepc</key><string>$PROFILE_UUID</string>
             </dict>
           </dict></plist>
           EOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/AnywherePC.xcarchive" -exportPath "$RUNNER_TEMP/ipa-export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
-          test -s "$RUNNER_TEMP/ipa-export/AnywherePC.ipa" || find "$RUNNER_TEMP/ipa-export" -maxdepth 1 -name '*.ipa' -print -quit | grep -q .
+          plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild \
+            -exportArchive \
+            -archivePath "$RUNNER_TEMP/AnywherePC.xcarchive" \
+            -exportPath "$RUNNER_TEMP/ipa-export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          IPA_PATH="$(find "$RUNNER_TEMP/ipa-export" -maxdepth 1 -name '*.ipa' -print -quit)"
+          if [ -z "$IPA_PATH" ] || [ ! -s "$IPA_PATH" ]; then
+            echo "::error::Xcode export completed without producing an IPA."
+            exit 1
+          fi
           mkdir -p signed-output
-          cp "$RUNNER_TEMP/ipa-export/"*.ipa signed-output/AnywherePC.ipa
+          cp "$IPA_PATH" signed-output/AnywherePC.ipa
           shasum -a 256 signed-output/AnywherePC.ipa > signed-output/SHA256SUMS.txt
 
       - name: Upload signed IPA
@@ -131,4 +181,4 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/anywherepc-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/apple-signing.p12" "$RUNNER_TEMP/anywherepc.mobileprovision"
+          rm -f "$RUNNER_TEMP/apple-signing.p12" "$RUNNER_TEMP/anywherepc.mobileprovision" "$RUNNER_TEMP/anywherepc-profile.plist"
