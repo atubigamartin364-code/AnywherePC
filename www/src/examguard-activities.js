@@ -71,14 +71,16 @@ async function archive(ids=null){
   say("Archiving activities…");
   let q=client.from("examguard_events").update({activity_state:"archived"}).eq("session_id",sessionId()).eq("activity_state","active");
   if(ids?.length)q=q.in("id",ids);
-  const {error}=await q;
+  const {data,error}=await q.select("id");
   if(error){say("Could not clear activities: "+error.message,"error");return;}
+  if(!data?.length){say("No activities were cleared. Check that you are an authorised monitor for this session.","error");return;}
   await loadActivities(true);
 }
 async function restore(ids){
   if(!ids.length){say("Select at least one archived activity to restore.","error");return;}
-  const {error}=await client.from("examguard_events").update({activity_state:"active"}).eq("session_id",sessionId()).eq("activity_state","archived").in("id",ids);
+  const {data,error}=await client.from("examguard_events").update({activity_state:"active"}).eq("session_id",sessionId()).eq("activity_state","archived").in("id",ids).select("id");
   if(error){say("Could not restore activities: "+error.message,"error");return;}
+  if(!data?.length){say("No activities were restored. Check that you are an authorised monitor for this session.","error");return;}
   await loadActivities(true);
 }
 $("sessionSelect").addEventListener("change",()=>loadActivities(true));
