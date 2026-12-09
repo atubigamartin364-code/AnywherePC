@@ -50,6 +50,17 @@ export function initAITSupport(client) {
   root.append(style);
   document.getElementById("dashboard")?.append(root);
   const chat=root.querySelector("#apcAIChat"), input=root.querySelector("#apcAIQuestion"), ask=root.querySelector("#apcAIAsk"), status=root.querySelector("#apcAIStatus");
+  const getAuthenticatedAccessToken = async () => {
+    let { data: { session }, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (!session?.access_token) {
+      const refreshed = await client.auth.refreshSession();
+      if (refreshed.error) throw refreshed.error;
+      session = refreshed.data?.session;
+    }
+    if (!session?.access_token) throw new Error("Your sign-in session has expired. Please sign in again.");
+    return session.access_token;
+  };
   let messages=[];
   let conversationId=makeConversationId();
   const persistConversation=async()=>{
@@ -73,7 +84,8 @@ export function initAITSupport(client) {
     messages.push({role:"user",content:question});add("user",question);input.value="";
     persistConversation().catch(error=>console.warn("Support chat could not be synced:",error));
     try{
-      const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{mode:"it_support",messages:messages.slice(-12)}});
+      const accessToken=await getAuthenticatedAccessToken();
+      const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{mode:"it_support",messages:messages.slice(-12)},headers:{Authorization:"Bearer "+accessToken}});
       if(error)throw error;
       if(!data?.answer)throw new Error(data?.error||"The assistant did not return an answer.");
       messages.push({role:"assistant",content:data.answer});add("assistant",data.answer);persistConversation().catch(error=>console.warn("Support chat could not be synced:",error));status.textContent="Diagnosis received. Verify each step before applying changes.";
@@ -81,7 +93,13 @@ export function initAITSupport(client) {
     finally{ask.disabled=false;input.focus();}
   }
   ask.addEventListener("click",send);
-  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
+  let lastEnterSendAt=0;
+  root.addEventListener("keydown",e=>{
+    if(e.target!==input||e.key!=="Enter"||e.shiftKey||e.isComposing||e.keyCode===229)return;
+    e.preventDefault();e.stopPropagation();
+    const now=Date.now();if(now-lastEnterSendAt<500)return;lastEnterSendAt=now;
+    if(!ask.disabled&&input.value.trim())send();
+  },true);
   root.querySelector("#apcAINew").onclick=reset;
   root.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.prompt;input.focus();}));
 }
