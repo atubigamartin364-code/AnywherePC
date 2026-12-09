@@ -75,13 +75,13 @@ export function initLecturerWorkspace(client){
    if(assessment.status!=="ended")throw new Error("End the assessment before scanning submitted scripts.");
    if(!matrix)throw new Error("Enter the student's matrix number.");
    if(!file)throw new Error("Take a photo or select a scanned script.");
-   set("lwScanStatus","Uploading securely and comparing against the lecturer's answer key and rubric…");
+   set("lwScanStatus",$("lwScanCompare").checked?"Uploading securely and comparing against the lecturer's answer key and rubric…":"Uploading securely for transcription only…");
    const image_base64=await readScanFile(file);
    const {data,error}=await client.functions.invoke("examguard-script-scan",{body:{session_id:sessionId,matrix_number:matrix,mime_type:file.type,image_base64,compare_marking_scheme:$("lwScanCompare").checked}});
    if(error)throw error;
    if(data?.error)throw new Error(data.error);
    $("lwScanResult").textContent=typeof data.report==="string"?data.report:JSON.stringify(data.report,null,2);
-   set("lwScanStatus","Scan complete for "+(data.student?.full_name||matrix)+". Suggested marks require lecturer verification; nothing has been saved to the gradebook.");
+   set("lwScanStatus",data.compare_marking_scheme?"Scan complete for "+(data.student?.full_name||matrix)+". Suggested marks require lecturer verification; nothing has been saved to the gradebook.":"Transcription complete for "+(data.student?.full_name||matrix)+". Comparison was disabled; no marks were suggested or saved.");
   }catch(e){set("lwScanStatus","Scan failed: "+(e?.message||e));}
   finally{button.disabled=false;}
  };
