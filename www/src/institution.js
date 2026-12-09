@@ -31,7 +31,7 @@ async function loadOrganizations(){
  if(!ids.length){select.add(new Option("No institution yet",""));return;}
  const {data,error:orgError}=await client.from("organizations").select("id,name,org_type,slug").in("id",ids).order("name");
  if(orgError)throw orgError;
- (org||[]);for(const row of data||[])select.add(new Option(row.name+" · "+(members.find(m=>m.organization_id===row.id)?.role||"member"),row.id));
+ for(const row of data||[])select.add(new Option(row.name+" · "+(members.find(m=>m.organization_id===row.id)?.role||"member"),row.id));
  if(org && ids.includes(org.id))select.value=org.id;
  else if(select.options.length)select.selectedIndex=0;
  await selectOrganization(select.value);
@@ -371,7 +371,9 @@ $("signOut").onclick=async()=>{await client?.auth.signOut();location.href="./ind
   const {data:{user:current},error}=await client.auth.getUser();if(error)throw error;if(!current)throw new Error("Sign in to AnywherePC before opening institution records.");
   user=current;
   const inviteToken=new URLSearchParams(location.search).get("invite");
-  if(inviteToken){const {data:joinedOrg,error:inviteError}=await client.rpc("accept_organization_invitation",{p_invite_token:inviteToken});if(inviteError)throw inviteError;history.replaceState({}, "", location.pathname);say("status","Invitation accepted. You have joined the institution.","success");}
+  let invitedOrganizationId=null;
+  if(inviteToken){const {data:joinedOrg,error:inviteError}=await client.rpc("accept_organization_invitation",{p_invite_token:inviteToken});if(inviteError)throw inviteError;invitedOrganizationId=joinedOrg;history.replaceState({}, "", location.pathname);say("status","Invitation accepted. You have joined the institution.","success");}
+  if(invitedOrganizationId)org={id:invitedOrganizationId};
   await loadOrganizations();
   if(!org){say("status","No school workspace is linked to this account. Create an institution above, or ask its owner to add your account.","status");}
  }catch(e){say("status",e.message,"error");}
