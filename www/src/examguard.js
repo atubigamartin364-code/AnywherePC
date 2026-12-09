@@ -207,9 +207,10 @@ async function stopStudentMonitoring(){
  if(selectedSession&&participant)await db.rpc("examguard_set_location_consent",{p_session_id:selectedSession.id,p_consent:false}).catch(()=>{});
 }
 function setupSecureQuiz(){
+ const withinExam=target=>{if($("studentExam").contains(target))return true;const node=window.getSelection()?.anchorNode;return !!node&&$("studentExam").contains(node.nodeType===1?node:node.parentElement);};
  const selectedText=target=>{if(target&&typeof target.selectionStart==="number"&&typeof target.selectionEnd==="number")return String(target.value||"").slice(target.selectionStart,target.selectionEnd);return window.getSelection()?.toString()||"";};
- document.addEventListener("copy",e=>{if(!participant||!$("studentExam").contains(e.target))return;const text=selectedText(e.target);recordEvent("secure_quiz_copy","copied",{copied_text:text.slice(0,12000),source:"ExamGuard page"},null,"text");},true);
- document.addEventListener("cut",e=>{if(!participant||!$("studentExam").contains(e.target))return;const text=selectedText(e.target);recordEvent("secure_quiz_cut","attempted",{cut_text:text.slice(0,12000),source:"ExamGuard page"},null,"text");},true);
+ document.addEventListener("copy",e=>{if(!participant||!withinExam(e.target))return;const text=selectedText(e.target);recordEvent("secure_quiz_copy","copied",{copied_text:text.slice(0,12000),source:"ExamGuard page"},null,"text");},true);
+ document.addEventListener("cut",e=>{if(!participant||!withinExam(e.target))return;const text=selectedText(e.target);recordEvent("secure_quiz_cut","attempted",{cut_text:text.slice(0,12000),source:"ExamGuard page"},null,"text");},true);
  document.addEventListener("paste",e=>{if(!participant||!$("studentExam").contains(e.target))return;const text=e.clipboardData?.getData("text")||"";recordEvent("secure_quiz_paste","pasted",{pasted_text:text.slice(0,12000),destination:e.target?.id||e.target?.tagName||"ExamGuard page"},null,"text");},true);
  document.addEventListener("visibilitychange",handleVisibility);
 }
