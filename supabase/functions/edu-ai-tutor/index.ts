@@ -170,7 +170,13 @@ Deno.serve(async (req: Request) => {
             body: JSON.stringify({
               system_instruction: { parts: [{ text: activeInstructions }] },
               contents: geminiContents,
-              generationConfig: { maxOutputTokens: 3072, temperature: 0.3 },
+              generationConfig: {
+                maxOutputTokens: body.mode === "it_support" ? 1536 : 3072,
+                temperature: 0.3,
+                thinkingConfig: {
+                  thinkingLevel: body.mode === "it_support" ? "LOW" : "MEDIUM",
+                },
+              },
             }),
             signal: AbortSignal.timeout(modelIndex === 0 ? 12000 : 9000),
           });
