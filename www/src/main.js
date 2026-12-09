@@ -4,6 +4,7 @@ import { initRemoteStreaming } from "./remote-stream.js";
 import { initStudyCenter } from "./study-center.js";
 import { initEduVault } from "./edu-vault.js";
 import { initLecturerWorkspace } from "./lecturer-workspace.js";
+import { initExamGuardStudent } from "./examguard-student.js";
 import { initAITSupport } from "./ai-it-assistant.js";
 import { initSupportCenter } from "./support-center.js";
 import { initActivityCentre } from "./activity-centre.js";
@@ -792,7 +793,7 @@ function ensureDashboardNavigation() {
       '<div class="menu-caption">Device management</div><a href="#apcFeatureCenters"><span class="menu-icon">📍</span>Track my devices</a><a href="#apcFeatureCenters"><span class="menu-icon">⌖</span>Location & lost-device recovery</a><a href="#apcFeatureCenters"><span class="menu-icon">⚡</span>Device commands</a><a href="#anywherepcInvitations"><span class="menu-icon">♧</span>Device relationships & invitations</a>'+
       '<div class="menu-caption">Relationships</div><a href="./relationship.html"><span class="menu-icon">♥</span>Relationship Trust & Calls</a>'+
       '<div class="menu-caption">Documents & productivity</div><a href="#apcDocumentTools"><span class="menu-icon">▧</span>PDF tools, converter & scanner</a><div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
-      '<div class="menu-caption">Support & intelligence</div><a href="#apcSupportCenter"><span class="menu-icon">✉</span>Support requests & cases</a><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcLecturerWorkspace"><span class="menu-icon">🎓</span>Lecturer workspace</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
+      '<div class="menu-caption">Support & intelligence</div><a href="#apcSupportCenter"><span class="menu-icon">✉</span>Support requests & cases</a><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcExamGuardStudent"><span class="menu-icon">📝</span>Secure assessments</a><a href="#apcLecturerWorkspace"><span class="menu-icon">🎓</span>Lecturer workspace</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Account & billing</div><a href="#apcSubscriptionCenter"><span class="menu-icon">♙</span>My plan & usage</a><div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
     const searchPanel=document.getElementById("apcGlobalSearch");
     if(searchPanel){searchPanel.classList.add("apc-menu-search");menu.insertBefore(searchPanel,menu.children[1]||null);}
@@ -1006,6 +1007,7 @@ function startDashboard() {
       ["Device pairing", ensurePairingPanel],
       ["Device invitations", ensureInvitationPanel],
       ["Subscription centre", () => initSubscriptionCenter(client)],
+      ["Student secure assessments", () => initExamGuardStudent(client)],
       ["Lecturer workspace", () => initLecturerWorkspace(client)],
       ["Dashboard navigation", ensureDashboardNavigation]
     ];
