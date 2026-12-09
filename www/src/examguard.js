@@ -32,11 +32,11 @@ async function createSession(){
  if(!title||!parts.length){say("createStatus","Enter an examination title and at least one question.","error");return;}
  if(!Number.isFinite(questionMarks)||questionMarks<=0||questionMarks>100000){say("createStatus","Enter a valid maximum mark for each question.","error");return;}
  if(!Number.isFinite(startAt.getTime())||!Number.isFinite(endAt.getTime())||duration<5000||duration>73*60*60*1000){say("createStatus","Choose valid start and end times. Duration must be from 5 seconds to 73 hours.","error");return;}
- const keyLines=$("answerKey").value.split(/\\r?\\n/);
+ const keyLines=$("answerKey").value.split(/\r?\n/);
  if(keyLines.slice(parts.length).some(x=>x.trim())){say("createStatus","The answer key has more lines than the number of questions. Use one line per question; leave subjective questions blank.","error");return;}
  $("createSession").disabled=true;
  try{
-  const payload={lecturer_id:user.id,title,course_code:course||null,institution:institution||null,question_text:parts.join("\\n\\n"),starts_at:startAt.toISOString(),ends_at:endAt.toISOString(),status:startAt.getTime()<=Date.now()?"active":"draft",alarm_enabled:$("alarm").checked,alarm_sound_enabled:$("sound").checked,alarm_vibration_enabled:$("vibration").checked,location_enabled:$("location").checked};
+  const payload={lecturer_id:user.id,title,course_code:course||null,institution:institution||null,question_text:parts.join("\n\n"),starts_at:startAt.toISOString(),ends_at:endAt.toISOString(),status:startAt.getTime()<=Date.now()?"active":"draft",alarm_enabled:$("alarm").checked,alarm_sound_enabled:$("sound").checked,alarm_vibration_enabled:$("vibration").checked,location_enabled:$("location").checked};
   const {data:s,error}=await db.from("examguard_sessions").insert(payload).select("*").single();if(error)throw error;
   const qs=parts.map((question,i)=>{const accepted=(keyLines[i]||"").split("|").map(x=>x.trim()).filter(Boolean);return {session_id:s.id,question_number:i+1,question_text:question,max_marks:questionMarks,auto_mark:accepted.length>0,accepted_answers:accepted,auto_feedback:accepted.length?"Automatically marked using the lecturer's answer key.":null};});
   const {error:qerr}=await db.from("examguard_questions").insert(qs);if(qerr)throw qerr;
