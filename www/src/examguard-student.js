@@ -27,9 +27,12 @@ export function initExamGuardStudent(client){
  const $=id=>root.querySelector("#"+id),set=(id,v)=>{if($(id))$(id).textContent=v||"";};
  let user=null,session=null,participant=null,questions=[],answers=new Map(),eventCount=0,tracking=false,submitted=false,alarmShown=false,audioContext=null,alarmOscillator=null,timer=null;
  const getUser=async()=>{const {data:{user},error}=await client.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in to continue.");return user;};
- const eventEnabled=()=>!!(session?.copy_paste_detection_enabled||session?.app_switch_detection_enabled);
+ const anyDetectionEnabled=()=>!!(session?.copy_paste_detection_enabled||session?.app_switch_detection_enabled);
  const record=async(type,evidence={})=>{
   if(!tracking||!session)return;
+  const isClipboardEvent=["paste_event","copy_event","cut_event"].includes(type);
+  if(isClipboardEvent&&!session.copy_paste_detection_enabled)return;
+  if(!isClipboardEvent&&!session.app_switch_detection_enabled)return;
   try{
    const {error}=await client.rpc("examguard_record_event",{p_session_id:session.id,p_event_type:type,p_event_result:"observed",p_source_app:null,p_source_url:null,p_content_type:type==="paste_event"?"text/plain":null,p_evidence:evidence});
    if(error)throw error;
@@ -99,9 +102,8 @@ export function initExamGuardStudent(client){
    const save=()=>saveOne(qid,field.value).catch(e=>set("egExamStatus","Save failed: "+(e?.message||e)));
    field.addEventListener(field.tagName==="SELECT"?"change":"blur",save);
    for(const type of ["paste","copy","cut"])field.addEventListener(type,event=>{
-    if(!eventEnabled())return;
-    const length=type==="paste"?String(event.clipboardData?.getData("text/plain")||"").length:Math.max(0,(field.selectionEnd||0)-(field.selectionStart||0));
-    void record(type+"_event",{question_id:qid,question_number:q?.question_number,field:"answer",text_length:length});
+    const length=type==="paste"?null:Math.max(0,(field.selectionEnd||0)-(field.selectionStart||0));
+    void record(type+"_event",{question_id:qid,question_number:q?.question_number,field:"answer",selected_text_length:length,clipboard_contents_collected:false});
    });
    if(submitted)field.disabled=true;
   });
@@ -147,7 +149,7 @@ export function initExamGuardStudent(client){
    $("egBrief").hidden=true;$("egExam").hidden=false;
    set("egExamTitle",session.title);set("egExamStudent",participant.full_name+" · "+participant.matrix_number);
    tracking=true;renderQuestions();startTimer();
-   if(eventEnabled()){
+   if(anyDetectionEnabled()){
     document.addEventListener("visibilitychange",()=>{if(!tracking)return;if(document.hidden)void record("visibility_hidden",{page_visibility:"hidden"});else void record("visibility_returned",{page_visibility:"visible"});});
     document.addEventListener("fullscreenchange",()=>{if(tracking&&!document.fullscreenElement)void record("fullscreen_exit",{fullscreen:"exited"});});
    }
