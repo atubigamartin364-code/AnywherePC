@@ -108,6 +108,21 @@ jobs:
           grep -q "io.github.webrtc-sdk:android" android/app/build.gradle || \
             sed -i "/dependencies {/a\\    implementation 'io.github.webrtc-sdk:android:150.7871.04'" android/app/build.gradle
 
+      - name: Add AndroidX Biometric dependency
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+          dependency = 'implementation "androidx.biometric:biometric:1.1.0"'
+          if dependency not in source:
+              marker = "dependencies {"
+              if marker not in source:
+                  raise SystemExit("Could not locate Android Gradle dependencies block.")
+              source = source.replace(marker, marker + "\\n    " + dependency, 1)
+              path.write_text(source)
+          PY
+
       - name: Sync Capacitor plugins and web assets
         run: npx cap sync android
 
