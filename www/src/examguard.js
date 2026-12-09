@@ -58,7 +58,7 @@ async function setSessionState(status){
  if(!selectedSession)return;
  if(status==="active"){const start=new Date(selectedSession.starts_at).getTime(),end=new Date(selectedSession.ends_at).getTime();if(Date.now()<start||Date.now()>=end){say("globalStatus","This examination can only be activated between its scheduled start and end times.","error");return;}}
  if(status==="ended"&&!confirm("End this examination now? All saved drafts will be submitted and the lecturer answer key will be applied."))return;
- const patch=status==="ended"?{ends_at:now()}:{status};
+ const patch={status};
  const {error}=await db.from("examguard_sessions").update(patch).eq("id",selectedSession.id);
  if(error){say("globalStatus",error.message,"error");return;}
  if(status==="ended")say("globalStatus","End requested. ExamGuard will finalize submissions and publish available results automatically.","success");
