@@ -225,7 +225,10 @@ jobs:
         working-directory: android
         run: |
           set -euo pipefail
-          apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare public beta APK
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
