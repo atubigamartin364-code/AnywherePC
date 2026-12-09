@@ -78,6 +78,11 @@ export function initEduVault(client) {
       <div class="ev-context"><div class="ev-context-title">Academic context · personalise your answer</div><div class="ev-grid">
         <label>Country<input id="evTutorCountry" value="Ghana" placeholder="e.g. Ghana"></label><label>University / institution<input id="evTutorUniversity" placeholder="e.g. Tamale Technical University"></label><label>Programme<input id="evTutorProgramme" placeholder="e.g. BTech Information Technology"></label><label>Level<select id="evTutorLevel"><option value="">Select level</option><option>Level 100</option><option>Level 200</option><option>Level 300</option><option>Level 400</option></select></label><label>Course<input id="evTutorCourse" placeholder="e.g. Principles of Programming"></label><label>Academic year<input id="evTutorYear" placeholder="e.g. 2026/2027"></label>
       </div></div>
+      <div class="ev-panel" style="margin-top:12px">
+        <label for="evHistorySearch">Find a previous conversation</label>
+        <input id="evHistorySearch" type="search" placeholder="Search your saved tutor conversations">
+        <div id="evHistoryList" class="ev-results" aria-live="polite"><div class="ev-empty">Your saved conversations will appear here.</div></div>
+      </div>
       <div id="evChat" class="ev-chat" aria-live="polite"><div class="ev-msg assistant">Hello! I'm your EduVault AI Tutor. What would you like to learn today?</div></div>
       <label for="evQuestion">Message EduVault</label><textarea id="evQuestion" maxlength="8000" aria-label="Message EduVault AI Tutor" placeholder="Message EduVault… (Enter to send · Shift + Enter for a new line)"></textarea>
       <div class="ev-actions"><button id="evAsk" type="button">Send ➤</button><button id="evClearChat" class="secondary" type="button">New chat</button></div>
