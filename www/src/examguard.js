@@ -44,7 +44,7 @@ async function selectSession(){
  const s=selectedSession;
  $("sessionDetails").innerHTML='<div class="session"><h3>'+esc(s.title)+'</h3><div class="code">'+esc(s.session_code)+'</div><p>'+esc(s.course_code||"")+' · '+esc(s.institution||"")+'</p><p>Status: <b>'+esc(s.status)+'</b> · Starts: '+esc(date(s.starts_at))+'</p><div class="row"><button data-state="active">Activate</button><button data-state="paused" class="secondary">Pause</button><button data-state="ended" class="danger">End session</button></div></div>';
  $("sessionDetails").querySelectorAll("[data-state]").forEach(b=>b.addEventListener("click",()=>setSessionState(b.dataset.state)));
- await Promise.all([loadRosterCount(),loadMonitors(),loadParticipants(),loadEvents()]);
+ await Promise.all([loadRosterCount(),loadMonitors(),loadParticipants(),loadEvents(),loadMarkingStudents()]);
  subscribeLiveEvents();
 }
 async function setSessionState(status){
