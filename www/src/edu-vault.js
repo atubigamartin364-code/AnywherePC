@@ -53,6 +53,7 @@ export function initEduVault(client) {
     <div class="ev-head"><div><h2>📚 AnywherePC EduVault</h2><p>Past examination papers, learning resources and an AI tutor — available on Android, Windows and the web.</p></div><span class="pill online">CROSS-DEVICE</span></div>
     <div class="ev-tabs" role="tablist">
       <button type="button" class="active" data-tab="archive">Past Questions & Resources</button>
+      <button type="button" data-tab="finder">Live Past Paper Finder</button>
       <button type="button" data-tab="sources">Official Ghana Library Sources</button>
       <button type="button" data-tab="tutor">Ask the AI Tutor</button>
       <button type="button" data-tab="contribute">Contribute a Paper</button>
@@ -71,6 +72,23 @@ export function initEduVault(client) {
       <div id="evArchiveStatus" class="ev-status" aria-live="polite"></div>
       <div id="evResults" class="ev-results"><div class="ev-empty">Search the archive to find approved papers and learning materials.</div></div>
       <p class="ev-small">Only approved resources appear in the shared archive. Student submissions remain private to the uploader until reviewed.</p>
+    </section>
+    <section class="ev-panel hidden" data-panel="finder">
+      <div class="eyebrow">LIVE WEB DISCOVERY · SOURCE-LINKED RESULTS</div>
+      <h3>Search past examination papers across institutions</h3>
+      <p>Search for a real paper by institution, course code, subject, programme or year. EduVault searches the live web and returns source links. Results are leads only until the institution, document and sharing permissions are checked.</p>
+      <div class="ev-grid">
+        <label>What are you looking for?<input id="evWebSearch" maxlength="180" placeholder="e.g. BIT 115 Critical Thinking past questions"></label>
+        <label>Institution<input id="evWebInstitution" maxlength="120" placeholder="e.g. Tamale Technical University"></label>
+        <label>Course / course code<input id="evWebCourse" maxlength="120" placeholder="e.g. BIT 115"></label>
+        <label>Programme<input id="evWebProgramme" maxlength="100" placeholder="e.g. BTech Information Technology"></label>
+        <label>Level<input id="evWebLevel" maxlength="40" placeholder="e.g. Level 100"></label>
+        <label>Academic year<input id="evWebYear" maxlength="20" placeholder="e.g. 2025/2026"></label>
+      </div>
+      <div class="ev-actions"><button id="evWebFind" type="button">Search the web</button><button id="evWebClear" class="secondary" type="button">Clear</button></div>
+      <div id="evWebStatus" class="ev-status" aria-live="polite"></div>
+      <div id="evWebResults" class="ev-results"><div class="ev-empty">Enter a course or institution to discover source-linked papers.</div></div>
+      <div class="notice" style="margin-top:14px">Authenticity safeguard: a search result is not automatically an authentic past question. EduVault will not label a result verified, download a restricted paper, or republish a document without institutional/source checks and permission.</div>
     </section>
     <section class="ev-panel hidden" data-panel="sources">
       <div class="eyebrow">GHANA · OFFICIAL INSTITUTIONAL SOURCES</div>
@@ -233,6 +251,44 @@ export function initEduVault(client) {
   };
   status("evSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchArchive();});
   status("evReset").onclick=()=>{["evSearch","evInstitution","evProgramme","evYear"].forEach(id=>status(id).value="");status("evCountry").value="";status("evLevel").value="";status("evType").value="";searchArchive();};
+
+  async function searchLivePapers(){
+    const button=status("evWebFind"),out=status("evWebStatus"),results=status("evWebResults");
+    button.disabled=true;out.textContent="Searching live sources…";results.replaceChildren();
+    try{
+      await userNow();
+      const accessToken=await getAuthenticatedAccessToken();
+      const body={
+        search:status("evWebSearch").value.trim(),
+        institution:status("evWebInstitution").value.trim(),
+        course:status("evWebCourse").value.trim(),
+        programme:status("evWebProgramme").value.trim(),
+        level:status("evWebLevel").value.trim(),
+        year:status("evWebYear").value.trim()
+      };
+      const {data,error}=await client.functions.invoke("edu-paper-search",{body,headers:{Authorization:"Bearer "+accessToken}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      const rows=Array.isArray(data?.results)?data.results:[];
+      if(!rows.length){results.innerHTML='<div class="ev-empty">No matching public web results were found. Try the course code, a shorter subject name, or the institution library tab.</div>';out.textContent="No public matches found.";return;}
+      rows.forEach(row=>{
+        const card=document.createElement("article");card.className="ev-card";
+        const title=document.createElement("h4");title.textContent=row.title||"Untitled source";
+        const meta=document.createElement("div");meta.className="ev-meta";meta.textContent=[row.domain,row.isPdf?"PDF candidate":"Web page",row.institutionDomainCandidate?"Education-domain candidate":""].filter(Boolean).join(" · ");
+        const desc=document.createElement("p");desc.textContent=row.description||"No search description was supplied.";
+        const badge=document.createElement("div");badge.className="ev-small";badge.textContent="UNVERIFIED · Check source and sharing rights";
+        const actions=document.createElement("div");actions.className="ev-actions";
+        const a=document.createElement("a");a.href=row.url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent=row.isPdf?"Open PDF source":"Open source";a.style.textDecoration="none";
+        actions.appendChild(a);card.append(title,meta,desc,badge,actions);results.appendChild(card);
+      });
+      out.textContent=rows.length+" source result(s) found for: "+(data.query||"your search")+".";
+    }catch(e){out.textContent="Live search unavailable: "+(e.message||"Please try again.");results.innerHTML='<div class="ev-empty">Your approved EduVault archive and official library links are still available.</div>';}
+    finally{button.disabled=false;}
+  }
+  status("evWebFind").onclick=searchLivePapers;
+  status("evWebSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchLivePapers();});
+  status("evWebClear").onclick=()=>{["evWebSearch","evWebInstitution","evWebCourse","evWebProgramme","evWebLevel","evWebYear"].forEach(id=>status(id).value="");status("evWebStatus").textContent="";status("evWebResults").innerHTML='<div class="ev-empty">Enter a course or institution to discover source-linked papers.</div>';};
+
 
   function formatTutorText(value){
     const inline=s=>esc(s)
