@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 const $=id=>document.getElementById(id);
 const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase=createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:"anywherepc-auth-v1"}});
-let user=null,connection=null,partnerId=null,partnerEmail="",presenceChannel=null,chatChannel=null,pc=null,localStream=null,callPoll=null,seenSignalIds=new Set(),pendingCandidates=[],lastPartnerOnline=null,heartbeatTimer=null;
+let user=null,connection=null,partnerId=null,partnerEmail="",presenceChannel=null,chatChannel=null,pc=null,localStream=null,callPoll=null,seenSignalIds=new Set(),pendingCandidates=[],lastPartnerOnline=null,heartbeatTimer=null,screenPc=null,screenStream=null,screenCandidates=[],screenKind=null;
 const err=e=>e?.message||String(e);
 const say=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||""};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -26,14 +26,14 @@ async function refreshAll(){
  $("partnerStatus").innerHTML='<b>Connected partner</b> <span class="pill '+(online?"online":"offline")+'">'+(online?"ONLINE":"OFFLINE")+'</span><br><small>Relationship active since '+(connection.accepted_at?new Date(connection.accepted_at).toLocaleString():"recently")+'</small>';
  const last=partner?.last_seen?new Date(partner.last_seen):null;
  $("presenceStatus").textContent=online?"Online since "+(partner.online_since?new Date(partner.online_since).toLocaleString():"recently"):last?"Last seen "+last.toLocaleString()+" · "+durationSince(last):"No presence report received yet.";
- if(lastPartnerOnline!==null&&lastPartnerOnline!==online&&Notification.permission==="granted")new Notification("AnywherePC Relationship",{body:online?"Your partner is now online.":"Your partner went offline."});
+ if(lastPartnerOnline!==null&&lastPartnerOnline!==online&&Notification.permission==="granted")new Notification("AnywherePC Relationship",{body:online?"🥰 Your partner is online — send them a little love!":"💌 Your partner went offline. Leave a sweet message for when they return."});
  lastPartnerOnline=online;
  await loadSettings();await loadActivity();await loadMessages();subscribeLive();startPresence();startCallPolling();
 }
-function disableSharedTools(){["saveSettings","sendChat","audioCall","videoCall"].forEach(id=>$(id).disabled=true);}
+function disableSharedTools(){["saveSettings","sendChat","audioCall","videoCall","shareWhatsAppScreen","shareBrowserScreen","stopScreenShare"].forEach(id=>$(id).disabled=true);}
 async function respond(id,accept){const {error}=await supabase.rpc("relationship_respond_invite",{p_connection_id:id,p_accept:accept});if(error){say("inviteStatus",err(error));return;}say("inviteStatus",accept?"Invitation accepted. Each partner can now configure their own sharing settings.":"Invitation declined.");await refreshAll();}
 $("sendInvite").onclick=async()=>{try{say("inviteStatus","Sending…");const email=$("inviteEmail").value.trim();const {data,error}=await supabase.rpc("relationship_send_invite",{p_email:email});if(error)throw error;$("inviteEmail").value="";say("inviteStatus","Invitation sent. The other person must sign in and accept.");await refreshAll();}catch(e){say("inviteStatus",err(e));}};
-const settingIds=["share_presence","share_app_usage","share_chat_activity","share_audio_activity","share_video_activity","share_call_activity","share_photos","share_files"];
+const settingIds=["share_presence","share_app_usage","share_chat_activity","share_audio_activity","share_video_activity","share_call_activity","share_photos","share_files","share_whatsapp_screen","share_browser_screen","allow_partner_screen_share"];
 async function loadSettings(){if(!connection)return;const {data,error}=await supabase.from("relationship_sharing_settings").select("*").eq("connection_id",connection.id).eq("user_id",user.id).maybeSingle();if(error)throw error;const s=data||{};settingIds.forEach(k=>$(k).checked=s[k]??(k==="share_presence"));$("duration").value="forever";if(s.duration_until){const days=Math.max(1,Math.ceil((new Date(s.duration_until)-Date.now())/86400000));$("duration").value=String([1,7,14,30,90,180].find(n=>n>=days)||180);}settingIds.forEach(id=>$(id).disabled=false);$("saveSettings").disabled=false;}
 $("saveSettings").onclick=async()=>{if(!connection)return;try{const days=$("duration").value;const duration_until=days==="forever"?null:new Date(Date.now()+Number(days)*86400000).toISOString();const row={connection_id:connection.id,user_id:user.id,duration_until,updated_at:new Date().toISOString()};settingIds.forEach(k=>row[k]=$(k).checked);const {error}=await supabase.from("relationship_sharing_settings").upsert(row,{onConflict:"connection_id,user_id"});if(error)throw error;say("settingsStatus","Your sharing choices have been saved. Your partner can only see the categories you enabled.");}catch(e){say("settingsStatus",err(e));}};
 async function startPresence(){if(!connection)return;clearInterval(heartbeatTimer);await beat();heartbeatTimer=setInterval(beat,30000);if(Notification.permission==="default"&&"Notification"in window)Notification.requestPermission().catch(()=>{});}
@@ -48,20 +48,89 @@ function subscribeLive(){if(!connection)return;if(presenceChannel)supabase.remov
  presenceChannel=supabase.channel("relationship-presence-"+connection.id).on("postgres_changes",{event:"*",schema:"public",table:"relationship_presence",filter:"user_id=eq."+partnerId},()=>refreshPresence()).subscribe();
  chatChannel=supabase.channel("relationship-chat-"+connection.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"relationship_messages",filter:"connection_id=eq."+connection.id},()=>loadMessages()).subscribe();
 }
-async function refreshPresence(){if(!connection)return;const {data:p}=await supabase.from("relationship_presence").select("*").eq("user_id",partnerId).maybeSingle();const online=!!p?.is_online&&Date.now()-new Date(p.heartbeat_at).getTime()<90000;$("partnerStatus").innerHTML='<b>Connected partner</b> <span class="pill '+(online?"online":"offline")+'">'+(online?"ONLINE":"OFFLINE")+'</span>';if(p?.last_seen)$("presenceStatus").textContent=online?"Online since "+new Date(p.online_since||p.heartbeat_at).toLocaleString():"Last seen "+new Date(p.last_seen).toLocaleString();if(lastPartnerOnline!==null&&lastPartnerOnline!==online&&Notification.permission==="granted")new Notification("AnywherePC Relationship",{body:online?"Your partner is now online.":"Your partner went offline."});lastPartnerOnline=online;}
+async function refreshPresence(){if(!connection)return;const {data:p}=await supabase.from("relationship_presence").select("*").eq("user_id",partnerId).maybeSingle();const online=!!p?.is_online&&Date.now()-new Date(p.heartbeat_at).getTime()<90000;$("partnerStatus").innerHTML='<b>Connected partner</b> <span class="pill '+(online?"online":"offline")+'">'+(online?"ONLINE":"OFFLINE")+'</span>';if(p?.last_seen)$("presenceStatus").textContent=online?"Online since "+new Date(p.online_since||p.heartbeat_at).toLocaleString():"Last seen "+new Date(p.last_seen).toLocaleString();if(lastPartnerOnline!==null&&lastPartnerOnline!==online&&Notification.permission==="granted")new Notification("AnywherePC Relationship",{body:online?"🥰 Your partner is online — send them a little love!":"💌 Your partner went offline. Leave a sweet message for when they return."});lastPartnerOnline=online;}
 $("refresh").onclick=()=>refreshAll().catch(e=>say("pageError",err(e)));
-$("endConnection").onclick=async()=>{if(!connection||!confirm("End this relationship connection now? This immediately stops sharing and disables the couple chat and calls."))return;try{const {error}=await supabase.rpc("relationship_revoke",{p_connection_id:connection.id});if(error)throw error;connection=null;await refreshAll();}catch(e){say("pageError",err(e));}};
+$("endConnection").onclick=async()=>{if(!connection||!confirm("End this relationship connection now? This immediately stops sharing and disables the couple chat and calls."))return;try{await stopScreenShare(false);await endCall(false);const {error}=await supabase.rpc("relationship_revoke",{p_connection_id:connection.id});if(error)throw error;connection=null;await refreshAll();}catch(e){say("pageError",err(e));}};
 async function sendSignal(recipient,signal){const {error}=await supabase.from("relationship_call_signals").insert({connection_id:connection.id,sender_id:user.id,recipient_id:recipient,signal});if(error)throw error;}
 async function startCall(kind){if(!connection||!partnerId)return;try{say("callStatus","Requesting "+(kind==="video"?"camera and microphone":"microphone")+" permission…");localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind==="video"});$("localVideo").srcObject=localStream;pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));pc.ontrack=e=>{$("remoteVideo").srcObject=e.streams[0]};pc.onicecandidate=e=>{if(e.candidate)sendSignal(partnerId,{type:"candidate",candidate:e.candidate.toJSON()}).catch(error=>say("callStatus",err(error)));};pc.onconnectionstatechange=()=>say("callStatus","Call connection: "+pc.connectionState);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendSignal(partnerId,{type:"offer",description:offer,media:kind});$("hangup").disabled=false;say("callStatus","Calling your partner… waiting for them to answer.");await logEvent(kind==="video"?"video_call":"audio_call","call_started","Started an in-app "+kind+" call");startCallPolling();}catch(e){say("callStatus",err(e));await endCall(false);}}
 $("audioCall").onclick=()=>startCall("audio");$("videoCall").onclick=()=>startCall("video");
-async function pollSignals(){if(!connection)return;const {data,error}=await supabase.from("relationship_call_signals").select("id,sender_id,signal").eq("recipient_id",user.id).eq("connection_id",connection.id).order("created_at",{ascending:true}).limit(50);if(error)throw error;for(const row of data||[]){if(seenSignalIds.has(row.id))continue;seenSignalIds.add(row.id);const s=row.signal||{};if(s.type==="offer"){if(pc){await sendSignal(row.sender_id,{type:"busy"});continue;}const accepted=confirm("Your partner is calling. Answer the "+(s.media==="video"?"video":"audio")+" call?");if(!accepted){await sendSignal(row.sender_id,{type:"decline"});continue;}localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:s.media==="video"});$("localVideo").srcObject=localStream;pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));pc.ontrack=e=>$("remoteVideo").srcObject=e.streams[0];pc.onicecandidate=e=>{if(e.candidate)sendSignal(row.sender_id,{type:"candidate",candidate:e.candidate.toJSON()}).catch(()=>{});};await pc.setRemoteDescription(s.description);for(const candidate of pendingCandidates.splice(0)){try{await pc.addIceCandidate(candidate)}catch{}}const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendSignal(row.sender_id,{type:"answer",description:answer});$("hangup").disabled=false;say("callStatus","Connected call with your partner.");startCallPolling();}
+async function pollSignals(){if(!connection)return;const {data,error}=await supabase.from("relationship_call_signals").select("id,sender_id,signal").eq("recipient_id",user.id).eq("connection_id",connection.id).order("created_at",{ascending:true}).limit(50);if(error)throw error;for(const row of data||[]){if(seenSignalIds.has(row.id))continue;seenSignalIds.add(row.id);const s=row.signal||{};
+if(s.type==="screen_offer"){await receiveScreenOffer(row,s);}
+else if(s.type==="screen_answer"&&screenPc&&screenPc.signalingState==="have-local-offer"){await screenPc.setRemoteDescription(s.description);for(const candidate of screenCandidates.splice(0)){try{await screenPc.addIceCandidate(candidate)}catch{}}say("screenShareStatus","Your partner accepted. Your selected screen is now being shared.");}
+else if(s.type==="screen_candidate"&&s.candidate){if(screenPc&&screenPc.remoteDescription){try{await screenPc.addIceCandidate(s.candidate)}catch{}}else screenCandidates.push(s.candidate);}
+else if(s.type==="screen_stop"){await stopScreenShare(false);say("screenShareStatus","Your partner stopped sharing their screen.");}
+else if(s.type==="screen_decline"){await stopScreenShare(false);say("screenShareStatus",s.reason==="consent_not_enabled"?"Screen share could not start because mutual consent is not enabled.":"Your partner declined the screen share.");}
+else if(s.type==="offer"){if(pc){await sendSignal(row.sender_id,{type:"busy"});continue;}const accepted=confirm("Your partner is calling. Answer the "+(s.media==="video"?"video":"audio")+" call?");if(!accepted){await sendSignal(row.sender_id,{type:"decline"});continue;}localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:s.media==="video"});$("localVideo").srcObject=localStream;pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));pc.ontrack=e=>$("remoteVideo").srcObject=e.streams[0];pc.onicecandidate=e=>{if(e.candidate)sendSignal(row.sender_id,{type:"candidate",candidate:e.candidate.toJSON()}).catch(()=>{});};await pc.setRemoteDescription(s.description);for(const candidate of pendingCandidates.splice(0)){try{await pc.addIceCandidate(candidate)}catch{}}const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendSignal(row.sender_id,{type:"answer",description:answer});$("hangup").disabled=false;say("callStatus","Connected call with your partner.");startCallPolling();}
 else if(s.type==="answer"&&pc&&pc.signalingState==="have-local-offer"){await pc.setRemoteDescription(s.description);for(const candidate of pendingCandidates.splice(0)){try{await pc.addIceCandidate(candidate)}catch{}}say("callStatus","Partner answered. Connecting…");}
 else if(s.type==="candidate"&&s.candidate){if(pc&&pc.remoteDescription){try{await pc.addIceCandidate(s.candidate)}catch(e){console.warn(e)}}else{pendingCandidates.push(s.candidate)}}
 else if(s.type==="hangup"){say("callStatus","Your partner ended the call.");await endCall(false,false);}
 else if(["decline","busy"].includes(s.type)){say("callStatus",s.type==="busy"?"Partner is already on another call.":"Partner declined the call.");await endCall(false,false);}
 } }
+const screenIceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
+async function startScreenShare(kind){
+ if(!connection||!partnerId)return;
+ const field=kind==="whatsapp"?"share_whatsapp_screen":"share_browser_screen";
+ try{
+  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error("This browser/app does not support live screen capture. Open AnywherePC in Chrome or a supported desktop browser.");
+  const {data:mine,error:mineError}=await supabase.from("relationship_sharing_settings").select("share_whatsapp_screen,share_browser_screen,duration_until").eq("connection_id",connection.id).eq("user_id",user.id).maybeSingle();
+  if(mineError)throw mineError;
+  if(!mine?.[field]||(mine.duration_until&&new Date(mine.duration_until)<=new Date()))throw new Error("First enable and save your "+(kind==="whatsapp"?"WhatsApp":"browser")+" screen-sharing consent in Your sharing controls.");
+  const {data:partner,error:partnerError}=await supabase.from("relationship_sharing_settings").select("allow_partner_screen_share,duration_until").eq("connection_id",connection.id).eq("user_id",partnerId).maybeSingle();
+  if(partnerError)throw partnerError;
+  if(!partner?.allow_partner_screen_share||(partner.duration_until&&new Date(partner.duration_until)<=new Date()))throw new Error("Your partner has not enabled consent to receive a live screen share.");
+  if(screenPc)await stopScreenShare(false);
+  say("screenShareStatus","Choose the WhatsApp window or browser screen in the operating-system screen picker. Nothing is captured until you select it.");
+  screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:false});
+  $("localScreenVideo").srcObject=screenStream;screenKind=kind;
+  screenPc=new RTCPeerConnection({iceServers:screenIceServers});
+  screenStream.getTracks().forEach(track=>screenPc.addTrack(track,screenStream));
+  screenPc.onicecandidate=e=>{if(e.candidate)sendSignal(partnerId,{type:"screen_candidate",candidate:e.candidate.toJSON()}).catch(error=>say("screenShareStatus",err(error)));};
+  screenPc.onconnectionstatechange=()=>say("screenShareStatus","Live screen share: "+screenPc.connectionState+". Stop sharing at any time.");
+  const track=screenStream.getVideoTracks()[0];if(track)track.addEventListener("ended",()=>stopScreenShare(true));
+  const offer=await screenPc.createOffer();await screenPc.setLocalDescription(offer);
+  await sendSignal(partnerId,{type:"screen_offer",description:offer,media:kind});
+  $("stopScreenShare").disabled=false;
+  say("screenShareStatus","Screen sharing request sent. Your selected screen is visible only after your partner accepts.");
+  await logEvent(kind==="whatsapp"?"whatsapp_screen":"browser_screen","screen_share_requested","Requested a voluntary live "+kind+" screen share");
+ }catch(e){say("screenShareStatus",err(e));if(screenStream||screenPc)await stopScreenShare(false);}
+}
+async function receiveScreenOffer(row,signal){
+ if(screenPc){await sendSignal(row.sender_id,{type:"screen_decline",reason:"busy"});return;}
+ const {data:mine,error:mineError}=await supabase.from("relationship_sharing_settings").select("allow_partner_screen_share,duration_until").eq("connection_id",connection.id).eq("user_id",user.id).maybeSingle();
+ const {data:sender,error:senderError}=await supabase.from("relationship_sharing_settings").select("share_whatsapp_screen,share_browser_screen,duration_until").eq("connection_id",connection.id).eq("user_id",row.sender_id).maybeSingle();
+ if(mineError||senderError)throw mineError||senderError;
+ const categoryAllowed=signal.media==="whatsapp"?sender?.share_whatsapp_screen:signal.media==="browser"?sender?.share_browser_screen:false;
+ const activeUntil=x=>!x?.duration_until||new Date(x.duration_until)>new Date();
+ if(!mine?.allow_partner_screen_share||!activeUntil(mine)||!categoryAllowed||!activeUntil(sender)){
+  await sendSignal(row.sender_id,{type:"screen_decline",reason:"consent_not_enabled"});
+  say("screenShareStatus","Screen share declined automatically because the required mutual consent settings are not enabled.");return;
+ }
+ const accepted=confirm("Your partner requests to share their "+(signal.media==="whatsapp"?"WhatsApp":"browser")+" screen. You will see only the screen they select. Accept this live share?");
+ if(!accepted){await sendSignal(row.sender_id,{type:"screen_decline",reason:"declined"});say("screenShareStatus","You declined the screen-sharing request.");return;}
+ screenKind=signal.media;screenPc=new RTCPeerConnection({iceServers:screenIceServers});
+ screenPc.ontrack=e=>{$("partnerScreenVideo").srcObject=e.streams[0];say("screenShareStatus","Your partner is sharing their selected screen. You can stop viewing at any time.");};
+ screenPc.onicecandidate=e=>{if(e.candidate)sendSignal(row.sender_id,{type:"screen_candidate",candidate:e.candidate.toJSON()}).catch(error=>say("screenShareStatus",err(error)));};
+ await screenPc.setRemoteDescription(signal.description);
+ for(const candidate of screenCandidates.splice(0)){try{await screenPc.addIceCandidate(candidate)}catch{}}
+ const answer=await screenPc.createAnswer();await screenPc.setLocalDescription(answer);
+ await sendSignal(row.sender_id,{type:"screen_answer",description:answer});
+ await logEvent(signal.media==="whatsapp"?"whatsapp_screen":"browser_screen","screen_share_accepted","Accepted a voluntary live "+signal.media+" screen share");
+}
+async function stopScreenShare(notify=true){
+ if(notify&&connection&&partnerId&&screenPc){try{await sendSignal(partnerId,{type:"screen_stop"});}catch{}}
+ if(screenPc){screenPc.onicecandidate=null;screenPc.close();screenPc=null;}
+ if(screenStream){screenStream.getTracks().forEach(t=>t.stop());screenStream=null;}
+ screenCandidates=[];$("localScreenVideo").srcObject=null;$("partnerScreenVideo").srcObject=null;$("stopScreenShare").disabled=true;
+ say("screenShareStatus","Screen sharing is off.");
+ if(connection&&screenKind)await logEvent(screenKind==="whatsapp"?"whatsapp_screen":"browser_screen","screen_share_ended","Ended the voluntary screen share");
+ screenKind=null;
+}
+$("shareWhatsAppScreen").onclick=()=>startScreenShare("whatsapp");
+$("shareBrowserScreen").onclick=()=>startScreenShare("browser");
+$("stopScreenShare").onclick=()=>stopScreenShare(true);
+document.querySelectorAll("[data-love-message]").forEach(button=>button.addEventListener("click",()=>{if(!connection){say("chatStatus","Connect with your partner first.");return;}$("chatInput").value=button.dataset.loveMessage;$("sendChat").click();}));
 function startCallPolling(){if(callPoll)clearInterval(callPoll);callPoll=setInterval(()=>pollSignals().catch(e=>say("callStatus",err(e))),1800);}
 async function endCall(log=true,notify=true){if(notify&&connection&&partnerId&&pc){try{await sendSignal(partnerId,{type:"hangup"});}catch{}}if(pc){pc.onicecandidate=null;pc.close();pc=null;}pendingCandidates=[];if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}$("localVideo").srcObject=null;$("remoteVideo").srcObject=null;$("hangup").disabled=true;say("callStatus","Call ended.");if(log&&connection)await logEvent("audio_call","call_ended","Ended an in-app call");}
 $("hangup").onclick=()=>endCall();
-$("logout").onclick=async()=>{await endCall(false);clearInterval(heartbeatTimer);if(presenceChannel)supabase.removeChannel(presenceChannel);if(chatChannel)supabase.removeChannel(chatChannel);await supabase.auth.signOut();location.href="./index.html";};
+$("logout").onclick=async()=>{await stopScreenShare(false);await endCall(false);clearInterval(heartbeatTimer);if(presenceChannel)supabase.removeChannel(presenceChannel);if(chatChannel)supabase.removeChannel(chatChannel);await supabase.auth.signOut();location.href="./index.html";};
 (async()=>{try{if(!url||!key)throw new Error("Supabase configuration is missing.");await requireUser();await refreshAll();setInterval(()=>{if(connection){refreshPresence().catch(()=>{});loadActivity().catch(()=>{});}},15000);}catch(e){say("pageError",err(e));}})();
