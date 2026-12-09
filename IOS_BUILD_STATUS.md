@@ -27,3 +27,8 @@ Face ID / Touch ID app locking is now implemented through a Capacitor 7-compatib
 - Unsigned physical-iPhone build: automated.
 - Signed IPA / TestFlight / App Store: not available until Apple signing is configured.
 - Native iOS biometric app lock: implemented; Face ID / Touch ID with passcode fallback; physical-device test pending.\n- Native iOS screen capture / remote stream: not implemented.\n- Native iOS telemetry / persistent background monitoring: not implemented.\n- Native iOS feature parity: partial; platform-specific work and physical-device tests remain.
+
+
+## Combined delivery package
+
+The workflow now publishes `AnywherePC-iOS-Combined-Delivery.zip`, containing both the simulator build and the unsigned physical-device build, a README explaining their use and limitations, and SHA-256 checksums. The two app bundles remain separate build targets; combining them in one ZIP does not sign or convert either into an IPA.
