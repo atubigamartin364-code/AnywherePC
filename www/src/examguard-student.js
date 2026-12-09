@@ -25,7 +25,7 @@ export function initExamGuardStudent(client){
  <div id="egExam" class="eg-card" hidden><div class="eg-grid"><div><h3 id="egExamTitle">Assessment</h3><div id="egExamStudent" class="eg-meta"></div></div><div style="text-align:right"><b id="egTimer">—</b><div class="eg-meta">Time remaining</div></div></div><div id="egLocalAlert" class="eg-alert" hidden role="alert"><b>ExamGuard alert</b><p id="egAlertText" style="color:#fff0d5">A detectable assessment event has been recorded. Continue the assessment normally.</p><button id="egDismissAlert" type="button">Acknowledge & dismiss</button></div><div id="egQuestions"></div><button id="egSaveAll" class="secondary">Save all answers</button><button id="egSubmit">Submit assessment</button><div id="egExamStatus" class="eg-status"></div></div>`;
  (document.getElementById("dashboard")||document.querySelector("main")).append(root);
  const $=id=>root.querySelector("#"+id),set=(id,v)=>{if($(id))$(id).textContent=v||"";};
- let user=null,session=null,participant=null,questions=[],answers=new Map(),eventCount=0,tracking=false,submitted=false,alarmShown=false,audioContext=null,alarmOscillator=null,timer=null;
+ let user=null,session=null,participant=null,questions=[],answers=new Map(),eventCount=0,alertCount=0,tracking=false,submitted=false,alarmShown=false,audioContext=null,alarmOscillator=null,timer=null;
  const getUser=async()=>{const {data:{user},error}=await client.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in to continue.");return user;};
  const anyDetectionEnabled=()=>!!(session?.copy_paste_detection_enabled||session?.app_switch_detection_enabled);
  const record=async(type,evidence={})=>{
@@ -36,16 +36,16 @@ export function initExamGuardStudent(client){
   try{
    const {error}=await client.rpc("examguard_record_event",{p_session_id:session.id,p_event_type:type,p_event_result:"observed",p_source_app:null,p_source_url:null,p_content_type:type==="paste_event"?"text/plain":null,p_evidence:evidence});
    if(error)throw error;
-   eventCount++;set("egExamStatus",eventCount+" ExamGuard event(s) recorded for this session. Evidence is timestamped and linked to your account.");
+   eventCount++;if(["paste_event","visibility_hidden","fullscreen_exit"].includes(type))alertCount++;set("egExamStatus",eventCount+" ExamGuard event(s) recorded for this session. Evidence is timestamped and linked to your account.");
    maybeAlert();
   }catch(e){console.warn("ExamGuard event could not be recorded",e?.message||e);}
  };
  function maybeAlert(){
   if(alarmShown||!session||(session.detector_alarm_enabled!==true&&session.alarm_enabled!==true))return;
   const threshold=Math.max(1,Number(session.alert_threshold)||3);
-  if(eventCount<threshold)return;
+  if(alertCount<threshold)return;
   alarmShown=true;$("egLocalAlert").hidden=false;
-  set("egAlertText",eventCount+" detectable assessment events have been recorded. This is an automated notice, not a finding of misconduct. Continue normally or ask the invigilator if you believe it is incorrect.");
+  set("egAlertText",alertCount+" alert-triggering indicators have been recorded. Copy/cut actions are logged separately and do not trigger this alert. This is not a finding of misconduct. Continue normally or ask the invigilator if you believe it is incorrect.");
   if($("egAllowSound").checked&&session.alarm_sound_enabled&&audioContext?.state==="running"){
    try{
     const osc=audioContext.createOscillator(),gain=audioContext.createGain(),now=audioContext.currentTime;
@@ -77,7 +77,7 @@ export function initExamGuardStudent(client){
     client.from("examguard_events").select("id,event_type,occurred_at").eq("session_id",session.id).eq("student_id",user.id)
    ]);
    if(q.error)throw q.error;if(a.error)throw a.error;if(e.error)throw e.error;
-   questions=q.data||[];answers=new Map((a.data||[]).map(x=>[x.question_id,x]));submitted=(a.data||[]).some(x=>x.answer_status==="submitted");eventCount=(e.data||[]).length;
+   questions=q.data||[];answers=new Map((a.data||[]).map(x=>[x.question_id,x]));submitted=(a.data||[]).some(x=>x.answer_status==="submitted");eventCount=(e.data||[]).length;alertCount=(e.data||[]).filter(x=>["paste_event","visibility_hidden","fullscreen_exit"].includes(x.event_type)).length;
    set("egTitle",session.title);set("egInfo",(session.course_code||"Assessment")+" · "+new Date(session.starts_at).toLocaleString()+" to "+new Date(session.ends_at).toLocaleString());
    set("egInstructions",session.instructions||"Follow your lecturer's instructions. Your answers are saved only within this assessment.");
    $("egJoinCard").hidden=true;$("egBrief").hidden=false;
