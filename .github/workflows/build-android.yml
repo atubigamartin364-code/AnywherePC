@@ -1,6 +1,6 @@
 name: Build AnywherePC Android APK
 
-# Rebuild the beta release after correcting repository contents write permission.
+# Build and validate AnywherePC Android plus ExamGuard web, database and monitoring modules.
 on:
   workflow_dispatch:
   push:
