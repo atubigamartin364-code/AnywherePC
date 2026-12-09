@@ -5,12 +5,17 @@ EduVault is the shared education module inside AnywherePC. It is delivered by th
 ## Current implementation
 
 - Authenticated archive search for approved resources.
+- Authenticated live past-paper discovery through the `edu-paper-search` Edge Function and Firecrawl Search API. Results are source-linked discovery leads, never automatically labelled authentic or redistributed.
 - Metadata for institution, country, institution type, programme/class, level, course/subject, academic year, semester, examination type, and resource category.
 - Authenticated submissions of permitted PDFs, Word documents, PowerPoint files, JPGs, PNGs, or HTTPS source links (30 MB maximum for uploads).
 - New submissions are private and start with status `pending`. They do not appear in the shared archive until an authorised reviewer approves them.
 - Private Supabase Storage bucket `edu-vault`; resource files are not anonymously accessible.
 - Authenticated Edge Function `edu-ai-tutor` supports Google Gemini (preferred when configured) and the OpenAI Responses API. It checks the caller's Supabase user session and never exposes provider API keys to the browser.
 - AI tutor instructions explicitly distinguish generated practice from genuine historical examination papers.
+
+## Required live past-paper search secret
+
+The `edu-paper-search` Edge Function is deployed with JWT verification enabled. To activate live web discovery, add `FIRECRAWL_API_KEY` under Supabase Project Settings / Edge Functions / Secrets. Keep this key server-side; never add it to Vite variables, GitHub source, Android assets, or browser code. The finder returns at most eight HTTPS source links and marks every result unverified. Firecrawl search is usage-metered; review the provider's current plan and credit limits before enabling it for all students. If the secret is absent or quota is exhausted, the local approved archive and official library links continue to work.
 
 ## Required AI secret
 
@@ -38,5 +43,5 @@ To reject a submission, set `status = 'rejected'`. Do not give ordinary student 
 
 - The database schema, RLS policies, private bucket, and AI Edge Function are provisioned in the AnywherePC Supabase project.
 - The archive starts empty. Public search engines and student submissions do not automatically grant rights to republish documents; seed the archive only with authorised/publicly shareable sources.
-- The first release supports metadata search, private file upload/download, and text-based AI tutoring. Automated web crawling, OCR of uploaded scans, AI marking of complete PDF papers, institution partnerships, moderation dashboard, quotas, and billing are future phases.
+- The current release supports metadata search, private file upload/download, source-linked live web discovery, and text-based AI tutoring. Automated institutional repository crawling, OCR of uploaded scans, AI marking of complete PDF papers, institution partnerships, moderation dashboard, quotas, and billing are future phases.
 - Do not label AI-generated practice material as a real past examination paper.
