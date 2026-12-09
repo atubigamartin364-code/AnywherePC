@@ -36,7 +36,7 @@ for insert to authenticated
 with check(student_id=auth.uid() and exists(
   select 1 from public.examguard_participants p
   join public.examguard_sessions s on s.id=p.session_id
-  where p.session_id=session_id and p.student_id=auth.uid() and s.status='active'
+  where p.session_id=examguard_answers.session_id and p.student_id=auth.uid() and s.status='active'
 ));
 
 drop policy if exists examguard_answers_update on public.examguard_answers;
@@ -88,7 +88,6 @@ create trigger examguard_guard_answer_write before insert or update on public.ex
 for each row execute function public.examguard_guard_answer_write();
 
 grant select,insert,update on public.examguard_answers to authenticated;
-grant usage,select on sequence public.examguard_answers_id_seq to authenticated;
 
 do $examguard_pub$
 begin
