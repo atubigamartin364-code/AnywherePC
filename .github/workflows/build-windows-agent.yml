@@ -111,7 +111,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $Exe = "package/AnywherePC/AnywherePC-Agent.exe"
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_B64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERT_PASSWORD)) {
-            Write-Warning "No trusted Authenticode certificate is configured. This beta remains unsigned and Windows SmartScreen may show Unknown Publisher. A public-trust code-signing certificate and reputation are required to remove that warning."
+            Write-Warning "No trusted Authenticode certificate is configured. This beta remains unsigned and Windows SmartScreen may show Unknown Publisher. A publicly trusted code-signing certificate displays a verified publisher, but SmartScreen can still warn until reputation accumulates. Microsoft Store MSIX distribution is the most reliable way to avoid SmartScreen download warnings."
           } else {
             $Pfx = Join-Path $env:RUNNER_TEMP "anywherepc-code-signing.pfx"
             [IO.File]::WriteAllBytes($Pfx,[Convert]::FromBase64String($env:WINDOWS_SIGNING_CERT_B64))
