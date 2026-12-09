@@ -16,7 +16,7 @@ async function init(){
  .on("postgres_changes",{event:"*",schema:"public",table:"examguard_participants",filter:"session_id=eq."+sessionId},refresh)
  .on("postgres_changes",{event:"*",schema:"public",table:"examguard_answers",filter:"session_id=eq."+sessionId},refresh)
  .subscribe();
- setInterval(refresh,8000);
+ setInterval(()=>{if(!document.hidden)refresh()},30000);
 }
 async function refresh(){
  const [pr,ar]=await Promise.all([
