@@ -28,6 +28,7 @@ export function initRemoteStreaming(client) {
 
   const $ = id => panel.querySelector("#" + id);
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+  const isNativeIOS = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
   $("apcAndroidCapture").hidden = !isNativeAndroid;
   $("apcAndroidStop").hidden = !isNativeAndroid;
   let pc = null;
@@ -283,6 +284,9 @@ export function initRemoteStreaming(client) {
         const ua = navigator.userAgent || "";
         const androidBrowser = /Android/i.test(ua) && !isNativeAndroid;
         const iosBrowser = /iPhone|iPad|iPod/i.test(ua) && !isNativeAndroid;
+        if (isNativeIOS) {
+          throw new Error("iPhone screen broadcasting is not enabled yet. This build supports the AnywherePC dashboard and approved sessions, but native ReplayKit broadcasting and its WebRTC broadcast extension are still under development. No screen is being captured.");
+        }
         if (androidBrowser) {
           throw new Error("You are using AnywherePC in a mobile browser. Android browser tabs cannot share the device screen here. Open the installed AnywherePC Android app, sign in, approve the active session, then use 'Start Android capture' and approve the Android screen-recording prompt.");
         }
