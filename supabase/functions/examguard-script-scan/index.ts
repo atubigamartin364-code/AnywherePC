@@ -33,6 +33,7 @@ Deno.serve(async (req: Request) => {
     const matrixNumber = String(body.matrix_number || "").trim().toUpperCase();
     const mimeType = String(body.mime_type || "").toLowerCase();
     const imageBase64 = String(body.image_base64 || "").replace(/^data:[^,]+,/, "");
+    const compareMarkingScheme = body.compare_marking_scheme !== false;
     if (!sessionId || !matrixNumber || !imageBase64) return reply({ error: "Choose an ended assessment, enter the student's matrix number and attach a scanned script." }, 400);
     if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mimeType)) return reply({ error: "Use a JPEG, PNG, WebP image or PDF scan." }, 415);
     if (imageBase64.length > 11_000_000) return reply({ error: "The scan is too large. Use a file under 8 MB." }, 413);
@@ -81,19 +82,19 @@ Deno.serve(async (req: Request) => {
         question: q.question_text,
         options: q.choices || [],
         maximum_marks: q.max_marks,
-        accepted_objective_answers: key.accepted_answers || [],
-        theory_marking_scheme: key.marking_scheme || "",
+        accepted_objective_answers: compareMarkingScheme ? (key.accepted_answers || []) : [],
+        theory_marking_scheme: compareMarkingScheme ? (key.marking_scheme || "") : "",
       };
     });
     const prompt = [
       "You are a careful post-examination script transcription and marking assistant working for the authenticated lecturer.",
       "Read the attached photographed/scanned student answer script. Match answers to the supplied assessment questions.",
-      "Mark objective questions against accepted_objective_answers. Mark theory/essay answers only against theory_marking_scheme. If a theory rubric is empty, do not invent one: set needs_lecturer_review=true and suggest no score.",
+      "Comparison mode is " + (compareMarkingScheme ? "ON. Mark objective questions against accepted_objective_answers and theory/essay answers only against theory_marking_scheme. If a theory rubric is empty, do not invent one: set needs_lecturer_review=true and suggest no score." : "OFF. Only transcribe and extract the student answers; do not compare, score or assign marks. Set suggested_marks=null and needs_lecturer_review=true for every question."),
       "Do not infer unreadable handwriting or missing text. Quote short evidence from the visible script for every suggested score. State OCR uncertainty, ambiguous question numbers, missing pages and unreadable areas.",
       "Return JSON only with keys: student_name_on_script, matrix_number_detected, transcription, question_results, total_suggested_marks, total_possible_marks, overall_confidence, review_flags.",
       "question_results must be an array of objects with question_number, detected_answer, suggested_marks, maximum_marks, marking_rationale, evidence_excerpt, confidence, needs_lecturer_review.",
       "This is a recommendation only. Never claim misconduct from handwriting or answer similarity. Never publish marks or update records.",
-      "Assessment: " + JSON.stringify({ title: session.title, course_code: session.course_code, student: { full_name: student.full_name, matrix_number: student.matrix_number }, questions: assessment }),
+      "Assessment: " + JSON.stringify({ title: session.title, course_code: session.course_code, student: { full_name: student.full_name, matrix_number: student.matrix_number }, questions: assessment, compare_marking_scheme: compareMarkingScheme }),
     ].join("\n\n");
 
     const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
@@ -127,7 +128,8 @@ Deno.serve(async (req: Request) => {
       report,
       student: { full_name: student.full_name, matrix_number: student.matrix_number },
       assessment: { title: session.title, course_code: session.course_code },
-      notice: "AI-assisted transcription and suggested marking only. Lecturer must verify the scan and approve every mark. The uploaded file is processed for this request and is not stored by this function.",
+      compare_marking_scheme: compareMarkingScheme,
+      notice: (compareMarkingScheme ? "AI-assisted transcription and suggested marking only. Lecturer must verify the scan and approve every mark." : "Transcription-only mode. No answers were compared and no marks were suggested.") + " The uploaded file is processed for this request and is not stored by this function.",
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") return reply({ error: "Script scanning took too long. Try a smaller or clearer scan.", code: "SCRIPT_SCAN_TIMEOUT" }, 504);
