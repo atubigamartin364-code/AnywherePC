@@ -4,6 +4,9 @@ begin;
 alter table public.examguard_questions add column if not exists marking_scheme text;
 alter table public.lecturer_question_bank add column if not exists marking_scheme text;
 
+create index if not exists examguard_events_session_student_time_idx on public.examguard_events(session_id,student_id,occurred_at desc);
+create index if not exists examguard_events_session_time_idx on public.examguard_events(session_id,occurred_at desc);
+
 -- Hide all answer keys and marking schemes from direct student REST queries.
 revoke select on table public.examguard_questions from anon, authenticated;
 revoke select (accepted_answers, marking_scheme) on public.examguard_questions from anon, authenticated;
