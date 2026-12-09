@@ -100,7 +100,7 @@ jobs:
             exit 1
           fi
           case "$PROFILE_APP_ID" in
-            "$IOS_TEAM_ID.com.dwsetechnologies.anywherepc"|"$IOS_TEAM_ID.*") ;;
+            "$IOS_TEAM_ID.com.dwsetechnologies.anywherepc"|$IOS_TEAM_ID.*) ;;
             *) echo "::error::Provisioning profile does not authorize com.dwsetechnologies.anywherepc."; exit 1 ;;
           esac
 
