@@ -7,10 +7,10 @@ AnywherePC provides a Windows monitoring agent for Windows 10/11. It sends devic
 Download the `AnywherePC-Windows-x64.zip` asset from the [Windows beta release](https://github.com/atubigamartin364-code/AnywherePC/releases/tag/windows-beta), extract it, then run `Install-AnywherePC.ps1` from PowerShell. The installer copies the standalone executable to `%LOCALAPPDATA%\Programs\AnywherePC`, creates a Start Menu shortcut, registers a per-user sign-in task, and starts the agent. No Python installation is required for this packaged build.
 
 On first launch, enter:
-- Supabase project URL
-- Supabase publishable/anon key (never a service-role key)
 - Registered Windows device UUID from the AnywherePC dashboard
 - Device token generated for that Windows device
+
+The official CI package already contains the DWSE Supabase project URL and public publishable/anon key. Users do not need to configure an organization, create a Supabase project, or paste cloud settings. The per-device token is still required and is issued from the authenticated AnywherePC dashboard; this preserves account ownership and device-level authorization.
 
 The device token is entered through hidden input and stored in Windows Credential Manager. The non-secret project URL, public key and device UUID are stored under `%LOCALAPPDATA%\AnywherePC`. Never enter your Supabase service-role key or your account password.
 
@@ -52,4 +52,4 @@ Screen sharing is a separate experimental sender, not included in the packaged a
 
 ## Beta status
 
-The package is unsigned and may trigger a Windows SmartScreen warning. It is not an MSI installer, not a graphical desktop app, and has not yet passed physical acceptance testing on your PC. Verify sign-in, telemetry, restart/startup, command approval and uninstall behavior before relying on it.
+The package may still trigger a Windows SmartScreen “Unknown Publisher” warning until DWSE configures a publicly trusted Authenticode code-signing certificate in GitHub Actions secrets `ANYWHEREPC_WINDOWS_SIGNING_CERT_B64` and `ANYWHEREPC_WINDOWS_SIGNING_CERT_PASSWORD`. A self-signed certificate does not establish public publisher trust or SmartScreen reputation. The workflow will sign and verify the executable when a trusted certificate is supplied; without one it deliberately produces an unsigned beta rather than pretending to be signed. The package is not an MSI installer or a graphical desktop client, and has not yet passed physical acceptance testing on your PC. Verify sign-in, telemetry, restart/startup, command approval and uninstall behavior before relying on it.
