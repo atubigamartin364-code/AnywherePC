@@ -146,15 +146,14 @@ Deno.serve(async (req: Request) => {
     let payload: any = {};
     let fallbackUsed = false;
     const lastQuestion = clean.filter((m: any) => m.role === "user").slice(-1)[0]?.content || "";
-    const research = body.mode === "it_support" ? { sources: [], providers: [] } : await retrieveResearch(lastQuestion);
-    const researchContext = body.mode === "it_support" ? "" : research.sources.length
-      ? "\n\nRESEARCH RECORDS RETRIEVED FOR THIS QUESTION (metadata/abstracts, not full-paper verification):\n" +
-        research.sources.map((s, i) => (i + 1) + ". " + s.title + (s.year ? " (" + s.year + ")" : "") + " — " + s.provider + "\nURL: " + s.url + (s.abstract ? "\nAbstract/excerpt: " + s.abstract : "\nNo abstract was supplied by the index.")).join("\n\n") +
-        "\nUse records only where relevant. Do not claim to have read a full paper unless full text was retrieved. Cite only exact source URLs. Explain uncertainty and distinguish metadata from evidence."
-      : "\n\nNo academic research records were returned. Do not invent citations or claim external verification. Answer from established knowledge and note that external sources could not be retrieved.";
-    const geminiContents = clean.map((m: any, index: number) => ({
+    const researchPromise = body.mode === "it_support"
+      ? Promise.resolve({ sources: [] as ResearchSource[], providers: [] as string[] })
+      : retrieveResearch(lastQuestion);
+    // Start research concurrently with Gemini instead of making the learner wait for
+    // three external index providers before the AI model even begins generating.
+    const geminiContents = clean.map((m: any) => ({
       role: m.role,
-      parts: [{ text: m.content + (index === clean.length - 1 ? researchContext : "") }],
+      parts: [{ text: m.content }],
     }));
 
     for (let modelIndex = 0; modelIndex < models.length; modelIndex++) {
@@ -228,6 +227,7 @@ Deno.serve(async (req: Request) => {
       }, 503);
     }
 
+    const research = await researchPromise;
     const sources: ResearchSource[] = research.sources;
     const answer = provider === "Google Gemini"
       ? (Array.isArray(payload?.candidates?.[0]?.content?.parts)
