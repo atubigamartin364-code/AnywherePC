@@ -61,6 +61,9 @@ begin
         raise exception 'Students cannot assign marks or lecturer feedback.';
       end if;
     else
+      if new.session_id is distinct from old.session_id or new.question_id is distinct from old.question_id or new.student_id is distinct from old.student_id then
+        raise exception 'Answer ownership and question association cannot be changed.';
+      end if;
       if new.marks_awarded is distinct from old.marks_awarded
         or new.feedback is distinct from old.feedback
         or new.marked_by is distinct from old.marked_by
