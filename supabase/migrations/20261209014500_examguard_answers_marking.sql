@@ -56,6 +56,7 @@ begin
   monitor_ok := private.examguard_is_monitor(new.session_id);
   if not monitor_ok then
     if auth.uid() is null or new.student_id<>auth.uid() then raise exception 'You may only submit your own answer.'; end if;
+    if not exists(select 1 from public.examguard_sessions es where es.id=new.session_id and es.status='active') then raise exception 'This examination is no longer accepting answer changes.'; end if;
     if tg_op='INSERT' then
       if new.marks_awarded is not null or new.feedback is not null or new.marked_by is not null or new.marked_at is not null then
         raise exception 'Students cannot assign marks or lecturer feedback.';
