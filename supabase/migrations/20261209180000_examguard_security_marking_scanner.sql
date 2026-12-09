@@ -121,7 +121,7 @@ as $function$
 declare event_id bigint; recent_count integer;
 begin
   if auth.uid() is null then raise exception 'Authentication required.'; end if;
-  if coalesce(p_event_type,'') not in ('paste_event','copy_event','cut_event','visibility_hidden','visibility_returned','fullscreen_exit') then
+  if coalesce(p_event_type,'') not in ('paste_event','copy_event','cut_event','visibility_hidden','visibility_returned','assessment_view_hidden','assessment_view_returned','fullscreen_exit') then
     raise exception 'Unsupported ExamGuard event type.';
   end if;
   if octet_length(coalesce(p_evidence,'{}'::jsonb)::text) > 2048 then
