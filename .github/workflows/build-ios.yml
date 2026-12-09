@@ -1,0 +1,85 @@
+name: Build AnywherePC iOS foundation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - anywherepc-integrated-upgrade
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - "vite.config.js"
+      - "www/**"
+      - ".github/workflows/build-ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anywherepc-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Xcode
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available >/dev/null
+
+      - name: Install web and iOS dependencies
+        run: |
+          npm install
+          npm install @capacitor/ios@^7.4.3
+
+      - name: Validate JavaScript
+        run: find www/src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Build AnywherePC web application
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Generate native iOS project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+          test -d ios/App/App.xcodeproj
+          test -f ios/App/Podfile
+
+      - name: Build unsigned iOS Simulator app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/AnywherePC-iOS" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          APP="$RUNNER_TEMP/AnywherePC-iOS/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" AnywherePC-iOS-Simulator.zip
+
+      - name: Upload iOS Simulator build
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnywherePC-iOS-Simulator-${{ github.sha }}
+          path: AnywherePC-iOS-Simulator.zip
+          if-no-files-found: error
+          retention-days: 14
