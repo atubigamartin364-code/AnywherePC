@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   preflight:
@@ -159,6 +159,24 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run desktop:build
+      - name: Publish Windows installers to public beta release
+        if: matrix.target == 'windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $Bundle = "src-tauri/target/release/bundle"
+          $Exe = Get-ChildItem -Path $Bundle -Recurse -File -Filter "*.exe" | Select-Object -First 1
+          $Msi = Get-ChildItem -Path $Bundle -Recurse -File -Filter "*.msi" | Select-Object -First 1
+          if (-not $Exe) { throw "Windows setup EXE was not produced." }
+          New-Item -ItemType Directory -Force -Path "public-release" | Out-Null
+          Copy-Item $Exe.FullName "public-release/AnywherePC-Setup.exe" -Force
+          if ($Msi) { Copy-Item $Msi.FullName "public-release/AnywherePC-Installer.msi" -Force }
+          gh release view desktop-beta --repo ${{ github.repository }} *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create desktop-beta --repo ${{ github.repository }} --title "AnywherePC Windows Desktop Beta" --notes "Windows desktop beta installer. The installer bundles the AnywherePC Windows monitoring agent. Beta software; physical acceptance testing is still required."
+          }
+          gh release upload desktop-beta public-release/* --repo ${{ github.repository }} --clobber
       - name: Upload desktop installers
         uses: actions/upload-artifact@v4
         with:
