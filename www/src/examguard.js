@@ -25,13 +25,14 @@ async function loadSessions(){
 }
 function parseQuestions(v){return v.split(/^\s*---\s*$/m).map(x=>x.trim()).filter(Boolean);}
 async function createSession(){
- const title=$("title").value.trim(),course=$("course").value.trim(),institution=$("institution").value.trim(),parts=parseQuestions($("questions").value);
+ const title=$("title").value.trim(),course=$("course").value.trim(),institution=$("institution").value.trim(),parts=parseQuestions($("questions").value),questionMarks=Number($("questionMarks").value);
  if(!title||!parts.length){say("createStatus","Enter an examination title and at least one question.","error");return;}
+ if(!Number.isFinite(questionMarks)||questionMarks<0||questionMarks>100000){say("createStatus","Enter a valid maximum mark for each question.","error");return;}
  $("createSession").disabled=true;
  try{
   const payload={lecturer_id:user.id,title,course_code:course||null,institution:institution||null,question_text:parts.join("\n\n"),starts_at:now(),ends_at:$("endTime").value?new Date($("endTime").value).toISOString():null,status:"draft",alarm_enabled:$("alarm").checked,alarm_sound_enabled:$("sound").checked,alarm_vibration_enabled:$("vibration").checked,location_enabled:$("location").checked};
   const {data:s,error}=await db.from("examguard_sessions").insert(payload).select("*").single();if(error)throw error;
-  const qs=parts.map((question,i)=>({session_id:s.id,question_number:i+1,question_text:question,max_marks:10}));
+  const qs=parts.map((question,i)=>({session_id:s.id,question_number:i+1,question_text:question,max_marks:questionMarks}));
   const {error:qerr}=await db.from("examguard_questions").insert(qs);if(qerr)throw qerr;
   say("createStatus","Examination created. Session code: "+s.session_code+". Import the official class roster, then activate the session.","success");
   await loadSessions();$("sessionSelect").value=s.id;await selectSession();
