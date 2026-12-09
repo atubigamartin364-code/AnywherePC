@@ -136,7 +136,8 @@ Deno.serve(async (req: Request) => {
           const theory = ["short_answer", "essay"].includes(String(question?.question_type));
           const hasRubric = !!String(question?.theory_marking_scheme || "").trim();
           const hasObjectiveKey = Array.isArray(question?.accepted_objective_answers) && question.accepted_objective_answers.length > 0;
-          const mark = Number(result.suggested_marks);
+          const rawMark = result.suggested_marks;
+          const mark = rawMark === null || rawMark === undefined || rawMark === "" ? Number.NaN : Number(rawMark);
           let reason = "";
           if (!compareMarkingScheme) reason = "Comparison was disabled; no mark can be assigned.";
           else if (!question) reason = "Question number could not be matched to the lecturer's assessment.";
