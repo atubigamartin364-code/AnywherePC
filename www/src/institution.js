@@ -15,7 +15,7 @@ const bucket=()=>client.storage.from(bucketName);
 function csvCell(v){const s=String(v??"");return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function logAction(action,entityType,entityId,details={}){return client.from("institution_audit_log").insert({organization_id:org.id,actor_id:user.id,action,entity_type:entityType,entity_id:entityId||null,details});}
-function setTab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","add","documents","backups","audit"].forEach(n=>$("tab-"+n).classList.toggle("hidden",n!==name));if(name==="documents")loadDocuments();if(name==="backups")loadBackups();if(name==="audit")loadAudit();}
+function setTab(name){document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["students","add","attendance","results","documents","backups","audit"].forEach(n=>$("tab-"+n).classList.toggle("hidden",n!==name));if(name==="documents")loadDocuments();if(name==="backups")loadBackups();if(name==="audit")loadAudit();if(name==="results")loadResults();if(name==="attendance")populateAttendanceStudents();}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 
 async function loadOrganizations(){
@@ -63,11 +63,12 @@ function renderStudents(){
  $("archivedStudents").textContent=students.filter(s=>!!s.archived_at).length;
  const rows=visibleStudents();
  if(!rows.length){$("studentTable").innerHTML='<div class="empty">No student records match this view.</div>';return;}
- $("studentTable").innerHTML='<div class="tablewrap"><table><thead><tr><th>Student number</th><th>Full name</th><th>Programme / class</th><th>Status</th><th>Contact</th><th>Actions</th></tr></thead><tbody>'+rows.map(s=>'<tr><td><b>'+esc(s.student_number)+'</b></td><td>'+esc(s.full_name)+'<div class="muted">'+esc(s.academic_year||"")+'</div></td><td>'+esc(s.programme||"—")+'<div class="muted">'+esc([s.department,s.level,s.class_group].filter(Boolean).join(" · "))+'</div></td><td><span class="pill">'+esc(s.archived_at?"Archived":s.status)+'</span></td><td>'+esc(s.email||s.phone||"—")+'</td><td><div class="actions"><button class="secondary" data-edit="'+s.id+'">Edit</button><button class="secondary" data-files="'+s.id+'">Files</button>'+(s.archived_at?'<button data-restore="'+s.id+'">Restore</button>':'<button class="danger" data-archive="'+s.id+'">Archive</button>')+'</div></td></tr>').join("")+'</tbody></table></div>';
+ $("studentTable").innerHTML='<div class="tablewrap"><table><thead><tr><th>Student number</th><th>Full name</th><th>Programme / class</th><th>Status</th><th>Contact</th><th>Actions</th></tr></thead><tbody>'+rows.map(s=>'<tr><td><b>'+esc(s.student_number)+'</b></td><td>'+esc(s.full_name)+'<div class="muted">'+esc(s.academic_year||"")+'</div></td><td>'+esc(s.programme||"—")+'<div class="muted">'+esc([s.department,s.level,s.class_group].filter(Boolean).join(" · "))+'</div></td><td><span class="pill">'+esc(s.archived_at?"Archived":s.status)+'</span></td><td>'+esc(s.email||s.phone||"—")+'</td><td><div class="actions"><button class="secondary" data-edit="'+s.id+'">Edit</button><button class="secondary" data-files="'+s.id+'">Files</button>'+(s.archived_at?'<button data-restore="'+s.id+'">Restore</button><button class="danger" data-purge="'+s.id+'">Permanently delete</button>':'<button class="danger" data-archive="'+s.id+'">Archive</button>')+'</div></td></tr>').join("")+'</tbody></table></div>';
  $("studentTable").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editStudent(b.dataset.edit));
  $("studentTable").querySelectorAll("[data-files]").forEach(b=>b.onclick=()=>{selectStudent(b.dataset.files);setTab("documents")});
  $("studentTable").querySelectorAll("[data-archive]").forEach(b=>b.onclick=()=>archiveStudent(b.dataset.archive));
  $("studentTable").querySelectorAll("[data-restore]").forEach(b=>b.onclick=()=>restoreStudent(b.dataset.restore));
+ $("studentTable").querySelectorAll("[data-purge]").forEach(b=>b.onclick=()=>purgeStudent(b.dataset.purge));
 }
 async function loadStudents(){
  if(!org)return;
@@ -111,6 +112,16 @@ async function archiveStudent(id){
  const s=students.find(x=>x.id===id);if(!s||!confirm("Archive "+s.full_name+"? The record and its documents remain available to authorized staff and can be restored."))return;
  const {error}=await client.from("institution_students").update({archived_at:new Date().toISOString()}).eq("id",id).eq("organization_id",org.id);if(error)throw error;
  await logAction("student_archived","student",id,{student_number:s.student_number});await loadStudents();
+}
+async function purgeStudent(id){
+ const s=students.find(x=>x.id===id);if(!s||!s.archived_at)return;
+ if(!confirm("Permanently delete "+s.full_name+" and all linked document records? This cannot be undone. First download an institution backup if you may need this record later."))return;
+ const {data:files,error:lookupError}=await client.from("institution_student_documents").select("id,storage_path").eq("organization_id",org.id).eq("student_id",id);
+ if(lookupError)throw lookupError;
+ if(files?.length){const {error}=await bucket().remove(files.map(f=>f.storage_path));if(error)throw error;}
+ await logAction("student_permanently_deleted","student",id,{student_number:s.student_number});
+ const {error}=await client.from("institution_students").delete().eq("id",id).eq("organization_id",org.id);if(error)throw error;
+ await loadStudents();await loadDocumentsCount();say("studentStatus","Student record and linked files permanently deleted.","success");
 }
 async function restoreStudent(id){
  const s=students.find(x=>x.id===id);if(!s)return;
@@ -205,10 +216,17 @@ async function loadBackups(){
  if(error)throw error;backups=data||[];
  $("backupList").innerHTML=backups.length?backups.map(b=>'<div class="backup"><div><b>'+esc(b.backup_name)+'</b><div class="muted">'+fmtDate(b.created_at)+' · '+b.student_count+' students · '+b.document_count+' file references</div></div><button class="secondary" data-get-backup="'+b.id+'">Download</button></div>').join(""):'<div class="empty">No cloud backups yet.</div>';
  $("backupList").querySelectorAll("[data-get-backup]").forEach(b=>b.onclick=()=>downloadCloudBackup(b.dataset.getBackup));
+ $("backupList").querySelectorAll("[data-delete-backup]").forEach(b=>b.onclick=()=>deleteBackup(b.dataset.deleteBackup));
 }
 async function downloadCloudBackup(id){
  const b=backups.find(x=>x.id===id);if(!b)return;
  const {data,error}=await bucket().download(b.storage_path);if(error)throw error;downloadBlob(data,b.backup_name);
+}
+async function deleteBackup(id){
+ const b=backups.find(x=>x.id===id);if(!b||!confirm("Permanently delete this cloud backup? Download a copy first if you need to retain it."))return;
+ const {error:storageError}=await bucket().remove([b.storage_path]);if(storageError)throw storageError;
+ const {error}=await client.from("institution_backups").delete().eq("id",id).eq("organization_id",org.id);if(error)throw error;
+ await logAction("backup_deleted","backup",id,{backup_name:b.backup_name});await loadBackups();say("backupStatus","Cloud backup deleted.","success");
 }
 async function downloadLatestBackup(){if(!backups.length)throw new Error("No backup is available yet.");await downloadCloudBackup(backups[0].id);}
 async function restoreBackup(){
