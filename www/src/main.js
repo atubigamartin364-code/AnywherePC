@@ -1014,7 +1014,7 @@ function startDashboard() {
     for (const [name, initialize] of modules) {
       try {
         Promise.resolve(initialize()).then(() => {
-          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Support requests":"apcSupportCenter", "Device tools":"apcFeatureCenters", "PDF, converter & scanner":"apcDocumentTools", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations", "Subscription centre":"apcSubscriptionCenter", "Lecturer workspace":"apcLecturerWorkspace" })[name];
+          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Support requests":"apcSupportCenter", "Device tools":"apcFeatureCenters", "PDF, converter & scanner":"apcDocumentTools", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations", "Subscription centre":"apcSubscriptionCenter", "Lecturer workspace":"apcLecturerWorkspace", "Student secure assessments":"apcExamGuardStudent" })[name];
           if (featureId) document.getElementById(featureId)?.classList.add("apc-view-hidden");
         }).catch(error => console.error("AnywherePC feature failed to initialize:", name, error));
       } catch (error) {
