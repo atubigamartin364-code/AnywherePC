@@ -267,6 +267,10 @@ jobs:
           cp android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk AnywherePC-armeabi-v7a.apk
           cp android/app/build/outputs/apk/release/app-x86_64-release.apk AnywherePC-x86_64.apk
           cp android/app/build/outputs/apk/release/app-universal-release.apk AnywherePC-universal.apk
+          # Keep the existing generic download URL synchronized with the latest universal build.
+          cp AnywherePC-universal.apk AnywherePC.apk
+          sha256sum AnywherePC-*.apk AnywherePC.apk
+          ls -lh AnywherePC-*.apk AnywherePC.apk
 
       - name: Publish or update public Android beta release
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
@@ -283,10 +287,11 @@ jobs:
           body: |
             Public beta build of AnywherePC by DWSE Technologies.
 
-            These are installable Android APKs signed with the persistent DWSE Technologies release key. Choose arm64-v8a for most modern Android phones, armeabi-v7a for older 32-bit ARM phones, x86_64 for compatible emulators, or universal if unsure (largest download). All variants share the same package ID and signing identity. Distributed directly, not through Google Play.
+            These are installable Android APKs signed with the persistent DWSE Technologies release key. Choose arm64-v8a for most modern Android phones, armeabi-v7a for older 32-bit ARM phones, x86_64 for compatible emulators, or universal if unsure (largest download). The generic AnywherePC.apk link is kept synchronized with the latest universal build. All variants share the same package ID and signing identity. Distributed directly, not through Google Play.
 
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
           files: |
+            AnywherePC.apk
             AnywherePC-arm64-v8a.apk
             AnywherePC-armeabi-v7a.apk
             AnywherePC-x86_64.apk
