@@ -16,7 +16,7 @@ The live classroom uses LiveKit Cloud as its WebRTC Selective Forwarding Unit (S
 
 ## Capacity
 
-The application does not impose a 400-person room cap. LiveKit Cloud applies project-level concurrency and usage quotas, which vary by plan and are visible in the LiveKit project's Usage and limits page. A target of 500 concurrent viewers must be checked against the actual project's quota and network/egress usage before announcing it as supported. Do not promise unlimited participants.
+The application does not impose a 400-person room cap. LiveKit Cloud's current Build (free) plan has a default limit of 100 concurrent participants across the project, so it cannot host a 500-person lecture. LiveKit Cloud applies higher quotas on paid plans, but the exact quota for this project must be checked in its Usage and limits page before announcing 500 as supported. Upgrade the plan or request a quota increase if needed. Do not promise unlimited participants. See the official [LiveKit quotas and limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/) and [pricing](https://livekit.com/pricing) pages.
 
 ## Classroom controls
 
