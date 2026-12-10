@@ -1,5 +1,4 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { AccessToken } from "npm:livekit-server-sdk@2.20.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -54,20 +53,41 @@ Deno.serve(async (req: Request) => {
     }
 
     const roomName = "apc-" + roomId;
-    const token = new AccessToken(livekitApiKey, livekitApiSecret, {
-      identity: authData.user.id,
+    const now = Math.floor(Date.now() / 1000);
+    const toBase64Url = (value: Uint8Array) =>
+      btoa(String.fromCharCode(...value)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+    const encodeJson = (value: unknown) =>
+      toBase64Url(new TextEncoder().encode(JSON.stringify(value)));
+    const header = encodeJson({ alg: "HS256", typ: "JWT" });
+    const payload = encodeJson({
+      iss: livekitApiKey,
+      sub: authData.user.id,
       name: participant.participant_name || "Lecture participant",
-      ttl: "15m",
+      nbf: now - 5,
+      iat: now,
+      exp: now + 900,
+      video: {
+        roomJoin: true,
+        room: roomName,
+        canPublish: participant.can_publish === true,
+        canSubscribe: true,
+        canPublishData: true,
+      },
     });
-    token.addGrant({
-      roomJoin: true,
-      room: roomName,
-      canPublish: participant.can_publish === true,
-      canSubscribe: true,
-      canPublishData: true,
-    });
-
-    const participantToken = await token.toJwt();
+    const signingInput = header + "." + payload;
+    const signingKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(livekitApiSecret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const signature = new Uint8Array(await crypto.subtle.sign(
+      "HMAC",
+      signingKey,
+      new TextEncoder().encode(signingInput),
+    ));
+    const participantToken = signingInput + "." + toBase64Url(signature);
     return respond({
       server_url: livekitUrl,
       participant_token: participantToken,
