@@ -772,11 +772,7 @@ function ensureFeatureCenters() {
 
 function openAnywherePCSettings(){document.getElementById("apcAppSettings")?.classList.add("open");}
 async function openPhoneSystemSettings(){
- if(isNativeIOS){alert("iOS manages app permissions and background activity in Settings. Open Settings > Apps > AnywherePC to review the permissions available for this app. iOS does not allow Android-style unrestricted background monitoring.");return;}
- if(isNativeAndroid){
-  try{await NativeMonitoring.openBatterySettings();alert("In Android battery settings, find AnywherePC and set it to Unrestricted battery use. Also allow notifications and enable Auto-start if your phone offers that setting.");}
-  catch(e){alert("Open Settings > Apps > AnywherePC > Battery, then choose Unrestricted battery use. Also allow notifications and Auto-start if available.\n\n"+errorText(e));}
- } else {alert("On the Android phone, open Settings > Apps > AnywherePC > Battery, then choose Unrestricted battery use. Allow notifications and Auto-start if available.");}
+ window.apcGuidePhoneSetting?.("battery","Unrestricted battery use helps Android keep the user-started AnywherePC monitoring service alive when the app is in the background. If your phone offers Auto-start, enable it too. These settings do not bypass force-stop or power-off.",()=>{document.getElementById("apcOpenPhoneSettings")?.click();});
 }
 
 function ensureDashboardNavigation() {
