@@ -280,7 +280,7 @@ export function initEduVault(client) {
         const badge=document.createElement("div");badge.className="ev-small";badge.textContent="UNVERIFIED · "+(Array.isArray(row.matchReasons)&&row.matchReasons.length?row.matchReasons.join(" · "):"Check source and sharing rights")+" · Confirm authenticity and permissions.";
         const actions=document.createElement("div");actions.className="ev-actions";
         const a=document.createElement("a");a.href=row.url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent="Open source / attribution";a.style.textDecoration="none";
-        if(row.readableCandidate!==false){const read=document.createElement("button");read.type="button";read.textContent="Read in EduVault";read.onclick=()=>readSourceInVault(row,read);actions.append(read);}
+        if(row.readableCandidate!==false){const read=document.createElement("button");read.type="button";read.textContent="Read in EduVault";read.onclick=()=>readSourceInVault({...row,institution:body.institution},read);actions.append(read);}
         else {const note=document.createElement("span");note.className="ev-small";note.textContent="This platform may require sign-in; in-app extraction is not offered.";actions.append(note);}
         actions.append(a);card.append(title,meta,desc,badge,actions);results.appendChild(card);
       });
@@ -343,7 +343,7 @@ export function initEduVault(client) {
     try{
       await userNow();
       const accessToken=await getAuthenticatedAccessToken();
-      const {data,error}=await client.functions.invoke("edu-paper-search",{body:{mode:"read",url:row.url},headers:{Authorization:"Bearer "+accessToken}});
+      const {data,error}=await client.functions.invoke("edu-paper-search",{body:{mode:"read",url:row.url,institution:row.institution||status("evWebInstitution").value.trim()},headers:{Authorization:"Bearer "+accessToken}});
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
       if(!data?.content)throw new Error("No readable text was found on this source.");
