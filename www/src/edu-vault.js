@@ -76,7 +76,7 @@ export function initEduVault(client) {
     <section class="ev-panel hidden" data-panel="finder">
       <div class="eyebrow">LIVE WEB DISCOVERY · SOURCE-LINKED RESULTS</div>
       <h3>Search past examination papers across institutions</h3>
-      <p>Search for a real paper by institution, course code, subject, programme or year. EduVault searches the live web and returns source links. Results are leads only until the institution, document and sharing permissions are checked.</p>
+      <p>Search for a real paper by institution, course code, subject, programme or year. EduVault searches public sources, extracts readable page/PDF text, and opens the study material inside the app. Source identity and sharing permissions still need verification.</p>
       <div class="ev-grid">
         <label>What are you looking for?<input id="evWebSearch" maxlength="180" placeholder="e.g. BIT 115 Critical Thinking past questions"></label>
         <label>Institution<input id="evWebInstitution" maxlength="120" placeholder="e.g. Tamale Technical University"></label>
