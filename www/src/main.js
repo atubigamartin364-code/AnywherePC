@@ -4,6 +4,7 @@ import { initRemoteStreaming } from "./remote-stream.js";
 import { initStudyCenter } from "./study-center.js";
 import { initEduVault } from "./edu-vault.js";
 import { initLecturerWorkspace } from "./lecturer-workspace.js";
+import { initLiveClassroom } from "./live-classroom.js";
 import { initExamGuardStudent } from "./examguard-student.js";
 import { initAITSupport } from "./ai-it-assistant.js";
 import { initSupportCenter } from "./support-center.js";
@@ -819,7 +820,7 @@ function ensureDashboardNavigation() {
       '<div class="menu-caption">Device management</div><a href="#apcFeatureCenters"><span class="menu-icon">📍</span>Track my devices</a><a href="#apcFeatureCenters"><span class="menu-icon">⌖</span>Location & lost-device recovery</a><a href="#apcFeatureCenters"><span class="menu-icon">⚡</span>Device commands</a><a href="#anywherepcInvitations"><span class="menu-icon">♧</span>Device relationships & invitations</a>'+
       ''+
       '<div class="menu-caption">Documents & productivity</div><a href="#apcDocumentTools"><span class="menu-icon">▧</span>PDF tools, converter & scanner</a><a href="#apcFeatureCenters" data-open-workspace="office"><span class="menu-icon">📊</span>DWSE Office Suite · Sheets & Presentations</a><a href="#apcFeatureCenters" data-open-workspace="relationship"><span class="menu-icon">💗</span>Relationship · Trust & Love</a><div class="menu-caption">Work continuity</div><a href="#apcActivityCentre"><span class="menu-icon">◷</span>Activity Centre & Continue Anywhere</a><a href="#apcFeatureCenters"><span class="menu-icon">▤</span>Sync notes & clipboard</a><a href="#apcCloudPanel"><span class="menu-icon">☁</span>Cloud files</a><a href="#apcFilesPanel"><span class="menu-icon">⇄</span>File transfer</a>'+
-      '<div class="menu-caption">Support & intelligence</div><a href="#apcSupportCenter"><span class="menu-icon">✉</span>Support requests & cases</a><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcExamGuardStudent"><span class="menu-icon">📝</span>Secure assessments</a><a href="#apcLecturerWorkspace"><span class="menu-icon">🎓</span>Lecturer workspace</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
+      '<div class="menu-caption">Support & intelligence</div><a href="#apcSupportCenter"><span class="menu-icon">✉</span>Support requests & cases</a><a href="#apcAITSupport"><span class="menu-icon">✧</span>AI IT Assistant</a><div class="menu-caption">Learning</div><a href="#apcStudyCenter"><span class="menu-icon">▣</span>Study centre</a><a href="#apcEduVault"><span class="menu-icon">✧</span>EduVault AI tutor</a><a href="#apcExamGuardStudent"><span class="menu-icon">📝</span>Secure assessments</a><a href="#apcLecturerWorkspace"><span class="menu-icon">🎓</span>Lecturer workspace</a><a href="#apcLiveClassroom"><span class="menu-icon">🎥</span>Live lectures & classroom</a><a href="#apcStreamPanel"><span class="menu-icon">▣</span>Screen sharing</a>'+
       '<div class="menu-caption">Account & billing</div><a href="#apcSubscriptionCenter"><span class="menu-icon">♙</span>My plan & usage</a><div class="menu-caption">Preferences</div><button class="menu-item" id="apcMenuSettings"><span class="menu-icon">⚙</span>Settings</button>';
     const searchPanel=document.getElementById("apcGlobalSearch");
     if(searchPanel){searchPanel.classList.add("apc-menu-search");menu.insertBefore(searchPanel,menu.children[1]||null);}
@@ -864,7 +865,7 @@ function showDashboardFeature(targetId, recordHistory=true){
  const historyNames={apcOverview:"Workspace overview",deviceList:"My devices",apcFeatureCenters:"Device tools",apcDocumentTools:"PDF tools, converter and scanner",anywherepcPairing:"Device pairing",anywherepcInvitations:"Device invitations",apcStudyCenter:"Study centre",apcEduVault:"AnywherePC EduVault",apcAITSupport:"AI IT Assistant",apcSupportCenter:"Support centre",apcFilesPanel:"File transfer",apcStreamPanel:"Screen sharing",apcCloudPanel:"Cloud files",apcActivityCentre:"Activity Centre",apcSubscriptionCenter:"My plan & usage",apcLecturerWorkspace:"Lecturer workspace"};
  const historyTarget=targetId==="deviceList"?"#deviceList":"#"+targetId;
  window.apcRecordWorkspaceActivity?.({kind:"page",action:"visit",title:historyNames[targetId]||targetId,destination:historyTarget});
- const roots=["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcSupportCenter","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre","apcSubscriptionCenter","apcLecturerWorkspace"];
+ const roots=["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcSupportCenter","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre","apcSubscriptionCenter","apcLecturerWorkspace","apcLiveClassroom"];
  roots.forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));
  const topline=dashboard.querySelector(":scope > .topline");
  const stats=dashboard.querySelector(":scope > .stats");
@@ -1026,12 +1027,13 @@ function startDashboard() {
       ["Subscription centre", () => initSubscriptionCenter(client)],
       ["Student secure assessments", () => initExamGuardStudent(client)],
       ["Lecturer workspace", () => initLecturerWorkspace(client)],
+      ["Live classroom", () => initLiveClassroom(client)],
       ["Dashboard navigation", ensureDashboardNavigation]
     ];
     for (const [name, initialize] of modules) {
       try {
         Promise.resolve(initialize()).then(() => {
-          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Support requests":"apcSupportCenter", "Device tools":"apcFeatureCenters", "PDF, converter & scanner":"apcDocumentTools", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations", "Subscription centre":"apcSubscriptionCenter", "Lecturer workspace":"apcLecturerWorkspace", "Student secure assessments":"apcExamGuardStudent" })[name];
+          const featureId = ({ "Remote files":"apcFilesPanel", "Cloud storage":"apcCloudPanel", "Remote screen sharing":"apcStreamPanel", "Study center":"apcStudyCenter", "EduVault":"apcEduVault", "AI IT Assistant":"apcAITSupport", "Support requests":"apcSupportCenter", "Device tools":"apcFeatureCenters", "PDF, converter & scanner":"apcDocumentTools", "Device pairing":"anywherepcPairing", "Device invitations":"anywherepcInvitations", "Subscription centre":"apcSubscriptionCenter", "Lecturer workspace":"apcLecturerWorkspace", "Live classroom":"apcLiveClassroom", "Student secure assessments":"apcExamGuardStudent" })[name];
           if (featureId) document.getElementById(featureId)?.classList.add("apc-view-hidden");
         }).catch(error => console.error("AnywherePC feature failed to initialize:", name, error));
       } catch (error) {
