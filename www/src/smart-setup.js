@@ -1,5 +1,5 @@
 // DWSE Smart Setup — grouped first-run configuration with guided instructions.
-const KEY = "dwse-smart-setup-v1";
+const KEY = () => "dwse-smart-setup-v1:" + (window.apcSetupUserId || "device");
 const groups = [
  {title:"1. Basic app setup",intro:"Prepare the essentials so AnywherePC can keep you informed and connected.",items:[
   ["notifications","Allow notifications","Notifications tell you when monitoring needs attention or another device requests approval.","notifications","required"],
@@ -39,8 +39,8 @@ const descriptions = {
 };
 let active = null, speechTimer = null, speechPaused = false, currentIndex = 0, busy = false;
 const allItems = groups.flatMap(g=>g.items);
-const readState=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch{return {}}};
-const writeState=s=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
+const readState=()=>{try{return JSON.parse(localStorage.getItem(KEY())||"{}")}catch{return {}}};
+const writeState=s=>{try{localStorage.setItem(KEY(),JSON.stringify(s))}catch{}};
 const isDone=id=>!!readState().done?.[id];
 const setDone=(id,value)=>{const s=readState();s.done={...(s.done||{}),[id]:value};writeState(s)};
 const isNative=()=>!!window.Capacitor?.isNativePlatform?.();
@@ -62,7 +62,7 @@ function render(){
  }).join("");
  active.querySelector("#dwsePrev").disabled=currentIndex===0;
  active.querySelector("#dwseNext").textContent=currentIndex===groups.length-1?"Finish setup":"Next group →";
- active.querySelector("#dwseNext").disabled=group.items.some(x=>x[4]==="required"&&!state.done?.[x[0]]);
+ active.querySelector("#dwseNext").disabled=group.items.some(x=>!state.done?.[x[0]]&&!state.skipped?.[x[0]]);
  active.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openSetting(b.dataset.open));
  active.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>{setDone(b.dataset.done,true);const s=readState();s.skipped={...(s.skipped||{}),[b.dataset.done]:false};writeState(s);render();announce("Thank you. That setting has been marked as reviewed. Let's continue.");});
  active.querySelectorAll("[data-skip]").forEach(b=>b.onclick=()=>{const s=readState();s.skipped={...(s.skipped||{}),[b.dataset.skip]:true};s.done={...(s.done||{}),[b.dataset.skip]:false};writeState(s);render();announce("No problem. This feature will remain unavailable until you enable its permission later.");});
@@ -73,8 +73,7 @@ async function openSetting(id){
  announce(title+". "+why);
  if(nativeAndroid()){
   try{
-   const plugin=window.Capacitor?.Plugins?.SettingsGuide;
-   if(plugin?.openDeviceSetting){await plugin.openDeviceSetting({setting});return}
+   if(window.apcOpenGuidedSetting){await window.apcOpenGuidedSetting(setting);return}
   }catch(e){console.warn("Settings deep link unavailable",e)}
  }
  if(setting==="notifications"&&"Notification"in window){try{if(Notification.permission==="default")await Notification.requestPermission()}catch{}}
@@ -98,13 +97,28 @@ function injectStyles(){if(document.getElementById("dwseSmartSetupStyle"))return
 #dwseSmartSetup #dwseGuideLine{padding:12px;border-radius:10px;background:#0b1729;color:#d8e8ff;min-height:48px;font-size:13px}
 #dwseSmartSetup .dwse-note{font-size:12px;color:#91a8c5}
 `;document.head.append(s)}
-function mount(){
+async function askSetupAI(){
+ const input=active?.querySelector("#dwseAIQuestion"),out=active?.querySelector("#dwseAIAnswer"),button=active?.querySelector("#dwseAskAI");
+ if(!input||!out||!button)return;
+ const question=input.value.trim()||"Guide me through the current AnywherePC setup step in simple terms: "+groups[currentIndex].title+". "+groups[currentIndex].intro;
+ button.disabled=true;out.textContent="The AI assistant is preparing guidance…";
+ try{
+  const session=await active.client.auth.getSession();if(session.error)throw session.error;
+  const token=session.data?.session?.access_token;if(!token)throw new Error("Your sign-in session expired. Please sign in again.");
+  const {data,error}=await active.client.functions.invoke("edu-ai-tutor",{body:{mode:"it_support",messages:[{role:"user",content:"I am inside AnywherePC first-time setup. "+question+" Explain the setting, why it matters, exact safe steps for Android where possible, and what to do if the setting is unavailable. Do not claim to change settings for me."}]},headers:{Authorization:"Bearer "+token}});
+  if(error)throw error;if(!data?.answer)throw new Error(data?.error||"The AI assistant returned no answer.");
+  out.textContent=data.answer;announce(data.answer.slice(0,420));
+ }catch(e){out.textContent="The online AI helper is unavailable right now: "+(e?.message||String(e))+". You can continue with the written guide and retry when connected."}
+ finally{button.disabled=false}
+}
+function mount(client){
  if(active)return active;
  injectStyles();active=document.createElement("div");active.id="dwseSmartSetup";active.setAttribute("role","dialog");active.setAttribute("aria-modal","true");
- active.mode=readState().mode||"both";
- active.innerHTML='<section class="dwse-card"><div class="dwse-brand">DWSE Technologies · AnywherePC</div><h2>Let’s prepare your device</h2><p>Complete this guided setup before opening your dashboard. The assistant will explain each setting, take you to system settings where possible, and guide you to the next group.</p><div class="dwse-controls"><label for="dwseMode">Assistant mode</label><select id="dwseMode"><option value="both">Voice + text</option><option value="voice">Voice only</option><option value="text">Text only</option><option value="silent">Silent</option></select><button type="button" class="alt" id="dwsePause">Pause voice reminders</button></div><div id="dwseProgress">0 settings reviewed</div><div class="dwse-progress"><div id="dwseProgressBar"></div></div><h2 id="dwseGroupTitle"></h2><p id="dwseGroupIntro"></p><div id="dwseItems"></div><p id="dwseGuideLine" aria-live="polite">I’ll stay with you. Select “Open settings & guide me”, then return here when you are ready.</p><p class="dwse-note">Privacy note: sensitive permissions are optional until you choose the related feature. “Completed” records your confirmation; the app does not pretend it can verify settings that the operating system does not expose. You can change permissions later in system settings.</p><div class="dwse-footer"><button type="button" class="alt" id="dwsePrev">← Previous</button><button type="button" id="dwseNext">Next group →</button></div></section>';
+ active.mode=readState().mode||"both";active.client=client;
+ active.innerHTML='<section class="dwse-card"><div class="dwse-brand">DWSE Technologies · AnywherePC</div><h2>Let’s prepare your device</h2><p>Complete this guided setup before opening your dashboard. The assistant will explain each setting, take you to system settings where possible, and guide you to the next group.</p><div class="dwse-controls"><label for="dwseMode">Assistant mode</label><select id="dwseMode"><option value="both">Voice + text</option><option value="voice">Voice only</option><option value="text">Text only</option><option value="silent">Silent</option></select><button type="button" class="alt" id="dwsePause">Pause voice reminders</button></div><div id="dwseProgress">0 settings reviewed</div><div class="dwse-progress"><div id="dwseProgressBar"></div></div><h2 id="dwseGroupTitle"></h2><p id="dwseGroupIntro"></p><div id="dwseItems"></div><p id="dwseGuideLine" aria-live="polite">I’ll stay with you. Select “Open settings & guide me”, then return here when you are ready.</p><div class="dwse-ai-box"><label for="dwseAIQuestion">Ask the AI setup assistant</label><input id="dwseAIQuestion" maxlength="1200" placeholder="Ask why a setting is needed or how to find it" style="width:100%;padding:11px;border-radius:9px;background:#0b1729;color:#edf4ff;border:1px solid #38506d"><button type="button" id="dwseAskAI" style="margin-top:8px">Ask AI assistant</button><p id="dwseAIAnswer" aria-live="polite" style="white-space:pre-wrap;font-size:13px"></p></div><p class="dwse-note">Privacy note: sensitive permissions are optional until you choose the related feature. “Completed” records your confirmation; the app does not pretend it can verify settings that the operating system does not expose. You can change permissions later in system settings.</p><div class="dwse-footer"><button type="button" class="alt" id="dwsePrev">← Previous</button><button type="button" id="dwseNext">Next group →</button></div></section>';
  document.body.append(active);
  const mode=active.querySelector("#dwseMode");mode.value=active.mode;mode.onchange=()=>{active.mode=mode.value;const s=readState();s.mode=mode.value;writeState(s);if(mode.value==="voice"||mode.value==="both")announce("Voice guidance is now enabled. I will gently remind you about the current step.");else stopSpeech()};
+ active.querySelector("#dwseAskAI").onclick=()=>askSetupAI();
  active.querySelector("#dwsePause").onclick=()=>{speechPaused=!speechPaused;active.querySelector("#dwsePause").textContent=speechPaused?"Resume voice reminders":"Pause voice reminders";if(speechPaused)stopSpeech();else announce("Voice reminders have resumed.")};
  active.querySelector("#dwsePrev").onclick=()=>{currentIndex=Math.max(0,currentIndex-1);render();announce(groups[currentIndex].title+". "+groups[currentIndex].intro)};
  active.querySelector("#dwseNext").onclick=()=>{if(currentIndex<groups.length-1){currentIndex++;render();announce(groups[currentIndex].title+". "+groups[currentIndex].intro);return}finish()};
@@ -116,11 +130,11 @@ function finish(){
  if(missing.length){announce("Please complete the essential settings before continuing.");return}
  s.completedAt=new Date().toISOString();writeState(s);stopSpeech();active?.remove();active=null;window.dispatchEvent(new CustomEvent("dwse:setup-complete"));
 }
-export async function ensureSmartSetup(){
+export async function ensureSmartSetup(client){
  const s=readState();if(s.completedAt)return true;
  if(busy)return false;busy=true;
- try{mount();return await new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}))}
+ try{mount(client);return await new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}))}
  finally{busy=false}
 }
-export function openSmartSetup(){const s=readState();delete s.completedAt;writeState(s);currentIndex=0;return ensureSmartSetup()}
-export function resetSmartSetup(){localStorage.removeItem(KEY);return openSmartSetup()}
+export function openSmartSetup(client){const s=readState();delete s.completedAt;writeState(s);currentIndex=0;return ensureSmartSetup(client)}
+export function resetSmartSetup(client){localStorage.removeItem(KEY());return openSmartSetup(client)}
