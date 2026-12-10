@@ -125,6 +125,30 @@ jobs:
               path.write_text(source)
           PY
 
+      - name: Configure ABI-specific APKs for smaller downloads
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+          if "splits {" not in source:
+              marker = "android {"
+              if marker not in source:
+                  raise SystemExit("Could not find Android Gradle configuration block.")
+              block = '''android {
+              splits {
+                  abi {
+                      enable true
+                      reset()
+                      include "arm64-v8a", "armeabi-v7a", "x86_64"
+                      universalApk true
+                  }
+              }
+          '''
+              source = source.replace(marker, block, 1)
+              path.write_text(source)
+          PY
+
       - name: Sync Capacitor plugins and web assets
         run: npx cap sync android
 
@@ -218,7 +242,7 @@ jobs:
           name: AnywherePC-Android-Build-${{ github.sha }}
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
@@ -230,11 +254,19 @@ jobs:
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          for apk in app/build/outputs/apk/release/*.apk; do
+            echo "Verifying $apk"
+            "$APKSIGNER" verify --verbose --print-certs "$apk"
+          done
 
       - name: Prepare public beta APK
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
-        run: cp android/app/build/outputs/apk/release/app-release.apk AnywherePC.apk
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/release/app-arm64-v8a-release.apk AnywherePC-arm64-v8a.apk
+          cp android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk AnywherePC-armeabi-v7a.apk
+          cp android/app/build/outputs/apk/release/app-x86_64-release.apk AnywherePC-x86_64.apk
+          cp android/app/build/outputs/apk/release/app-universal-release.apk AnywherePC-universal.apk
 
       - name: Publish or update public Android beta release
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
@@ -251,7 +283,11 @@ jobs:
           body: |
             Public beta build of AnywherePC by DWSE Technologies.
 
-            This is an installable Android APK signed with the persistent DWSE Technologies release key. It is distributed directly, not through Google Play. Install only if you trust the publisher. Sign in with your AnywherePC account. Android will ask for notification and other required runtime permissions. Battery optimisation and manufacturer auto-start settings may still need manual approval.
+            These are installable Android APKs signed with the persistent DWSE Technologies release key. Choose arm64-v8a for most modern Android phones, armeabi-v7a for older 32-bit ARM phones, x86_64 for compatible emulators, or universal if unsure (largest download). All variants share the same package ID and signing identity. Distributed directly, not through Google Play.
 
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
-          files: AnywherePC.apk
+          files: |
+            AnywherePC-arm64-v8a.apk
+            AnywherePC-armeabi-v7a.apk
+            AnywherePC-x86_64.apk
+            AnywherePC-universal.apk
