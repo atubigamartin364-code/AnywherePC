@@ -279,12 +279,42 @@ export function initEduVault(client) {
         const desc=document.createElement("p");desc.textContent=row.description||"No search description was supplied.";
         const badge=document.createElement("div");badge.className="ev-small";badge.textContent="UNVERIFIED · "+(Array.isArray(row.matchReasons)&&row.matchReasons.length?row.matchReasons.join(" · "):"Check source and sharing rights")+" · Confirm authenticity and permissions.";
         const actions=document.createElement("div");actions.className="ev-actions";
-        const a=document.createElement("a");a.href=row.url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent=row.isPdf?"Open PDF source":"Open source";a.style.textDecoration="none";
-        actions.appendChild(a);card.append(title,meta,desc,badge,actions);results.appendChild(card);
+        const read=document.createElement("button");read.type="button";read.textContent="Read in EduVault";read.onclick=()=>readSourceInVault(row,read);
+        const a=document.createElement("a");a.href=row.url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent="Source / attribution";a.style.textDecoration="none";
+        actions.append(read,a);card.append(title,meta,desc,badge,actions);results.appendChild(card);
       });
       out.textContent=rows.length+" source result(s) found for: "+(data.query||"your search")+".";
     }catch(e){out.textContent="Live search unavailable: "+(e.message||"Please try again.");results.innerHTML='<div class="ev-empty">Your approved EduVault archive and official library links are still available.</div>';}
     finally{button.disabled=false;}
+  }
+  const reader=document.createElement("section");
+  reader.className="ev-panel";
+  reader.hidden=true;
+  reader.style.marginTop="16px";
+  reader.innerHTML='<div class="ev-head"><div><div class="eyebrow">EDUVAULT DOCUMENT READER</div><h3 id="evReaderTitle">Extracted study material</h3><p id="evReaderMeta" class="ev-small"></p></div><button id="evReaderClose" type="button" class="secondary">Close reader</button></div><div id="evReaderStatus" class="ev-status" aria-live="polite"></div><pre id="evReaderText" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font:inherit;max-height:70vh;overflow:auto;background:#071526;border:1px solid #344966;border-radius:12px;padding:16px"></pre><p class="ev-small">Extracted text is shown inside EduVault for study and attribution. The original source remains linked; access restrictions are not bypassed. Content may be incomplete if the source is scanned, blocked or poorly formatted.</p>';
+  status("evWebResults").after(reader);
+  status("evReaderClose").onclick=()=>{reader.hidden=true;};
+  async function readSourceInVault(row,button){
+    button.disabled=true;button.textContent="Extracting…";
+    reader.hidden=false;status("evReaderTitle").textContent=row.title||"Extracted study material";
+    status("evReaderMeta").textContent=row.domain+" · Source not independently verified";
+    status("evReaderText").textContent="";
+    status("evReaderStatus").textContent="Retrieving the public page/PDF and extracting readable text…";
+    try{
+      await userNow();
+      const accessToken=await getAuthenticatedAccessToken();
+      const {data,error}=await client.functions.invoke("edu-paper-search",{body:{mode:"read",url:row.url},headers:{Authorization:"Bearer "+accessToken}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      if(!data?.content)throw new Error("No readable text was found on this source.");
+      status("evReaderText").textContent=data.content;
+      status("evReaderMeta").textContent=(data.domain||row.domain)+" · "+(data.contentType||"Extracted text")+" · "+(data.truncated?"Preview limited for safe in-app reading":"Extracted preview");
+      status("evReaderStatus").textContent="Content extracted. Check the source attribution and verify that this is the correct institution, course and examination year.";
+      reader.scrollIntoView({behavior:"smooth",block:"start"});
+    }catch(e){
+      status("evReaderStatus").textContent="Could not extract this source: "+(e.message||"Try another result.");
+      status("evReaderText").textContent="This source may require sign-in, block automated access, or contain a scanned document that cannot be read reliably. EduVault does not bypass those restrictions.";
+    }finally{button.disabled=false;button.textContent="Read in EduVault";}
   }
   status("evWebFind").onclick=searchLivePapers;
   status("evWebSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchLivePapers();});
