@@ -66,7 +66,12 @@ function setAuthMode(mode) {
 }
 function errorText(e) { return e?.message || String(e); }
 function apcAppLockEnabled(){try{return localStorage.getItem("apc-biometric-lock-v1")==="enabled"}catch{return false}}
-let apcUnlockInProgress=false,apcLastHiddenAt=0;
+function apcLockTimeout(){try{const n=Number(localStorage.getItem("apc-lock-timeout-ms-v1"));return [30000,60000,90000,120000,180000].includes(n)?n:30000}catch{return 30000}}
+let apcUnlockInProgress=false,apcLastHiddenAt=0,apcIdleTimer=null;
+function apcArmIdleLock(){if(!apcAppLockEnabled()||(!isNativeAndroid&&!isNativeIOS)||document.getElementById("apcBiometricLock"))return;clearTimeout(apcIdleTimer);apcIdleTimer=setTimeout(()=>void apcAuthenticateUnlock(),apcLockTimeout())}
+function apcRememberAccount(email){const value=String(email||"").trim().toLowerCase();if(!value)return;try{const old=JSON.parse(localStorage.getItem("anywherepc-known-accounts-v1")||"[]");localStorage.setItem("anywherepc-known-accounts-v1",JSON.stringify([value,...old.filter(x=>x!==value)].slice(0,8)));localStorage.setItem("anywherepc-last-account",value);apcRenderAccountPicker()}catch{}}
+function apcRenderAccountPicker(){const host=document.getElementById("apcKnownAccounts");if(!host)return;let accounts=[];try{accounts=JSON.parse(localStorage.getItem("anywherepc-known-accounts-v1")||"[]")}catch{}host.innerHTML=accounts.length?'<div class="fine" style="margin:10px 0 6px">Accounts used on this device</div>'+accounts.map(email=>'<button type="button" class="secondary" data-account="'+esc(email)+'" style="display:block;width:100%;margin:6px 0;text-align:left">'+esc(email)+'</button>').join(""):'<p class="fine">Accounts used on this device will appear here after sign-in.</p>';host.querySelectorAll("[data-account]").forEach(b=>b.onclick=()=>{$("email").value=b.dataset.account;$("password").focus();setError("authError","Account selected. Enter its password or continue with Google. Biometrics unlock an active saved session; they do not replace account sign-in.")})}
+async function apcSwitchAccount(){stopRefresh();await client?.auth.signOut();$("logout").classList.add("hidden");$("headerLogin").classList.remove("hidden");show("auth");setAuthMode("login");apcRenderAccountPicker();setError("authError","Select a remembered account or sign in with another account. Each account must complete its normal secure sign-in.");}
 async function apcAuthenticateUnlock(){
  if(!apcAppLockEnabled()||apcUnlockInProgress)return;
  apcUnlockInProgress=true;
@@ -86,15 +91,18 @@ async function apcAuthenticateUnlock(){
   }else{
    throw new Error("Native biometric unlock is available in the installed AnywherePC mobile app.");
   }
-  overlay.remove();
+  overlay.remove();apcArmIdleLock();
  }catch(e){msg.textContent=(e?.message||String(e))+" You can retry or sign out.";}
  finally{apcUnlockInProgress=false;}
 }
 function apcSetupBiometricLock(){
  if((!isNativeAndroid&&!isNativeIOS)||window.__apcBiometricLockEvents)return;
  window.__apcBiometricLockEvents=true;
- document.addEventListener("visibilitychange",()=>{if(document.hidden){apcLastHiddenAt=Date.now();}else if(apcAppLockEnabled()&&apcLastHiddenAt&&Date.now()-apcLastHiddenAt>30000){void apcAuthenticateUnlock();}});
- window.addEventListener("pageshow",()=>{if(apcAppLockEnabled())void apcAuthenticateUnlock();});
+ const activity=()=>apcArmIdleLock();
+ ["pointerdown","keydown","touchstart","click"].forEach(type=>document.addEventListener(type,activity,{passive:true}));
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){apcLastHiddenAt=Date.now();clearTimeout(apcIdleTimer)}else if(apcAppLockEnabled()&&apcLastHiddenAt&&Date.now()-apcLastHiddenAt>=apcLockTimeout())void apcAuthenticateUnlock();else apcArmIdleLock()});
+ window.addEventListener("pageshow",()=>{if(apcAppLockEnabled()){if(apcLastHiddenAt&&Date.now()-apcLastHiddenAt>=apcLockTimeout())void apcAuthenticateUnlock();else apcArmIdleLock()}});
+ apcArmIdleLock();
 }
 
 function isOnline(row) {
@@ -828,7 +836,7 @@ function ensureDashboardNavigation() {
   }
   if(!document.getElementById("apcAppSettings")){
     const modal=document.createElement("div");modal.id="apcAppSettings";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.setAttribute("aria-label","AnywherePC settings");
-    modal.innerHTML='<div class="settings-card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="eyebrow">DWSE TECHNOLOGIES</div><h2>AnywherePC settings</h2><div class="muted" style="font-size:13px">Workspace, device and notification preferences</div></div><button class="close-settings" id="apcCloseSettings" type="button">Close</button></div><div class="setting-row"><strong>Appearance</strong><p>Blue professional command-centre theme with grouped tools and a slide-out feature menu.</p></div><div class="setting-row"><strong>Keep device heartbeat running</strong><p>AnywherePC uses an Android foreground monitoring service. After you start monitoring once, it can resume when the app reopens and after a normal phone restart. For the best background reliability, set battery use to Unrestricted battery use, allow notifications, and enable Auto-start if your phone provides it.</p><button id="apcOpenPhoneSettings" class="secondary" type="button">Configure background heartbeat</button></div><div class="setting-row" id="apcNotificationInfo"><strong>Background operation limits</strong><p>Android and phone manufacturers can still stop background work after a force-stop, power-off, battery exhaustion, or restrictive system policy. A powered-off device cannot send heartbeats. Cloud push notifications also require a separate Firebase Cloud Messaging setup.</p></div><div class="setting-row"><strong>Biometric app lock</strong><p>Use any fingerprint or face method Android supports on this phone, or your secure screen lock, to unlock AnywherePC after it has been in the background. Android chooses from the methods enrolled on your device and may offer more than one. Your Google account session remains saved; this is an additional local app lock.</p><button id="apcEnableBiometricLock" type="button">Set up fingerprint / face lock</button> <button id="apcDisableBiometricLock" class="secondary" type="button">Disable app lock</button><div id="apcBiometricStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div><div class="setting-row"><strong>Account connection</strong><p>Check your signed-in cloud session.</p><button id="apcCheckConnection" type="button">Check connection</button><div id="apcSettingsStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div></div>';
+    modal.innerHTML='<div class="settings-card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="eyebrow">DWSE TECHNOLOGIES</div><h2>AnywherePC settings</h2><div class="muted" style="font-size:13px">Workspace, device and notification preferences</div></div><button class="close-settings" id="apcCloseSettings" type="button">Close</button></div><div class="setting-row"><strong>Appearance</strong><p>Blue professional command-centre theme with grouped tools and a slide-out feature menu.</p></div><div class="setting-row"><strong>Keep device heartbeat running</strong><p>AnywherePC uses an Android foreground monitoring service. After you start monitoring once, it can resume when the app reopens and after a normal phone restart. For the best background reliability, set battery use to Unrestricted battery use, allow notifications, and enable Auto-start if your phone provides it.</p><button id="apcOpenPhoneSettings" class="secondary" type="button">Configure background heartbeat</button></div><div class="setting-row" id="apcNotificationInfo"><strong>Background operation limits</strong><p>Android and phone manufacturers can still stop background work after a force-stop, power-off, battery exhaustion, or restrictive system policy. A powered-off device cannot send heartbeats. Cloud push notifications also require a separate Firebase Cloud Messaging setup.</p></div><div class="setting-row"><strong>Privacy & automatic app lock</strong><p>Lock AnywherePC after it is unused or left in the background. Choose 30 seconds to 3 minutes. Unlock uses enrolled fingerprint or supported face authentication, with secure device PIN, pattern or password fallback when available.</p><label for="apcLockTimeoutSelect">Lock after inactivity</label><select id="apcLockTimeoutSelect" style="display:block;width:100%;padding:11px;margin:8px 0;background:#0b2745;color:#fff;border:1px solid #4779a5;border-radius:9px"><option value="30000">30 seconds</option><option value="60000">1 minute</option><option value="90000">1 minute 30 seconds</option><option value="120000">2 minutes</option><option value="180000">3 minutes</option></select><p class="fine">The timer activates after biometric app lock is enabled. This local device lock does not replace your AnywherePC password or Google sign-in.</p></div><div class="setting-row"><strong>Biometric app lock</strong><p>Android/iOS performs the biometric check. AnywherePC never stores face images or fingerprints. Your cloud session stays saved while the local app lock protects access.</p><button id="apcEnableBiometricLock" type="button">Set up fingerprint / face lock</button> <button id="apcDisableBiometricLock" class="secondary" type="button">Disable app lock</button><div id="apcBiometricStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div><div class="setting-row"><strong>Account connection</strong><p>Check your signed-in cloud session.</p><button id="apcCheckConnection" type="button">Check connection</button><div id="apcSettingsStatus" class="muted" style="font-size:12px;margin-top:8px" aria-live="polite"></div></div></div>';
     document.body.append(modal);modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("open")});
     if(isNativeIOS){
       const backgroundRow=modal.querySelector("#apcOpenPhoneSettings")?.closest(".setting-row");
@@ -838,6 +846,7 @@ function ensureDashboardNavigation() {
       const biometricRow=modal.querySelector("#apcEnableBiometricLock")?.closest(".setting-row");
       if(biometricRow){biometricRow.querySelector("strong").textContent="Face ID / Touch ID app lock";biometricRow.querySelector("p").textContent="Protect AnywherePC with Face ID or Touch ID, with your iPhone passcode as the system fallback. Authentication is performed by iOS; your cloud sign-in remains saved.";modal.querySelector("#apcEnableBiometricLock").textContent="Set up Face ID / Touch ID";}
     }
+    const timeoutSelect=modal.querySelector("#apcLockTimeoutSelect");if(timeoutSelect){timeoutSelect.value=String(apcLockTimeout());timeoutSelect.onchange=()=>{const n=Number(timeoutSelect.value);localStorage.setItem("apc-lock-timeout-ms-v1",String([30000,60000,90000,120000,180000].includes(n)?n:30000));apcArmIdleLock()};}
     modal.querySelector("#apcCloseSettings").onclick=()=>modal.classList.remove("open");
     modal.querySelector("#apcOpenPhoneSettings").onclick=openPhoneSystemSettings;
     modal.querySelector("#apcEnableBiometricLock").onclick=async()=>{const out=modal.querySelector("#apcBiometricStatus");const button=modal.querySelector("#apcEnableBiometricLock");button.disabled=true;out.textContent=isNativeIOS?"Checking Face ID / Touch ID availability…":"Checking Android fingerprint, face and screen-lock support…";try{if(isNativeAndroid){const a=await NativeAppLock.isAvailable();if(!a?.available)throw new Error(a?.message||"No compatible biometric or secure screen lock is available. Enrol one in Android Settings, then try again.");await NativeAppLock.authenticate({reason:"Confirm biometric app lock setup"});out.textContent="Android authentication confirmed.";}else if(isNativeIOS){const a=await BiometricAuth.checkBiometry();if(!a?.isAvailable)throw new Error(a?.reason||"Face ID or Touch ID is unavailable. Enrol biometrics and set an iPhone passcode in Settings.");await BiometricAuth.authenticate({reason:"Confirm AnywherePC app lock setup",allowDeviceCredential:true,iosFallbackTitle:"Use passcode"});out.textContent="Face ID / Touch ID authentication confirmed.";}else{throw new Error("Install the native AnywherePC app to enable biometric app lock.");}localStorage.setItem("apc-biometric-lock-v1","enabled");apcSetupBiometricLock();out.textContent=isNativeIOS?"iPhone app lock enabled. When AnywherePC returns after being in the background for more than 30 seconds, iOS will request Face ID / Touch ID or your device passcode. Your cloud sign-in remains saved.":"Android app lock enabled. After AnywherePC is in the background for 30 seconds, Android will request an enrolled fingerprint, supported face biometric, or secure screen-lock credential. Your Google session remains saved.";}catch(e){out.textContent=(e?.message||String(e))+" Your app-lock setting was not enabled. You can try again or use Disable app lock.";}finally{button.disabled=false;}};
@@ -848,6 +857,7 @@ function ensureDashboardNavigation() {
   const openAI=$("apcOpenAI");if(openAI)openAI.onclick=()=>showDashboardFeature("apcAITSupport");
   const openSupport=$("apcOpenSupport");if(openSupport)openSupport.onclick=()=>showDashboardFeature("apcSupportCenter");
   const settings=$("settings");if(settings)settings.onclick=openAnywherePCSettings;
+  const switchAccount=$("apcSwitchAccount");if(switchAccount)switchAccount.onclick=apcSwitchAccount;
 }
 function showDashboardFeature(targetId, recordHistory=true){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
@@ -1048,7 +1058,7 @@ async function signIn() {
   });
   if (error) throw error;
   if (!data?.session) throw new Error("Sign-in completed but no session was created. Please try again.");
-  try { localStorage.setItem("anywherepc-last-account", $("email").value.trim().toLowerCase()); } catch {}
+  apcRememberAccount(data.user?.email||$("email").value);
   const { data: verified, error: verifyError } = await client.auth.getUser();
   if (verifyError) throw verifyError;
   if (!verified?.user) throw new Error("Your sign-in could not be verified. Please sign in again.");
@@ -1175,7 +1185,7 @@ $("logout").onclick = async () => {
 
   client.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
-      if (session) { try { if(session.user?.email)localStorage.setItem("anywherepc-last-account",session.user.email); } catch {} setTimeout(() => startDashboard(), 0); }
+      if (session) { apcRememberAccount(session.user?.email); setTimeout(() => startDashboard(), 0); }
     } else if (event === "SIGNED_OUT") {
       stopRefresh();
       featureModulesStarted = false;
@@ -1187,5 +1197,6 @@ $("logout").onclick = async () => {
   });
 
   try { const remembered=localStorage.getItem("anywherepc-last-account"); if(remembered && $("email")) $("email").value=remembered; } catch {}
+  apcRenderAccountPicker();
   show("auth");
 })();
