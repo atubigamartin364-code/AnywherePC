@@ -91,6 +91,7 @@ export function initActivityCentre(client) {
     <p class="ac-muted">When Continue Anywhere is enabled, AnywherePC saves supported page visits and links. You can also save a place manually. Saved AI chats and cloud-file records can be reopened here. This is not a full phone activity recorder.</p>
     <div class="ac-row"><input id="acSaveTitle" type="text" maxlength="180" placeholder="Name this place or work" aria-label="Saved item title"><select id="acSaveKind" aria-label="Saved item type"><option value="page">Page</option><option value="app">App</option><option value="link">Link</option><option value="note">Note</option></select><input id="acSaveTarget" type="text" maxlength="3000" placeholder="Page URL, app link or destination" aria-label="Saved destination"><button id="acSavePlace" type="button">Save place</button><span id="acSaveStatus" class="ac-muted" role="status"></span></div>
     <div class="ac-row"><input id="acHistorySearch" type="search" placeholder="Search saved work, links and chats" aria-label="Search workspace history"><select id="acHistoryFilter" aria-label="Filter workspace history"><option value="">All saved work</option><option value="page">Pages</option><option value="app">Apps</option><option value="link">Links</option><option value="note">Notes</option><option value="file">Files</option><option value="chat">AI chats</option></select><button id="acHistoryRefresh" class="secondary" type="button">Refresh saved work</button></div>
+    <div class="ac-row"><label for="acRetention"><b>Automatically delete workspace history</b></label><select id="acRetention" aria-label="Workspace history retention"><option value="1">After 24 hours</option><option value="3">After 3 days</option><option value="7">After 7 days</option><option value="14">After 14 days</option><option value="21">After 3 weeks</option><option value="-1">Until I delete it (never auto-delete)</option></select><button id="acRetentionSave" type="button">Save retention</button><button id="acDeleteAllHistory" type="button" class="danger">Delete all saved history</button><span id="acRetentionStatus" class="ac-muted" role="status"></span></div>
     <div id="acHistoryList" class="ac-timeline"><div class="ac-muted">Loading saved work…</div></div>
   `;
   const dashboard=document.getElementById("dashboard")||document.querySelector("main");
@@ -194,14 +195,16 @@ export function initActivityCentre(client) {
     }
   };
   const cleanupExpiredHistory=async(user,id)=>{
-    const key="apcActivityRetention:"+user.id+":"+id;
-    try{const last=Number(localStorage.getItem(key)||0);if(Date.now()-last<86400000)return;}catch(_){}
+    const key="apcActivityRetention:"+user.id+":"+id+":"+retentionDays;
+    try{const last=Number(localStorage.getItem(key)||0);if(Date.now()-last<3600000)return;}catch(_){}
     if(retentionDays<0)return;
     const cutoff=new Date(Date.now()-retentionDays*86400000).toISOString();
     const {error}=await client.from("device_activity_events").delete().eq("user_id",user.id).eq("device_id",id).lt("created_at",cutoff);
     if(error)throw error;
     const {error:syncError}=await client.from("device_sync_items").delete().eq("user_id",user.id).eq("device_id",id).eq("item_type","activity_history").lt("created_at",cutoff);
     if(syncError)throw syncError;
+    const {error:workspaceError}=await client.from("device_sync_items").delete().eq("user_id",user.id).in("item_type",["link","note","edu_ai_conversation"]).lt("created_at",cutoff);
+    if(workspaceError)throw workspaceError;
     try{localStorage.setItem(key,String(Date.now()));}catch(_){}
   };
   const renderTimeline=async()=>{
@@ -299,7 +302,10 @@ export function initActivityCentre(client) {
   };
   const renderWorkspaceHistory=async()=>{
     const user=await getUser();
-    const {data,error}=await client.from("device_sync_items").select("id,item_type,title,content,storage_path,metadata,created_at,updated_at").eq("user_id",user.id).in("item_type",["link","note","file","edu_ai_conversation"]).order("updated_at",{ascending:false}).limit(120);
+    const currentDevice=el("acDevice").value;if(currentDevice)await cleanupExpiredHistory(user,currentDevice);
+    let historyQuery=client.from("device_sync_items").select("id,item_type,title,content,storage_path,metadata,created_at,updated_at").eq("user_id",user.id).in("item_type",["link","note","file","edu_ai_conversation"]);
+    if(retentionDays>=0)historyQuery=historyQuery.gte("created_at",new Date(Date.now()-retentionDays*86400000).toISOString());
+    const {data,error}=await historyQuery.order("updated_at",{ascending:false}).limit(120);
     if(error)throw error;
     const query=(el("acHistorySearch").value||"").trim().toLowerCase(),filter=el("acHistoryFilter").value;
     const rows=(data||[]).filter(row=>{
@@ -325,6 +331,9 @@ export function initActivityCentre(client) {
     catch(e){el("acSaveStatus").textContent="Could not save: "+e.message;}finally{button.disabled=false;}
   };
   el("acHistoryRefresh").onclick=async()=>{try{await renderWorkspaceHistory();}catch(e){setStatus("History refresh failed: "+e.message);}};
+  const loadRetention=async()=>{const user=await getUser();const {data,error}=await client.from("workspace_history_retention").select("retention_days").eq("user_id",user.id).maybeSingle();if(error)throw error;if(data?.retention_days!==undefined)retentionDays=Number(data.retention_days);el("acRetention").value=String(retentionDays);el("acRetentionStatus").textContent=retentionDays<0?"Automatic deletion is off.": "Saved history is automatically cleaned after "+(retentionDays===1?"24 hours":retentionDays+" days")+" when AnywherePC next runs cleanup.";};
+  el("acRetentionSave").onclick=async()=>{const b=el("acRetentionSave");b.disabled=true;try{const user=await getUser(),value=Number(el("acRetention").value);if(![1,3,7,14,21,-1].includes(value))throw new Error("Choose a supported retention period.");const {error}=await client.from("workspace_history_retention").upsert({user_id:user.id,retention_days:value,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)throw error;retentionDays=value;el("acRetentionStatus").textContent=value<0?"Saved: history will remain until you delete it.":"Saved: history expires after "+(value===1?"24 hours":value+" days")+". Cleanup runs when AnywherePC is opened.";await renderWorkspaceHistory();await renderTimeline();}catch(e){el("acRetentionStatus").textContent="Could not save retention: "+e.message;}finally{b.disabled=false;}};
+  el("acDeleteAllHistory").onclick=async()=>{if(!confirm("Delete all saved workspace links, notes and AI chat history across your account? This does not delete original cloud files or account data."))return;const b=el("acDeleteAllHistory");b.disabled=true;try{const user=await getUser();const {error}=await client.from("device_sync_items").delete().eq("user_id",user.id).in("item_type",["link","note","edu_ai_conversation"]);if(error)throw error;await renderWorkspaceHistory();el("acRetentionStatus").textContent="Saved workspace history deleted."; }catch(e){el("acRetentionStatus").textContent="Delete failed: "+e.message;}finally{b.disabled=false;}};
   el("acHistorySearch").addEventListener("input",()=>renderWorkspaceHistory().catch(e=>setStatus(e.message)));
   el("acHistoryFilter").addEventListener("change",()=>renderWorkspaceHistory().catch(e=>setStatus(e.message)));
   document.addEventListener("click",event=>{
@@ -367,5 +376,5 @@ export function initActivityCentre(client) {
   el("acPickMedia").onclick=async()=>{try{await pickActivityFiles(true);}catch(e){setStatus("Media selection: "+e.message);}};
   el("acGrant").onclick=async()=>{try{if(!Capacitor.isNativePlatform()||Capacitor.getPlatform()!=="android")throw new Error("Open AnywherePC on Android.");const p=await NativeUsageHistory.permissionStatus();if(!p.granted)await NativeUsageHistory.requestAccess();else el("acPermission").textContent="Usage Access is already granted."; }catch(e){el("acPermission").textContent=e.message;}};
   el("acDevice").onchange=async()=>{try{await loadPreferences();await collectUsage();}catch(e){setStatus(e.message);}};
-  (async()=>{try{const {data:plan,error:planError}=await client.rpc("get_effective_subscription");if(planError)throw planError;const n=Number(plan?.entitlements?.device_health_history_days??7);retentionDays=Number.isFinite(n)?Math.max(-1,n):7;await deviceList();await loadPreferences();await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity Centre setup: "+e.message);}})();
+  (async()=>{try{const {data:plan,error:planError}=await client.rpc("get_effective_subscription");if(planError)throw planError;const n=Number(plan?.entitlements?.device_health_history_days??7);retentionDays=Number.isFinite(n)?Math.max(-1,n):7;await loadRetention();await deviceList();await loadPreferences();await collectUsage();await renderWorkspaceHistory();}catch(e){setStatus("Activity Centre setup: "+e.message);}})();
 }
