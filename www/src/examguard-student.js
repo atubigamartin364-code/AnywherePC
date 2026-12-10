@@ -101,6 +101,8 @@ export function initExamGuardStudent(client){
    const qid=field.dataset.answer,q=questions.find(x=>x.id===qid);
    const save=()=>saveOne(qid,field.value).catch(e=>set("egExamStatus","Save failed: "+(e?.message||e)));
    field.addEventListener(field.tagName==="SELECT"?"change":"blur",save);
+   field.addEventListener("focus",()=>void record("answer_field_focused",{question_id:qid,question_number:q?.question_number,field:"answer",content_collected:false}));
+   field.addEventListener("blur",()=>void record("answer_field_blurred",{question_id:qid,question_number:q?.question_number,field:"answer",content_collected:false}));
    for(const type of ["paste","copy","cut"])field.addEventListener(type,event=>{
     const length=type==="paste"?null:Math.max(0,(field.selectionEnd||0)-(field.selectionStart||0));
     void record(type+"_event",{question_id:qid,question_number:q?.question_number,field:"answer",selected_text_length:length,clipboard_contents_collected:false});
