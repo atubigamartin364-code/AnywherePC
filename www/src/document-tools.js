@@ -25,7 +25,7 @@ async function textToPdfPages(value){
  const result=[];let index=0;
  while(index<lines.length||!result.length){
   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);ctx.fillStyle="#111";ctx.font="28px Arial";ctx.textBaseline="top";let y=margin;
-  while(index<lines.length&&y<height-margin){const line=lines[index++];if(line)ctx.fillText(line,margin,y,{maxWidth});y+=lineHeight;}
+  while(index<lines.length&&y<height-margin){const line=lines[index++];if(line)ctx.fillText(line,margin,y);y+=lineHeight;}
   result.push(await processPage(canvas.toDataURL("image/jpeg",.94),"color"));
  }
  return result;
