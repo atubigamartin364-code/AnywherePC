@@ -37,9 +37,9 @@ window.apcGuidePhoneSetting = (kind, explanation, retry) => {
  const instruction=document.createElement("p");instruction.textContent=paths[kind]||paths.app;instruction.style.cssText="padding:12px;background:#1b3550;border-radius:9px;line-height:1.6;font-size:13px";
  const note=document.createElement("p");note.textContent="After enabling it, return to AnywherePC and press the feature again. You can change this permission later in phone settings.";note.style.cssText="font-size:12px;color:#b9cbe0;line-height:1.5";
  const open=document.createElement("button");open.textContent="Open the required settings";open.style.cssText="padding:11px 14px;border:0;border-radius:9px;background:#58dfae;color:#06251b;font-weight:800";
- const done=document.createElement("button");done.textContent="I enabled it — try again";done.style.cssText="padding:11px 14px;border:1px solid #52718d;border-radius:9px;background:#203b56;color:#fff;margin-left:7px";
+ const done=document.createElement("button");done.textContent=retry?"I enabled it — try again":"I enabled it — return to AnywherePC";done.style.cssText="padding:11px 14px;border:1px solid #52718d;border-radius:9px;background:#203b56;color:#fff;margin-left:7px";
  const close=document.createElement("button");close.textContent="Not now";close.style.cssText="padding:9px 12px;border:0;background:transparent;color:#b9cbe0;display:block;margin:10px auto 0";
- open.onclick=async()=>{try{if(isNativeAndroid)await NativeSettingsGuide.openDeviceSetting({setting:kind});else if(isNativeIOS)window.location.href="app-settings:";else throw new Error("Open your phone Settings and follow the path shown.");}catch(e){instruction.textContent=paths[kind]+" · "+(e?.message||"");}};
+ open.onclick=async()=>{try{if(isNativeAndroid&&kind==="battery")await NativeMonitoring.openBatterySettings();else if(isNativeAndroid)await NativeSettingsGuide.openDeviceSetting({setting:kind});else if(isNativeIOS)window.location.href="app-settings:";else throw new Error("Open your phone Settings and follow the path shown.");}catch(e){instruction.textContent=paths[kind]+" · "+(e?.message||"");}};
  done.onclick=()=>{modal.remove();if(typeof retry==="function")retry();};close.onclick=()=>modal.remove();card.append(title,body,instruction,note,open,done,close);modal.append(card);document.body.append(modal);
 };
 
@@ -772,7 +772,7 @@ function ensureFeatureCenters() {
 
 function openAnywherePCSettings(){document.getElementById("apcAppSettings")?.classList.add("open");}
 async function openPhoneSystemSettings(){
- window.apcGuidePhoneSetting?.("battery","Unrestricted battery use helps Android keep the user-started AnywherePC monitoring service alive when the app is in the background. If your phone offers Auto-start, enable it too. These settings do not bypass force-stop or power-off.",()=>{document.getElementById("apcOpenPhoneSettings")?.click();});
+ window.apcGuidePhoneSetting?.("battery","Unrestricted battery use helps Android keep the user-started AnywherePC monitoring service alive when the app is in the background. If your phone offers Auto-start, enable it too. These settings do not bypass force-stop or power-off.");
 }
 
 function ensureDashboardNavigation() {
