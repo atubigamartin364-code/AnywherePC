@@ -131,13 +131,24 @@ function mount(client){
 function finish(){
  const s=readState(),missing=allItems.filter(x=>x[4]==="required"&&!s.done?.[x[0]]);
  if(missing.length){announce("Please complete the essential settings before continuing.");return}
- s.completedAt=new Date().toISOString();writeState(s);stopSpeech();active?.remove();active=null;window.dispatchEvent(new CustomEvent("dwse:setup-complete"));
+ s.completedAt=new Date().toISOString();writeState(s);
+ const setupClient=active?.client;
+ if(setupClient?.auth?.updateUser)setupClient.auth.updateUser({data:{dwse_smart_setup_completed_at:s.completedAt}}).catch(error=>console.warn("Could not sync Smart Setup completion to account:",error));
+ stopSpeech();active?.remove();active=null;window.dispatchEvent(new CustomEvent("dwse:setup-complete"));
 }
 export async function ensureSmartSetup(client){
- const s=readState();if(s.completedAt)return true;
+ let s=readState();
  if(busy)return false;busy=true;
- try{mount(client);return await new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}))}
- finally{busy=false}
+ try{
+  let accountCompletedAt=null;
+  try{const {data:{user},error}=await client.auth.getUser();if(!error)accountCompletedAt=user?.user_metadata?.dwse_smart_setup_completed_at||null}catch{}
+  if(accountCompletedAt){s.completedAt=s.completedAt||accountCompletedAt;writeState(s);return true}
+  if(s.completedAt)return true;
+  const alreadyReviewed=allItems.every(([id])=>!!s.done?.[id]||!!s.skipped?.[id]);
+  if(alreadyReviewed){s.completedAt=new Date().toISOString();writeState(s);client.auth.updateUser({data:{dwse_smart_setup_completed_at:s.completedAt}}).catch(error=>console.warn("Could not sync migrated Smart Setup completion:",error));return true}
+  mount(client);
+  return await new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}));
+ }finally{busy=false}
 }
 export function openSmartSetup(client){currentIndex=0;mount(client);return new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}))}
 export function resetSmartSetup(client){localStorage.removeItem(KEY());return openSmartSetup(client)}
