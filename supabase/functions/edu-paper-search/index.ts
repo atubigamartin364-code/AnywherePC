@@ -26,6 +26,7 @@ function institutionDomain(institution: string): string {
     [/kumasi technical university|\bkstu\b/, "ktu.edu.gh"],
     [/university of cape coast|\bucc\b/, "ucc.edu.gh"],
     [/kwame nkrumah university|\bknust\b/, "knust.edu.gh"],
+    [/gbewaa college of education|\bgbewaa\b/, ""],
   ];
   return known.find(([pattern]) => pattern.test(value))?.[1] || "";
 }
@@ -91,6 +92,10 @@ Deno.serve(async (req: Request) => {
     const queries: string[] = [];
     queries.push(['"' + c.institution + '"', subject, academic, "(past questions OR past papers OR examination paper)"].filter(Boolean).join(" ").slice(0, 420));
     if (c.domain) queries.push(["site:" + c.domain, subject, "(past questions OR past papers OR examination)"].filter(Boolean).join(" ").slice(0, 420));
+    if (/college of education|teacher training|nursing|midwifery|health training|agriculture college/i.test(c.institution)) {
+      queries.push(['"' + c.institution + '"', '"past questions" OR "past examination papers" OR "course materials"'].join(" ").slice(0, 420));
+      queries.push(['"' + c.institution + '"', subject, "Ghana examination questions"].filter(Boolean).join(" ").slice(0, 420));
+    }
     queries.push([subject, "Ghana university technical university", "past questions examination paper"].filter(Boolean).join(" ").slice(0, 420));
 
     const controller = new AbortController();
