@@ -28,6 +28,7 @@ const isNativeIOS = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 
 
 const $ = (id) => document.getElementById(id);
 const NativeSettingsGuide = registerPlugin("SettingsGuide");
+window.apcOpenGuidedSetting = async (setting) => { if (isNativeAndroid) return NativeSettingsGuide.openDeviceSetting({setting}); if (isNativeIOS) { window.location.href = "app-settings:"; return {opened:false}; } return {opened:false}; };
 window.apcGuidePhoneSetting = (kind, explanation, retry) => {
  const old=document.getElementById("apcPhoneSettingGuide");old?.remove();
  const labels={camera:"Camera permission",location:"Location permission",notifications:"Notifications",bluetooth:"Bluetooth",usage:"Usage access",battery:"Battery optimisation",app:"AnywherePC app permissions"};
@@ -1001,7 +1002,9 @@ function ensureBrowserMonitoringHint() {
 }
 
 async function startDashboard() {
-  if (!(await ensureSmartSetup())) return;
+  const { data: { user: setupUser } } = await client.auth.getUser();
+  window.apcSetupUserId = setupUser?.id || "signed-in-user";
+  if (!(await ensureSmartSetup(client))) return;
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   ensureBrowserMonitoringHint();
   show("dashboard");
@@ -1031,7 +1034,7 @@ async function startDashboard() {
       ["Lecturer workspace", () => initLecturerWorkspace(client)],
       ["Live classroom", () => initLiveClassroom(client)],
       ["Dashboard navigation", ensureDashboardNavigation],
-      ["DWSE Smart Setup & Help", () => openSmartSetup()]
+      ["DWSE Smart Setup & Help", () => openSmartSetup(client)]
     ];
     for (const [name, initialize] of modules) {
       try {
