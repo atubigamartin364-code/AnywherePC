@@ -271,7 +271,7 @@ export function initEduVault(client) {
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
       const rows=Array.isArray(data?.results)?data.results:[];
-      if(!rows.length){results.innerHTML='<div class="ev-empty">No matching public web results were found. Try the course code, a shorter subject name, or the institution library tab.</div>';out.textContent="No public matches found.";return;}
+      if(!rows.length){const msg=data?.note||"No matching past-question source was found for this institution. EduVault will not substitute another school or show unrelated papers.";const box=document.createElement("div");box.className="ev-empty";box.textContent=msg+" You can try a course code or contribute an authorised paper.";results.appendChild(box);out.textContent="No institution-matched past-question sources found.";return;}
       rows.forEach(row=>{
         const card=document.createElement("article");card.className="ev-card";
         const title=document.createElement("h4");title.textContent=row.title||"Untitled source";
@@ -284,7 +284,7 @@ export function initEduVault(client) {
         else {const note=document.createElement("span");note.className="ev-small";note.textContent="This platform may require sign-in; in-app extraction is not offered.";actions.append(note);}
         actions.append(a);card.append(title,meta,desc,badge,actions);results.appendChild(card);
       });
-      out.textContent=rows.length+" source result(s) found for: "+(data.query||"your search")+".";
+      out.textContent=rows.length+" institution-matched past-question source(s) found for "+(body.institution||"your search")+". "+(data.note||"Verify each paper before use.");
     }catch(e){out.textContent="Live search unavailable: "+(e.message||"Please try again.");results.innerHTML='<div class="ev-empty">Your approved EduVault archive and official library links are still available.</div>';}
     finally{button.disabled=false;}
   }
