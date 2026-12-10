@@ -866,7 +866,7 @@ function showDashboardFeature(targetId, recordHistory=true){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
  if(!history.state?.apcDashboard)history.replaceState({apcDashboard:true,feature:"apcOverview"},"",location.href);
  if(recordHistory&&history.state?.feature!==targetId)history.pushState({apcDashboard:true,feature:targetId},"",location.href);
- const historyNames={apcOverview:"Workspace overview",deviceList:"My devices",apcFeatureCenters:"Device tools",apcDocumentTools:"PDF tools, converter and scanner",anywherepcPairing:"Device pairing",anywherepcInvitations:"Device invitations",apcStudyCenter:"Study centre",apcEduVault:"AnywherePC EduVault",apcAITSupport:"AI IT Assistant",apcSupportCenter:"Support centre",apcFilesPanel:"File transfer",apcStreamPanel:"Screen sharing",apcCloudPanel:"Cloud files",apcActivityCentre:"Activity Centre",apcSubscriptionCenter:"My plan & usage",apcLecturerWorkspace:"Lecturer workspace",apcLiveClassroom:"Live lectures & classroom"};
+ const historyNames={apcOverview:"Workspace overview",deviceList:"My devices",apcFeatureCenters:"Device tools",apcDocumentTools:"PDF tools, converter and scanner",anywherepcPairing:"Device pairing",anywherepcInvitations:"Device invitations",apcStudyCenter:"Study centre",apcEduVault:"AnywherePC EduVault",apcAITSupport:"AI IT Assistant",apcSupportCenter:"Support centre",apcFilesPanel:"File transfer",apcStreamPanel:"Screen sharing",apcCloudPanel:"Cloud files",apcActivityCentre:"Activity Centre",apcSubscriptionCenter:"My plan & usage",apcLecturerWorkspace:"Lecturer workspace",apcLiveClassroom:"Live lectures & classroom",apcLiveClassroom:"Live lectures & classroom"};
  const historyTarget=targetId==="deviceList"?"#deviceList":"#"+targetId;
  window.apcRecordWorkspaceActivity?.({kind:"page",action:"visit",title:historyNames[targetId]||targetId,destination:historyTarget});
  const roots=["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcSupportCenter","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre","apcSubscriptionCenter","apcLecturerWorkspace","apcLiveClassroom"];
@@ -896,6 +896,10 @@ function showDashboardFeature(targetId, recordHistory=true){
 window.addEventListener("popstate",event=>{if(event.state?.apcDashboard)showDashboardFeature(event.state.feature||"apcOverview",false)});
 window.apcNavigateTo=(targetId)=>showDashboardFeature(String(targetId||"apcOverview").replace(/^#/,""));
 window.apcShowDashboardFeature=window.apcNavigateTo;
+window.apcOpenLiveClassroom=()=>{
+ const open=()=>{const target=document.getElementById("apcLiveClassroom");if(!target)return false;showDashboardFeature("apcLiveClassroom");target.classList.remove("apc-view-hidden");target.scrollIntoView({behavior:"smooth",block:"start"});return true;};
+ if(open())return;let attempts=0;const timer=setInterval(()=>{if(open()||++attempts>=30)clearInterval(timer);},100);
+};
 window.apcOpenLiveClassroom=()=>{
  const open=()=>{
   const target=document.getElementById("apcLiveClassroom");
