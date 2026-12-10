@@ -39,10 +39,11 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available >/dev/null
 
-      - name: Install web and iOS dependencies
+      - name: Install dependencies and audit known vulnerabilities
         run: |
           npm install
           npm install @capacitor/ios@^7.4.3
+          npm audit --audit-level=high
 
       - name: Validate JavaScript
         run: find www/src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
