@@ -13,6 +13,7 @@ import { initDocumentTools } from "./document-tools.js";
 import { initUpdateCenter } from "./update-center.js";
 import { initDesktopAuth, startDesktopGoogleOAuth, isDesktopShell } from "./desktop-auth.js";
 import { initSubscriptionCenter } from "./subscription-center.js";
+import { ensureSmartSetup, openSmartSetup } from "./smart-setup.js";
 import { createClient } from "@supabase/supabase-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { BiometricAuth } from "@aparajita/capacitor-biometric-auth";
@@ -999,7 +1000,8 @@ function ensureBrowserMonitoringHint() {
   if (target) target.parentNode.insertBefore(hint, target);
 }
 
-function startDashboard() {
+async function startDashboard() {
+  if (!(await ensureSmartSetup())) return;
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   ensureBrowserMonitoringHint();
   show("dashboard");
@@ -1028,7 +1030,8 @@ function startDashboard() {
       ["Student secure assessments", () => initExamGuardStudent(client)],
       ["Lecturer workspace", () => initLecturerWorkspace(client)],
       ["Live classroom", () => initLiveClassroom(client)],
-      ["Dashboard navigation", ensureDashboardNavigation]
+      ["Dashboard navigation", ensureDashboardNavigation],
+      ["DWSE Smart Setup & Help", () => openSmartSetup()]
     ];
     for (const [name, initialize] of modules) {
       try {
