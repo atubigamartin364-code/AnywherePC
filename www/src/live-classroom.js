@@ -108,7 +108,7 @@ export function initLiveClassroom(client){
   await liveRoom.localParticipant.setCameraEnabled(true);
   for(const pub of liveRoom.localParticipant.videoTrackPublications.values()){if(pub.track){const tile=document.createElement("div");tile.className="lc-video-tile";tile.dataset.identity=user.id;const label=document.createElement("div");label.className="lc-meta";label.textContent="You · Live broadcast";tile.append(label,pub.track.attach());$("lcVideoTiles").prepend(tile);}}
   set("lcVideoStatus","You are live. Your camera and microphone are being broadcast to connected students.");
-  $("lcVideoStart").hidden=true;
+  $("lcVideoMic").textContent="Mute microphone";$("lcVideoCam").textContent="Turn camera off";$("lcVideoStart").hidden=true;
  }
  async function toggleClassMic(){if(!liveRoom||!livekitCanPublish)return;const enabled=liveRoom.localParticipant.isMicrophoneEnabled;await liveRoom.localParticipant.setMicrophoneEnabled(!enabled);$("lcVideoMic").textContent=enabled?"Turn microphone on":"Mute microphone";}
  async function toggleClassCamera(){if(!liveRoom||!livekitCanPublish)return;const enabled=liveRoom.localParticipant.isCameraEnabled;await liveRoom.localParticipant.setCameraEnabled(!enabled);$("lcVideoCam").textContent=enabled?"Turn camera on":"Turn camera off";}
