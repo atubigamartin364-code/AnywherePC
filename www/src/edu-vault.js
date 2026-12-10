@@ -347,11 +347,20 @@ export function initEduVault(client) {
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
       if(!data?.content)throw new Error("No readable text was found on this source.");
-      const links=Array.isArray(data.relatedSources)?data.relatedSources:[];
+      let links=Array.isArray(data.relatedSources)?data.relatedSources:[];
       const institution=(row.institution||status("evWebInstitution").value.trim()).toLowerCase();
+      const terms=institution.split(/[^a-z0-9]+/).filter(t=>t.length>3&&!["college","education","university","technical","school","ghana"].includes(t));
       const directoryPage=!!data.directoryPage||/choose your institution|across universities and colleges|past questions across|university and college past questions|nursing and colleges of education/i.test(data.content);
+      // Fallback: derive exact-school links directly from extracted Markdown when the
+      // edge function's relatedSources list is empty or incomplete.
+      if(directoryPage&&terms.length){
+        const discovered=[...data.content.matchAll(/\\[([^\\]]{3,180})\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*)\\)/g)].map(m=>{
+          try{const u=new URL(m[2],row.url);return{title:m[1],url:u.toString(),domain:u.hostname};}catch{return null;}
+        }).filter(Boolean);
+        const merged=[...links,...discovered];
+        links=merged.filter((link,index)=>merged.findIndex(x=>x.url===link.url)===index);
+      }
       if(directoryPage&&depth<2){
-        const terms=institution.split(/[^a-z0-9]+/).filter(t=>t.length>3&&!["college","education","university","technical","school","ghana"].includes(t));
         const exactLink=links.find(link=>{const hay=(link.title+" "+link.url).toLowerCase();return terms.length>0&&terms.every(term=>hay.includes(term))&&/past.?question|past.?paper|examination|question.?paper/i.test(hay);});
         if(exactLink){status("evReaderStatus").textContent="This source is a directory. EduVault found the exact "+(row.institution||"institution")+" page and is opening it inside the app…";return await readSourceInVault({title:exactLink.title,domain:exactLink.domain,url:exactLink.url,institution:row.institution||status("evWebInstitution").value.trim()},button,depth+1);}
         currentExtractedPaper=null;currentPaperSource=null;status("evSolverPanel").hidden=true;
