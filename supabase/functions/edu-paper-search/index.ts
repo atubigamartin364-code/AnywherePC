@@ -36,6 +36,8 @@ function scoreResult(item: any, c: { institution: string; domain: string; course
   let parsed: URL;
   try { parsed = new URL(url); } catch { return null; }
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+  const blockedSearchHosts = ["google.com","bing.com","yahoo.com","duckduckgo.com","search.brave.com"];
+  if (blockedSearchHosts.some(domain => host === domain || host.endsWith("." + domain))) return null;
   const title = clean(item.title || "Untitled result", 220);
   const description = clean(item.description || item.snippet || "", 500);
   const hay = normalise([title, description, host, url].join(" "));
@@ -60,8 +62,19 @@ function scoreResult(item: any, c: { institution: string; domain: string; course
   if (c.year && hay.includes(normalise(c.year))) { score += 2; reasons.push("Academic-year match"); }
   if (/nepal|india|pakistan|muranga|kenya|bangladesh/.test(hay) && !ghEdu && !known) { score -= 5; reasons.push("Lowered: likely unrelated country or institution"); }
   const isPdf = /\.pdf(?:$|[?#])/i.test(url) || item.category === "pdf";
-  const sourceClass = known ? "Institution-domain candidate" : ghEdu ? "Ghana education-domain candidate" : edu ? "Education-domain candidate" : "Third-party / general web source";
-  return { title, url, domain: host, description, isPdf, institutionDomainCandidate: known || ghEdu, sourceClass, relevanceScore: score, matchReasons: reasons.slice(0, 4), verified: false, status: "Unverified web result — confirm the document with the institution and check sharing rights." };
+  const hasPastPaperSignal = /past question|past paper|past examination|exam paper|examination paper|question paper|course material/.test(hay);
+  if (!hasPastPaperSignal) return null;
+  const genericInstitutionWords = new Set(["college","education","university","technical","school","of","the","and","nursing","training","midwifery","ghana"]);
+  const identityTerms = normalise(c.institution).split(" ").filter((term: string) => term.length > 2 && !genericInstitutionWords.has(term));
+  const exactInstitutionMatch = !c.institution || (identityTerms.length
+    ? identityTerms.every((term: string) => hay.includes(term))
+    : hay.includes(normalise(c.institution)));
+  if (!exactInstitutionMatch && !known) return null;
+  const socialOrLoginHost = /(^|\.)(facebook\.com|instagram\.com|tiktok\.com|linkedin\.com|x\.com|twitter\.com)$/.test(host);
+  if (socialOrLoginHost) return null;
+  const sourceClass = known ? "Institution-domain candidate" : ghEdu ? "Ghanaian education-domain candidate" : edu ? "Education-domain candidate" : "Institution-specific third-party source";
+  const directoryPage = /directory|index|all colleges|universities and colleges|past questions across/.test(hay);
+  return { title, url, domain: host, description, isPdf, readableCandidate: true, directoryPage, institutionDomainCandidate: known || ghEdu, sourceClass, relevanceScore: score + (exactInstitutionMatch ? 15 : 0), matchReasons: reasons.slice(0, 4), verified: false, status: "Institution-matched discovery lead — verify the exact paper, course, year and sharing permissions." };
 }
 
 Deno.serve(async (req: Request) => {
@@ -80,6 +93,64 @@ Deno.serve(async (req: Request) => {
     if (!apiKey) return reply({ error: "Live Past Paper Search is not configured. The local approved archive remains available." }, 503);
 
     const body = await req.json().catch(() => ({}));
+    if (body?.mode === "read") {
+      const rawUrl = typeof body.url === "string" ? body.url.trim() : "";
+      let target: URL;
+      try { target = new URL(rawUrl); } catch { return reply({ error: "A valid source URL is required." }, 400); }
+      const host = target.hostname.toLowerCase();
+      if (target.protocol !== "https:" || target.username || target.password ||
+          /^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|169\\.254\\.|\\[::1\\])/.test(host) ||
+          !host.includes(".")) {
+        return reply({ error: "Only public HTTPS websites and document links can be read." }, 400);
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30000);
+      try {
+        const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ url: target.toString(), formats: ["markdown"], onlyMainContent: true, parsers: ["pdf"], maxAge: 0 }),
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload?.success === false) {
+          console.error("EduVault source extraction failed", response.status, JSON.stringify(payload).slice(0, 500));
+          return reply({ error: response.status === 403 || response.status === 401
+            ? "The source restricts automated reading or requires access. Open it through the institution's authorised access route."
+            : "The source could not be extracted. It may be blocked, unavailable or unsupported." }, 502);
+        }
+        const data = payload?.data || payload;
+        const content = typeof data?.markdown === "string" ? data.markdown.trim() : "";
+        if (!content) return reply({ error: "No readable text was found. The source may be scanned or image-only." }, 422);
+        const limit = 18000;
+        const institution = clean(body.institution, 120);
+        const institutionTerms = normalise(institution).split(" ").filter((term: string) => term.length > 2);
+        const relatedSources: Array<{ title: string; url: string; domain: string }> = [];
+        const linkPattern = /\[([^\]]{3,180})\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g;
+        for (const match of content.matchAll(linkPattern)) {
+          if (relatedSources.length >= 8) break;
+          const label = clean(match[1], 180);
+          let linked: URL;
+          try { linked = new URL(match[2], target); } catch { continue; }
+          if (linked.protocol !== "https:" || linked.username || linked.password) continue;
+          const linkText = normalise(label + " " + linked.pathname + " " + linked.hostname);
+          const institutionMatch = institutionTerms.length > 0 && institutionTerms.some((term: string) => linkText.includes(term));
+          const paperSignal = /past question|past questions|past paper|past papers|examination|question paper|course material/.test(linkText);
+          if (!institutionMatch || !paperSignal || relatedSources.some(item => item.url === linked.toString())) continue;
+          relatedSources.push({ title: label, url: linked.toString(), domain: linked.hostname });
+        }
+        return reply({
+          title: clean(data?.metadata?.title || target.hostname, 220),
+          domain: target.hostname,
+          relatedSources,
+          content: content.slice(0, limit),
+          truncated: content.length > limit,
+          contentType: /\\.pdf(?:$|[?#])/i.test(target.pathname) ? "PDF text extraction" : "Web page text extraction",
+          sourceUrl: target.toString(),
+          attribution: "Original source retained; extraction is for in-app study preview only."
+        });
+      } finally { clearTimeout(timer); }
+    }
     const c = {
       search: clean(body.search, 180), institution: clean(body.institution, 120),
       course: clean(body.course, 120), programme: clean(body.programme, 100),
@@ -96,7 +167,7 @@ Deno.serve(async (req: Request) => {
       queries.push(['"' + c.institution + '"', '"past questions" OR "past examination papers" OR "course materials"'].join(" ").slice(0, 420));
       queries.push(['"' + c.institution + '"', subject, "Ghana examination questions"].filter(Boolean).join(" ").slice(0, 420));
     }
-    queries.push([subject, "Ghana university technical university", "past questions examination paper"].filter(Boolean).join(" ").slice(0, 420));
+    queries.push([`"${c.institution}"`, subject, "Ghana past questions examination paper"].filter(Boolean).join(" ").slice(0, 420));
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
@@ -132,8 +203,8 @@ Deno.serve(async (req: Request) => {
     const results = [...unique.values()].sort((a, b) => b.relevanceScore - a.relevanceScore || Number(b.institutionDomainCandidate) - Number(a.institutionDomainCandidate) || Number(b.isPdf) - Number(a.isPdf)).slice(0, 8);
     return reply({
       query: queries[0], queriesRun: queries.length, results, count: results.length, provider: "Firecrawl",
-      ranking: "Institutional-domain and course relevance ranking; third-party sources are retained but ranked lower.",
-      note: "Search results are discovery leads, not verified past papers. EduVault has not authenticated the document, institution, examination year, or permission to redistribute it."
+      ranking: "Only institution-name-matched past-question discovery leads are returned; generic results from other schools are excluded.",
+      note: results.length ? "Every result matched the searched institution and past-question terms. Results remain unverified until the actual paper and permissions are checked." : "No matching past-question source was found for this exact institution. EduVault will not substitute another school or show unrelated papers. Try another course term or contribute an authorised paper."
     });
   } catch (error) {
     console.error("EduVault paper search error", error);
