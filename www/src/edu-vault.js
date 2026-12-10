@@ -360,7 +360,7 @@ export function initEduVault(client) {
       // Fallback: derive exact-school links directly from extracted Markdown when the
       // edge function's relatedSources list is empty or incomplete.
       if(directoryPage&&terms.length){
-        const discovered=[...data.content.matchAll(/\\[([^\\]]{3,180})\\]\\((https?:\\/\\/[^\\s)]+|\\/[^\\s)]*)\\)/g)].map(m=>{
+        const discovered=[...data.content.matchAll(/\[([^\]]{3,180})\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g)].map(m=>{
           try{const u=new URL(m[2],row.url);return{title:m[1],url:u.toString(),domain:u.hostname};}catch{return null;}
         }).filter(Boolean);
         const merged=[...links,...discovered];
