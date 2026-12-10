@@ -96,7 +96,8 @@ async function loadPlatformSettings(){
   const {data,error}=await supabase.rpc("admin_get_platform_settings");
   if(error)throw error;
   const s=data||{};
-  $("publisherName").value=s.publisher_name||"DWSE Technologies";\n  setBillingUI(s.billing_enabled===true);
+  $("publisherName").value=s.publisher_name||"DWSE Technologies";
+  setBillingUI(s.billing_enabled===true);
   $("productName").value=s.product_name||"AnywherePC";
   $("updatePolicy").value=s.update_policy||"notify";
   $("minWebVersion").value=s.minimum_web_version||"1.0.0";
