@@ -69,7 +69,7 @@ export function initExamGuardStudent(client){
    if(error)throw error;
    const {data:p,error:pe}=await client.from("examguard_participants").select("id,session_id,student_id,matrix_number,full_name,status").eq("id",participantId).single();
    if(pe)throw pe;participant=p;
-   const {data:s,error:se}=await client.from("examguard_sessions").select("id,title,course_code,status,starts_at,ends_at,instructions,copy_paste_detection_enabled,app_switch_detection_enabled,detector_alarm_enabled,alarm_enabled,alarm_sound_enabled,alarm_vibration_enabled,alert_threshold").eq("id",p.session_id).single();
+   const {data:s,error:se}=await client.from("examguard_sessions").select("id,title,course_code,status,starts_at,ends_at,instructions,attendance_enabled,copy_paste_detection_enabled,app_switch_detection_enabled,detector_alarm_enabled,alarm_enabled,alarm_sound_enabled,alarm_vibration_enabled,alert_threshold").eq("id",p.session_id).single();
    if(se)throw se;if(s.status!=="active")throw new Error("This assessment is not active.");session=s;
    const [q,a,e]=await Promise.all([
     client.from("examguard_questions").select("id,question_number,question_text,max_marks,question_type,choices").eq("session_id",session.id).order("question_number"),
@@ -132,7 +132,8 @@ export function initExamGuardStudent(client){
    if(error)throw error;
    submitted=true;tracking=false;clearInterval(timer);viewObserver?.disconnect();
    root.querySelectorAll("[data-answer]").forEach(x=>x.disabled=true);
-   set("egExamStatus","Submission received. Your lecturer will review your answers. You can no longer edit this submission.");
+   let attendanceMessage="";if(session.attendance_enabled!==false){const checkout=await client.rpc("examguard_check_out",{p_session_id:session.id});attendanceMessage=checkout.error?" Attendance check-out could not be recorded: "+checkout.error.message:" Attendance recorded: "+Number(checkout.data||0)+" minutes.";}
+   set("egExamStatus","Submission received. Your lecturer will review your answers. You can no longer edit this submission."+attendanceMessage);
    b.textContent="Submitted";
   }catch(e){set("egExamStatus","Submission failed: "+(e?.message||e));b.disabled=false;}
  }
@@ -146,6 +147,7 @@ export function initExamGuardStudent(client){
   if(!$("egAcknowledge").checked){set("egBeginStatus","Acknowledge the ExamGuard notice before starting.");return;}
   if(submitted)return;
   try{
+   if(session.attendance_enabled!==false){const {error}=await client.rpc("examguard_check_in",{p_session_id:session.id});if(error)throw new Error("Attendance check-in failed: "+error.message);}
    if(window.AudioContext){audioContext=new AudioContext();await audioContext.resume().catch(()=>{});}
    $("egBrief").hidden=true;$("egExam").hidden=false;
    set("egExamTitle",session.title);set("egExamStudent",participant.full_name+" · "+participant.matrix_number);
