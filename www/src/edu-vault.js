@@ -351,6 +351,12 @@ export function initEduVault(client) {
       const institution=(row.institution||status("evWebInstitution").value.trim()).toLowerCase();
       const terms=institution.split(/[^a-z0-9]+/).filter(t=>t.length>3&&!["college","education","university","technical","school","ghana"].includes(t));
       const directoryPage=!!data.directoryPage||/choose your institution|across universities and colleges|past questions across|university and college past questions|nursing and colleges of education/i.test(data.content);
+      const archiveLandingPage=/papers are uploaded by registered admin contributors|availability of genuine examination papers varies|complete the one-time access fee|archive opens as soon as payment is confirmed|genuine past papers depend on administrator uploads/i.test(data.content);
+      if(archiveLandingPage){
+        currentExtractedPaper=null;currentPaperSource=null;status("evSolverPanel").hidden=true;
+        status("evReaderStatus").textContent="This is the exact "+(row.institution||"institution")+" archive page, but it is an access/landing page—not an examination paper. The provider says genuine papers depend on administrator uploads and student access requires the displayed one-time fee. EduVault cannot access restricted papers without authorised access.";
+        status("evReaderText").textContent=data.content;status("evRelatedSources").hidden=true;return;
+      }
       // Fallback: derive exact-school links directly from extracted Markdown when the
       // edge function's relatedSources list is empty or incomplete.
       if(directoryPage&&terms.length){
