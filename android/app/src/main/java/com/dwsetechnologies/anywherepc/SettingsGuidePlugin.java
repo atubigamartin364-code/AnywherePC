@@ -1,5 +1,5 @@
 package com.dwsetechnologies.anywherepc;
-import android.Manifest;import android.content.Intent;import android.net.Uri;import android.provider.Settings;import com.getcapacitor.*;import com.getcapacitor.annotation.*;
+import android.Manifest;import android.content.Intent;import android.net.Uri;import android.provider.Settings;import android.os.Build;import android.os.Environment;import android.util.Base64;import android.content.ContentValues;import android.provider.MediaStore;import java.io.File;import java.io.FileOutputStream;import java.io.OutputStream;import com.getcapacitor.*;import com.getcapacitor.annotation.*;
 @CapacitorPlugin(name="SettingsGuide",permissions={@Permission(alias="camera",strings={Manifest.permission.CAMERA})})
 public final class SettingsGuidePlugin extends Plugin {
  @PluginMethod public void requestCameraPermission(PluginCall call){if(getPermissionState("camera")==PermissionState.GRANTED){JSObject r=new JSObject();r.put("granted",true);call.resolve(r);return;}requestPermissionForAlias("camera",call,"cameraPermissionResult");}
