@@ -45,8 +45,11 @@ const isDone=id=>!!readState().done?.[id];
 const setDone=(id,value)=>{const s=readState();s.done={...(s.done||{}),[id]:value};writeState(s)};
 const isNative=()=>!!window.Capacitor?.isNativePlatform?.();
 const nativeAndroid=()=>isNative()&&window.Capacitor.getPlatform()==="android";
-const speak=(message)=>{if(!active||active.mode==="text"||active.mode==="silent"||speechPaused||!window.speechSynthesis)return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.rate=1.08;u.pitch=1;u.volume=1;const voices=speechSynthesis.getVoices();const preferred=voices.find(v=>/^en(-|_)(GB|US)/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));if(preferred)u.voice=preferred;speechSynthesis.speak(u)};
-const stopSpeech=()=>{clearInterval(speechTimer);speechTimer=null;window.speechSynthesis?.cancel()};
+const speak=(message)=>{if(!active||active.mode==="text"||active.mode==="silent"||speechPaused)return;
+ if(window.apcSetupSpeech?.speak){window.apcSetupSpeech.speak({text:message,rate:1.08}).catch(()=>webSpeak(message));return}
+ webSpeak(message)};
+const webSpeak=(message)=>{if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.rate=1.08;u.pitch=1;u.volume=1;const voices=speechSynthesis.getVoices();const preferred=voices.find(v=>/^en(-|_)(GB|US)/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));if(preferred)u.voice=preferred;speechSynthesis.speak(u)};
+const stopSpeech=()=>{clearInterval(speechTimer);speechTimer=null;window.speechSynthesis?.cancel();window.apcSetupSpeech?.stop?.().catch?.(()=>{})};
 function announce(message){const line=active?.querySelector("#dwseGuideLine");if(line)line.textContent=message;if(active?.mode==="voice"||active?.mode==="both"){speak(message);clearInterval(speechTimer);speechTimer=setInterval(()=>{if(active&&!speechPaused)speak(message)},28000)}}
 function statusLabel(id){const state=readState();return state.done?.[id]?"Completed":state.skipped?.[id]?"Not using this feature":"Not confirmed"}
 function render(){
