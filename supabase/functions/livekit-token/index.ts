@@ -55,7 +55,7 @@ Deno.serve(async (req: Request) => {
     const roomName = "apc-" + roomId;
     const now = Math.floor(Date.now() / 1000);
     const toBase64Url = (value: Uint8Array) =>
-      btoa(String.fromCharCode(...value)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+      btoa(String.fromCharCode(...value)).replace(/=/g, "").replaceAll("+", "-").replaceAll("/", "_");
     const encodeJson = (value: unknown) =>
       toBase64Url(new TextEncoder().encode(JSON.stringify(value)));
     const header = encodeJson({ alg: "HS256", typ: "JWT" });
