@@ -10,31 +10,31 @@ function reply(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 function clean(value: unknown, max = 120): string {
-  return typeof value === "string" ? value.replace(/[<>\\u0000-\\u001f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, max) : "";
+  return typeof value === "string" ? value.replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
 function normalise(value: string): string {
-  return value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9.]+/g, " ").trim();
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9.]+/g, " ").trim();
 }
 function institutionDomain(institution: string): string {
   const value = normalise(institution);
   const known: Array<[RegExp, string]> = [
-    [/tamale technical university|\\btatu\\b/, "tatu.edu.gh"],
-    [/university of ghana|\\bug\\b/, "ug.edu.gh"],
-    [/accra technical university|\\batu\\b/, "atu.edu.gh"],
-    [/ghana communication technology university|\\bgctu\\b/, "gctu.edu.gh"],
-    [/ho technical university|\\bhtu\\b/, "htu.edu.gh"],
-    [/kumasi technical university|\\bkstu\\b/, "ktu.edu.gh"],
-    [/university of cape coast|\\bucc\\b/, "ucc.edu.gh"],
-    [/kwame nkrumah university|\\bknust\\b/, "knust.edu.gh"],
+    [/tamale technical university|\btatu\b/, "tatu.edu.gh"],
+    [/university of ghana|\bug\b/, "ug.edu.gh"],
+    [/accra technical university|\batu\b/, "atu.edu.gh"],
+    [/ghana communication technology university|\bgctu\b/, "gctu.edu.gh"],
+    [/ho technical university|\bhtu\b/, "htu.edu.gh"],
+    [/kumasi technical university|\bkstu\b/, "ktu.edu.gh"],
+    [/university of cape coast|\bucc\b/, "ucc.edu.gh"],
+    [/kwame nkrumah university|\bknust\b/, "knust.edu.gh"],
   ];
   return known.find(([pattern]) => pattern.test(value))?.[1] || "";
 }
 function scoreResult(item: any, c: { institution: string; domain: string; course: string; search: string; programme: string; level: string; year: string }) {
   const url = typeof item?.url === "string" ? item.url : "";
-  if (!/^https:\\/\\//i.test(url)) return null;
+  if (!/^https:\/\//i.test(url)) return null;
   let parsed: URL;
   try { parsed = new URL(url); } catch { return null; }
-  const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
   const title = clean(item.title || "Untitled result", 220);
   const description = clean(item.description || item.snippet || "", 500);
   const hay = normalise([title, description, host, url].join(" "));
@@ -42,7 +42,7 @@ function scoreResult(item: any, c: { institution: string; domain: string; course
   let score = 0;
   const known = !!c.domain && (host === c.domain || host.endsWith("." + c.domain));
   const ghEdu = host.endsWith(".edu.gh") || host.endsWith(".ac.gh");
-  const edu = ghEdu || /\\.(edu|ac\\.[a-z]{2})$/i.test(host);
+  const edu = ghEdu || /\.(edu|ac\.[a-z]{2})$/i.test(host);
   if (known) { score += 16; reasons.push("Matches the institution's known domain"); }
   else if (ghEdu) { score += 9; reasons.push("Ghanaian education-domain candidate"); }
   else if (edu) { score += 4; reasons.push("Education-domain candidate"); }
@@ -58,7 +58,7 @@ function scoreResult(item: any, c: { institution: string; domain: string; course
   if (c.level && hay.includes(normalise(c.level))) { score += 2; reasons.push("Level match"); }
   if (c.year && hay.includes(normalise(c.year))) { score += 2; reasons.push("Academic-year match"); }
   if (/nepal|india|pakistan|muranga|kenya|bangladesh/.test(hay) && !ghEdu && !known) { score -= 5; reasons.push("Lowered: likely unrelated country or institution"); }
-  const isPdf = /\\.pdf(?:$|[?#])/i.test(url) || item.category === "pdf";
+  const isPdf = /\.pdf(?:$|[?#])/i.test(url) || item.category === "pdf";
   const sourceClass = known ? "Institution-domain candidate" : ghEdu ? "Ghana education-domain candidate" : edu ? "Education-domain candidate" : "Third-party / general web source";
   return { title, url, domain: host, description, isPdf, institutionDomainCandidate: known || ghEdu, sourceClass, relevanceScore: score, matchReasons: reasons.slice(0, 4), verified: false, status: "Unverified web result — confirm the document with the institution and check sharing rights." };
 }
@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
     for (const item of merged) {
       const scored = scoreResult(item, c);
       if (!scored) continue;
-      const key = scored.url.split("#")[0].replace(/\\/$/, "").toLowerCase();
+      const key = scored.url.split("#")[0].replace(/\/$/, "").toLowerCase();
       const prior = unique.get(key);
       if (!prior || scored.relevanceScore > prior.relevanceScore) unique.set(key, scored);
     }
