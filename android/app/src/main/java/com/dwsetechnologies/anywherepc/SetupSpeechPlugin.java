@@ -15,7 +15,8 @@ public final class SetupSpeechPlugin extends Plugin {
     public void speak(PluginCall call) {
         String message = call.getString("text", "").trim();
         if (message.isEmpty()) { call.reject("Speech text is empty."); return; }
-        final float rate = Math.max(0.85f, Math.min(1.25f, (float) call.getDouble("rate") == null ? 1.08f : call.getDouble("rate").floatValue()));
+        Double requestedRate = call.getDouble("rate");
+        final float rate = (float) Math.max(0.85, Math.min(1.25, requestedRate == null ? 1.08 : requestedRate));
         if (engine != null && ready) {
             engine.setSpeechRate(rate);
             int result = engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, "dwse-setup-" + System.currentTimeMillis());
