@@ -40,6 +40,8 @@ function scoreResult(item: any, c: { institution: string; domain: string; course
   if (blockedSearchHosts.some(domain => host === domain || host.endsWith("." + domain))) return null;
   const title = clean(item.title || "Untitled result", 220);
   const description = clean(item.description || item.snippet || "", 500);
+  const titleDesc = normalise(title+" "+description);
+  if(/admission list|admissions list|admission notice|admitted students|application form|fee schedule/.test(titleDesc)) return null;
   const hay = normalise([title, description, host, url].join(" "));
   const reasons: string[] = [];
   let score = 0;
@@ -124,6 +126,7 @@ Deno.serve(async (req: Request) => {
         if (!content) return reply({ error: "No readable text was found. The source may be scanned or image-only." }, 422);
         const limit = 18000;
         const institution = clean(body.institution, 120);
+        const directoryPage = /choose your institution|across universities and colleges|past questions across|university and college past questions|nursing and colleges of education/i.test(content) || (content.match(/\[[^\]]+past questions?\]\(https?:\/\//gi)||[]).length>=5;
         const institutionTerms = normalise(institution).split(" ").filter((term: string) => term.length > 2);
         const relatedSources: Array<{ title: string; url: string; domain: string }> = [];
         const linkPattern = /\[([^\]]{3,180})\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g;
@@ -143,6 +146,7 @@ Deno.serve(async (req: Request) => {
           title: clean(data?.metadata?.title || target.hostname, 220),
           domain: target.hostname,
           relatedSources,
+          directoryPage,
           content: content.slice(0, limit),
           truncated: content.length > limit,
           contentType: /\\.pdf(?:$|[?#])/i.test(target.pathname) ? "PDF text extraction" : "Web page text extraction",
