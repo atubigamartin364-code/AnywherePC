@@ -40,7 +40,7 @@ Deno.serve(async(req)=>{
   if(!Number.isFinite(detected.getTime())||detected.getTime()>Date.now()+300000||Date.now()-detected.getTime()>86400000)return reply({error:"Encounter timestamp outside accepted 24-hour window"},400);
   const {data:beacon,error:beaconError}=await admin.from("device_ble_beacons").select("device_id,owner_id").eq("beacon_hash",beaconHash).gt("expires_at",new Date().toISOString()).maybeSingle();
   if(beaconError)throw beaconError;
-  if(!beacon)return reply({success:true,matched:false});
+  if(!beacon)return reply({success:true,matched:false,pending:true,retry_after_seconds:60},409);
   const {data:observedEnrollment,error:observedEnrollmentError}=await admin.from("device_recovery_enrollments")
     .select("enrollment_status,community_bluetooth_enabled")
     .eq("device_id",beacon.device_id).eq("owner_id",beacon.owner_id).maybeSingle();
