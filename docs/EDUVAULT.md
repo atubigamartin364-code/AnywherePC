@@ -45,3 +45,12 @@ To reject a submission, set `status = 'rejected'`. Do not give ordinary student 
 - The archive starts empty. Public search engines and student submissions do not automatically grant rights to republish documents; seed the archive only with authorised/publicly shareable sources.
 - The current release supports metadata search, private file upload/download, source-linked live web discovery, and text-based AI tutoring. Automated institutional repository crawling, OCR of uploaded scans, AI marking of complete PDF papers, institution partnerships, moderation dashboard, quotas, and billing are future phases.
 - Do not label AI-generated practice material as a real past examination paper.
+
+
+## Ghana Colleges of Education and colleges
+
+- The live finder includes a searchable quick-pick directory of Ghana Colleges of Education. Selecting a college fills the institution field and searches for its examination papers and course resources inside EduVault's search workflow.
+- The contribution form distinguishes Colleges of Education, general colleges, nursing/midwifery/health training colleges, and colleges of agriculture.
+- College searches use institution-specific query variants even when no official domain mapping is available. Domains are not invented or treated as official without evidence.
+- The directory seed follows the Ministry of Education 2026 Programme-Based Budget Estimates list of 49 public Colleges of Education and adds other named institutions found in official college/admissions references. It is a discovery directory, not an accreditation register.
+- Reference: Ministry of Education, 2026 Budget Estimates, Colleges of Education list, page 78; official University of Ghana College of Education affiliate-colleges page; Colleges of Education admissions requirements.
