@@ -22,7 +22,7 @@ export function initLecturerWorkspace(client){
  const selectTab=name=>{root.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===name)));root.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==name);};
  root.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
  $("lwBack").onclick=()=>window.apcShowDashboardFeature?window.apcShowDashboardFeature("apcOverview"):root.classList.add("apc-view-hidden");
- $("lwLiveClassroom").onclick=()=>window.apcShowDashboardFeature?window.apcShowDashboardFeature("apcLiveClassroom"):document.getElementById("apcLiveClassroom")?.classList.remove("apc-view-hidden");
+ $("lwLiveClassroom").onclick=()=>window.apcOpenLiveClassroom?window.apcOpenLiveClassroom():window.apcShowDashboardFeature?.("apcLiveClassroom");
  async function access(){
   user=await getUser();
   const [p,a]=await Promise.all([client.from("lecturer_profiles").select("*").eq("user_id",user.id).maybeSingle(),client.rpc("is_platform_admin")]);
