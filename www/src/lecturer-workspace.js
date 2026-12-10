@@ -100,7 +100,22 @@ export function initLecturerWorkspace(client){
    return "<div class='lw-row'><b>"+esc(student.full_name)+" · "+esc(student.matrix_number)+"</b><div class='lw-meta'>"+esc(editing)+" · "+drafts+" draft answer(s) · "+submitted+" submitted answer(s) · "+questionCount+" question(s)</div><div class='lw-meta'>Last saved: "+(latest?.last_saved_at||latest?.submitted_at?new Date(latest.last_saved_at||latest.submitted_at).toLocaleString():"No saved answer yet")+" · Joined "+new Date(student.joined_at).toLocaleString()+"</div></div>";
   }).join("")||"No verified participants yet.";
  }
- function renderEvents(){const visible=eventRows.filter(e=>e.activity_state!=="archived");$("lwEventsList").innerHTML=visible.map(e=>"<div class='lw-row'><b>"+esc(e.event_type)+" · "+esc(e.event_result)+"</b><div class='lw-meta'>"+esc(students.find(s=>s.student_id===e.student_id)?.full_name||"Student")+" · "+esc(students.find(s=>s.student_id===e.student_id)?.matrix_number||e.student_id)+" · "+new Date(e.occurred_at).toLocaleString()+" · "+esc(e.source_app||"No app identity collected")+"</div><div class='lw-meta'>"+esc(JSON.stringify(e.evidence||{}).slice(0,300))+"</div><button class='lw-secondary' data-archive='"+esc(e.id)+"'>Archive from active view</button></div>").join("")||"No ExamGuard events.";root.querySelectorAll("[data-archive]").forEach(b=>b.onclick=async()=>{const {error}=await client.from("examguard_events").update({activity_state:"archived"}).eq("id",b.dataset.archive);if(error)alert(error.message);else loadEvents();});}
+ function renderEvents(){
+  const rows=eventRows;
+  $("lwEventsList").innerHTML=rows.map(e=>{
+   const archived=e.activity_state==="archived";
+   return "<div class='lw-row'><b>"+esc(e.event_type)+" · "+esc(e.event_result)+(archived?" · ARCHIVED":"")+"</b><div class='lw-meta'>"+esc(students.find(s=>s.student_id===e.student_id)?.full_name||"Student")+" · "+esc(students.find(s=>s.student_id===e.student_id)?.matrix_number||e.student_id)+" · "+new Date(e.occurred_at).toLocaleString()+" · "+esc(e.source_app||"No app identity collected")+"</div><div class='lw-meta'>"+esc(JSON.stringify(e.evidence||{}).slice(0,300))+"</div><button class='lw-secondary' data-event-id='"+esc(e.id)+"' data-event-state='"+(archived?"active":"archived")+"'>"+(archived?"Restore to active view":"Archive from active view")+"</button></div>";
+  }).join("")||"No ExamGuard events.";
+  root.querySelectorAll("[data-event-id]").forEach(b=>b.onclick=async()=>{
+   b.disabled=true;
+   try{
+    const {data,error}=await client.rpc("examguard_set_event_activity",{p_event_id:Number(b.dataset.eventId),p_activity_state:b.dataset.eventState});
+    if(error)throw error;
+    if(data!==true)throw new Error("The event status was not changed.");
+    await loadEvents();
+   }catch(e){alert(e?.message||String(e));b.disabled=false;}
+  });
+ }
  async function loadEvents(){const id=$("lwEventSelect").value;if(!id)return;const [e,p]=await Promise.all([client.from("examguard_events").select("id,student_id,event_type,event_result,source_app,occurred_at,evidence,activity_state").eq("session_id",id).order("occurred_at",{ascending:false}).limit(100),client.from("examguard_participants").select("student_id,matrix_number,full_name,status,joined_at").eq("session_id",id)]);if(e.error||p.error){set("lwEventsList",e.error?.message||p.error?.message);return;}eventRows=e.data||[];students=p.data||[];renderEvents();renderLiveProgress();}
 
  function scheduleLiveRefresh(id){if(liveRefreshTimer)clearTimeout(liveRefreshTimer);liveRefreshTimer=setTimeout(()=>{if(selected?.id===id)openAssessment(id).catch(e=>set("lwAttendanceSummary","Live refresh failed: "+(e?.message||e)));},650);}
