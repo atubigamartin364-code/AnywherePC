@@ -16,6 +16,26 @@
 <div class="row"><label><input id="allFeatures" type="checkbox" style="width:auto;margin-right:6px">Unlock all premium features</label><label><input id="forever" type="checkbox" style="width:auto;margin-right:6px">Lifetime complimentary access (no expiry)</label></div>
 <div class="row"><button id="grant">Save account access</button><button id="revoke" class="danger">Remove override / return to subscription</button></div><p id="grantStatus" class="muted" aria-live="polite"></p></div>
 <div class="card"><h2>Subscription plan editor</h2><p class="muted">Prices are stored in pesewas (GHS 20 = 2,000 pesewas). Entitlements are JSON and will be used by feature gates when those are integrated.</p><label>Choose plan<select id="editPlan"></select></label><div class="formgrid"><label>Display name<input id="planName"></label><label>Monthly price (GHS)<input id="monthly" type="number" min="0" step=".01"></label><label>Yearly price (GHS)<input id="yearly" type="number" min="0" step=".01"></label><label>Trial days<input id="trial" type="number" min="0" max="365"></label></div><label>Entitlements JSON<textarea id="entitlements" spellcheck="false"></textarea></label><div class="row"><label><input id="planActive" type="checkbox" style="width:auto;margin-right:6px">Active</label><label><input id="planPublic" type="checkbox" style="width:auto;margin-right:6px">Visible to customers</label><button id="savePlan">Save plan settings</button></div><p id="planStatus" class="muted"></p></div>
+
+<div class="card"><h2>Platform, publisher & release controls</h2>
+<p class="muted">Manage public branding, maintenance state, account creation and app update policy. These settings are stored centrally and checked by the website and app clients. Changing the publisher label does not replace a trusted code-signing certificate.</p>
+<div class="formgrid">
+<label>Publisher name<input id="publisherName" maxlength="80"></label>
+<label>Product name<input id="productName" maxlength="80"></label>
+<label>Update policy<select id="updatePolicy"><option value="notify">Notify users (recommended)</option><option value="required">Require update for supported clients</option><option value="manual">Manual updates only</option></select></label>
+<label>Minimum web version<input id="minWebVersion" placeholder="1.0.0"></label>
+<label>Minimum Android version<input id="minAndroidVersion" placeholder="1.0.0"></label>
+<label>Minimum Windows version<input id="minWindowsVersion" placeholder="1.0.0"></label>
+<label>Android download URL<input id="androidUrl" type="url" placeholder="https://…"></label>
+<label>Windows download URL<input id="windowsUrl" type="url" placeholder="https://…"></label>
+<label>Support URL (optional)<input id="supportUrl" type="url" placeholder="https://…"></label>
+</div>
+<label>Maintenance message<textarea id="maintenanceMessage" maxlength="500"></textarea></label>
+<div class="row"><label><input id="maintenanceMode" type="checkbox" style="width:auto;margin-right:6px">Maintenance mode</label><label><input id="signupsEnabled" type="checkbox" style="width:auto;margin-right:6px">Allow new account registration</label></div>
+<div class="row"><button id="savePlatformSettings">Save platform settings</button><button id="reloadPlatformSettings" class="secondary">Reload settings</button></div>
+<p id="platformSettingsStatus" class="muted" aria-live="polite"></p>
+<p class="muted">Security note: billing remains disabled. Do not paste signing certificates, private keys, Supabase service-role keys or Paystack secret keys into this page. Trusted Windows publisher status requires a valid Authenticode certificate configured as a protected GitHub Actions secret.</p>
+</div>
 <div class="card"><h2>Subscription audit trail</h2><div id="audit"></div></div>
 </section></main>
 <script type="module">
@@ -43,7 +63,44 @@ $("editPlan").addEventListener("change",fillPlan);
 $("grant").onclick=async()=>{if(!selected){say("grantStatus","Select an account first.","error");return}try{const forever=$("forever").checked,expiry=forever||!$("expiry").value?null:new Date($("expiry").value).toISOString();const {error}=await supabase.rpc("admin_set_subscription_override",{p_user_id:selected.user_id,p_plan_key:$("grantPlan").value,p_grant_all_features:$("allFeatures").checked,p_free_forever:forever,p_expires_at:expiry,p_reason:$("reason").value.trim()||null});if(error)throw error;say("grantStatus","Access updated and audit event recorded.","success");await load()}catch(e){say("grantStatus",e.message,"error")}};
 $("revoke").onclick=async()=>{if(!selected||!confirm("Remove this account's complimentary override? Its underlying subscription will apply."))return;try{const {error}=await supabase.rpc("admin_remove_subscription_override",{p_user_id:selected.user_id});if(error)throw error;say("grantStatus","Override removed.","success");await load()}catch(e){say("grantStatus",e.message,"error")}};
 $("savePlan").onclick=async()=>{try{const ent=JSON.parse($("entitlements").value);const {error}=await supabase.rpc("admin_manage_subscription_plan",{p_plan_key:$("editPlan").value,p_display_name:$("planName").value,p_monthly_pesewas:Math.round(Number($("monthly").value)*100),p_yearly_pesewas:Math.round(Number($("yearly").value)*100),p_trial_days:Number($("trial").value),p_entitlements:ent,p_is_active:$("planActive").checked,p_is_public:$("planPublic").checked});if(error)throw error;say("planStatus","Plan saved. The public plan catalogue is updated.","success");await load()}catch(e){say("planStatus",e.message,"error")}};
+
+async function loadPlatformSettings(){
+  say("platformSettingsStatus","Loading secure platform settings…");
+  const {data,error}=await supabase.rpc("admin_get_platform_settings");
+  if(error)throw error;
+  const s=data||{};
+  $("publisherName").value=s.publisher_name||"DWSE Technologies";
+  $("productName").value=s.product_name||"AnywherePC";
+  $("updatePolicy").value=s.update_policy||"notify";
+  $("minWebVersion").value=s.minimum_web_version||"1.0.0";
+  $("minAndroidVersion").value=s.minimum_android_version||"1.0.0";
+  $("minWindowsVersion").value=s.minimum_windows_version||"1.0.0";
+  $("androidUrl").value=s.android_download_url||"";
+  $("windowsUrl").value=s.windows_download_url||"";
+  $("supportUrl").value=s.support_url||"";
+  $("maintenanceMessage").value=s.maintenance_message||"";
+  $("maintenanceMode").checked=!!s.maintenance_mode;
+  $("signupsEnabled").checked=s.new_signups_enabled!==false;
+  say("platformSettingsStatus","Settings loaded from the protected database.","success");
+}
+$("reloadPlatformSettings").onclick=()=>loadPlatformSettings().catch(e=>say("platformSettingsStatus",e.message,"error"));
+$("savePlatformSettings").onclick=async()=>{
+  if(!confirm("Save these platform-wide settings? This changes the live public configuration."))return;
+  try{
+    const payload={
+      publisher_name:$("publisherName").value.trim(),product_name:$("productName").value.trim(),
+      update_policy:$("updatePolicy").value,minimum_web_version:$("minWebVersion").value.trim(),
+      minimum_android_version:$("minAndroidVersion").value.trim(),minimum_windows_version:$("minWindowsVersion").value.trim(),
+      android_download_url:$("androidUrl").value.trim(),windows_download_url:$("windowsUrl").value.trim(),
+      support_url:$("supportUrl").value.trim(),maintenance_message:$("maintenanceMessage").value.trim(),
+      maintenance_mode:$("maintenanceMode").checked,new_signups_enabled:$("signupsEnabled").checked
+    };
+    const {error}=await supabase.rpc("admin_update_platform_settings",{p_settings:payload});
+    if(error)throw error;
+    say("platformSettingsStatus","Platform settings saved. Public clients will read the new configuration.","success");
+  }catch(e){say("platformSettingsStatus",e.message,"error")}
+};
 $("signOut").onclick=async()=>{await supabase?.auth.signOut();location.href="./index.html"};
-(async()=>{try{if(!URL||!KEY)throw new Error("App connection configuration is missing.");supabase=createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:"anywherepc-auth-v1"}});const {data:{user},error}=await supabase.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in to AnywherePC first, then open the Platform Owner page.");const {data:isOwner,error:ownerError}=await supabase.rpc("is_platform_owner");if(ownerError)throw ownerError;if(isOwner!==true)throw new Error("Access denied. This page is restricted to the registered Platform Owner.");await load()}catch(e){$("status").textContent=e.message;$("status").classList.add("error")}})();
+(async()=>{try{if(!URL||!KEY)throw new Error("App connection configuration is missing.");supabase=createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage,storageKey:"anywherepc-auth-v1"}});const {data:{user},error}=await supabase.auth.getUser();if(error)throw error;if(!user)throw new Error("Sign in to AnywherePC first, then open the Platform Owner page.");const {data:isOwner,error:ownerError}=await supabase.rpc("is_platform_owner");if(ownerError)throw ownerError;if(isOwner!==true)throw new Error("Access denied. This page is restricted to the registered Platform Owner.");await load();await loadPlatformSettings()}catch(e){$("status").textContent=e.message;$("status").classList.add("error")}})();
 </script><script src="./src/navigation.js"></script>
 </body></html>
