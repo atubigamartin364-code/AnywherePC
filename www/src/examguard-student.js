@@ -132,7 +132,7 @@ export function initExamGuardStudent(client){
    if(error)throw error;
    submitted=true;tracking=false;clearInterval(timer);viewObserver?.disconnect();
    root.querySelectorAll("[data-answer]").forEach(x=>x.disabled=true);
-   let attendanceMessage="";if(session.attendance_enabled!==false){const checkout=await client.rpc("examguard_check_out",{p_session_id:session.id});attendanceMessage=checkout.error?" Attendance check-out could not be recorded: "+checkout.error.message:" Attendance recorded: "+Number(checkout.data||0)+" minutes.";}
+   let attendanceMessage="";if(session.attendance_enabled!==false){try{const checkout=await client.rpc("examguard_check_out",{p_session_id:session.id});attendanceMessage=checkout.error?" Attendance check-out could not be recorded: "+checkout.error.message:" Attendance recorded: "+Number(checkout.data||0)+" minutes.";}catch(attendanceError){attendanceMessage=" Attendance check-out is pending lecturer review.";}}
    set("egExamStatus","Submission received. Your lecturer will review your answers. You can no longer edit this submission."+attendanceMessage);
    b.textContent="Submitted";
   }catch(e){set("egExamStatus","Submission failed: "+(e?.message||e));b.disabled=false;}
