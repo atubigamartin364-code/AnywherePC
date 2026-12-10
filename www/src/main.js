@@ -897,7 +897,8 @@ window.addEventListener("popstate",event=>{if(event.state?.apcDashboard)showDash
 window.apcNavigateTo=(targetId)=>showDashboardFeature(String(targetId||"apcOverview").replace(/^#/,""));
 window.apcShowDashboardFeature=window.apcNavigateTo;
 window.apcReturnToDashboard=()=>{
- history.replaceState({apcDashboard:true,feature:"apcOverview"},"",location.href);
+ const url=new URL(location.href);url.searchParams.delete("lecture");url.hash="";
+ history.replaceState({apcDashboard:true,feature:"apcOverview"},"",url.toString());
  showDashboardFeature("apcOverview",false);
 };
 window.apcOpenLiveClassroom=()=>{
