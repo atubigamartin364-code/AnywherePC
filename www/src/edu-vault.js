@@ -314,7 +314,7 @@ export function initEduVault(client) {
       if(!data?.answer)throw new Error("The AI tutor returned no worked solutions.");
       const answer=data.answer.trim();
       result.textContent=answer;result.innerHTML=formatTutorText(answer);result.style.display="block";
-      const noQuestions=/no (?:actual )?(?:academic )?(?:examination )?questions? (?:were|are) (?:identified|found|present)|does not contain (?:any )?(?:actual )?(?:academic )?(?:examination )?questions?|no question numbers can be identified|no step-by-step solutions can be generated/i.test(answer);
+      const noQuestions=/(?:there (?:are|were) no|no (?:actual )?(?:academic )?(?:examination )?questions? (?:were|are) (?:identified|found|present|provided)|does not contain (?:any )?(?:actual )?(?:academic )?(?:examination )?questions?|rather than (?:an? )?(?:actual )?(?:examination )?paper containing questions|not an actual examination paper|no question numbers can be identified|no step-by-step solutions can be generated|appears to be (?:a )?(?:directory|index|landing page)|directory index or landing page)/i.test(answer);
       if(noQuestions){download.disabled=true;out.textContent="This source is an index or directory, not an examination paper. Use a related institution page above or choose a source containing actual questions.";result.dataset.answer="";}
       else {result.dataset.answer=answer;result.dataset.title=(currentPaperSource?.title||"EduVault answer sheet");download.disabled=false;out.textContent="Solutions ready. Review the detected question list and worked answers before downloading.";}
       result.scrollIntoView({behavior:"smooth",block:"start"});
@@ -334,7 +334,7 @@ export function initEduVault(client) {
     const blob=new Blob([html],{type:"text/html;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download="EduVault-Answer-Sheet.html";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   };
-  async function readSourceInVault(row,button){
+  async function readSourceInVault(row,button,depth=0){
     button.disabled=true;button.textContent="Extracting…";
     reader.hidden=false;status("evReaderTitle").textContent=row.title||"Extracted study material";
     status("evReaderMeta").textContent=row.domain+" · Source not independently verified";
@@ -347,10 +347,20 @@ export function initEduVault(client) {
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
       if(!data?.content)throw new Error("No readable text was found on this source.");
+      const links=Array.isArray(data.relatedSources)?data.relatedSources:[];
+      const institution=(row.institution||status("evWebInstitution").value.trim()).toLowerCase();
+      const directoryPage=!!data.directoryPage||/choose your institution|across universities and colleges|past questions across|university and college past questions|nursing and colleges of education/i.test(data.content);
+      if(directoryPage&&depth<2){
+        const terms=institution.split(/[^a-z0-9]+/).filter(t=>t.length>3&&!["college","education","university","technical","school","ghana"].includes(t));
+        const exactLink=links.find(link=>{const hay=(link.title+" "+link.url).toLowerCase();return terms.length>0&&terms.every(term=>hay.includes(term))&&/past.?question|past.?paper|examination|question.?paper/i.test(hay);});
+        if(exactLink){status("evReaderStatus").textContent="This source is a directory. EduVault found the exact "+(row.institution||"institution")+" page and is opening it inside the app…";return await readSourceInVault({title:exactLink.title,domain:exactLink.domain,url:exactLink.url,institution:row.institution||status("evWebInstitution").value.trim()},button,depth+1);}
+        currentExtractedPaper=null;currentPaperSource=null;status("evSolverPanel").hidden=true;
+        status("evReaderStatus").textContent="This is only a directory page. No exact school-specific paper page was found in its links, so EduVault will not generate a misleading answer sheet.";
+        status("evReaderText").textContent=data.content;status("evRelatedSources").hidden=true;return;
+      }
       currentExtractedPaper=data.content;
       const related=status("evRelatedSources"), relatedList=status("evRelatedSourceList");
       relatedList.replaceChildren();
-      const links=Array.isArray(data.relatedSources)?data.relatedSources:[];
       links.forEach(link=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Read: "+(link.title||"Related institution page");b.onclick=()=>readSourceInVault({title:link.title,domain:link.domain,url:link.url},b);relatedList.appendChild(b);});
       related.hidden=!links.length;
       status("evSolverPanel").hidden=false;
