@@ -5,7 +5,12 @@
 </style></head>
 <body><header><div><div style="color:var(--mint);font-size:11px;letter-spacing:.16em;font-weight:800">DWSE TECHNOLOGIES</div><h1>👑 AnywherePC Platform Owner</h1><small>Subscription, complimentary access and plan governance</small></div><div class="row"><a class="link" href="./index.html">← Dashboard</a><button id="signOut" class="secondary">Sign out</button></div></header>
 <main><div id="status" class="card">Checking your secure owner session…</div><section id="workspace" class="hidden">
-<div class="grid" id="stats"></div>
+<div class="grid" id="stats"></div>\n<div class="card"><h2>Live payment activation</h2>
+<p class="muted">Payments are currently OFF. This control only changes the platform billing gate; it does not create Paystack checkout/webhook functions or validate live credentials. Activate only after live Paystack credentials, verified checkout, webhook handling and subscription updates are deployed and tested.</p>
+<div class="row"><span id="billingState" class="pill">Checking billing status…</span><button id="toggleBilling" class="danger" disabled>Enable live payments</button></div>
+<p id="billingStatus" class="muted" aria-live="polite"></p>
+</div>
+
 <div class="card"><h2>Account access control</h2><p class="muted">Search a registered account, then grant a plan, all-feature complimentary access, or a time-limited/lifetime exception. Changes are recorded in the audit log.</p>
 <input id="search" type="search" placeholder="Search by account email…"><div id="users"></div></div>
 <div class="card"><h2>Grant or change access</h2><div class="formgrid">
@@ -64,12 +69,34 @@ $("grant").onclick=async()=>{if(!selected){say("grantStatus","Select an account 
 $("revoke").onclick=async()=>{if(!selected||!confirm("Remove this account's complimentary override? Its underlying subscription will apply."))return;try{const {error}=await supabase.rpc("admin_remove_subscription_override",{p_user_id:selected.user_id});if(error)throw error;say("grantStatus","Override removed.","success");await load()}catch(e){say("grantStatus",e.message,"error")}};
 $("savePlan").onclick=async()=>{try{const ent=JSON.parse($("entitlements").value);const {error}=await supabase.rpc("admin_manage_subscription_plan",{p_plan_key:$("editPlan").value,p_display_name:$("planName").value,p_monthly_pesewas:Math.round(Number($("monthly").value)*100),p_yearly_pesewas:Math.round(Number($("yearly").value)*100),p_trial_days:Number($("trial").value),p_entitlements:ent,p_is_active:$("planActive").checked,p_is_public:$("planPublic").checked});if(error)throw error;say("planStatus","Plan saved. The public plan catalogue is updated.","success");await load()}catch(e){say("planStatus",e.message,"error")}};
 
+function setBillingUI(enabled){
+  $("billingState").textContent=enabled?"LIVE BILLING ENABLED":"BILLING DISABLED";
+  $("billingState").style.background=enabled?"#5c2c39":"#193e38";
+  $("toggleBilling").textContent=enabled?"Disable live payments":"Enable live payments";
+  $("toggleBilling").className=enabled?"danger":"";
+  $("toggleBilling").disabled=false;
+  say("billingStatus",enabled?"The billing gate is ON. Confirm that live payment processing is fully configured and monitored.":"Safe launch state: customers cannot start paid checkout through the billing gate.","muted");
+}
+$("toggleBilling").onclick=async()=>{
+  const enabling=$("billingState").textContent!=="LIVE BILLING ENABLED";
+  const phrase=enabling?"ENABLE LIVE PAYMENTS":"DISABLE LIVE PAYMENTS";
+  if(enabling&&!confirm("Do not proceed unless live Paystack credentials and all payment functions are deployed and tested. Continue to the final confirmation?"))return;
+  const typed=prompt("Type exactly: "+phrase);
+  if(typed!==phrase)return;
+  $("toggleBilling").disabled=true;
+  try{
+    const {data,error}=await supabase.rpc("admin_set_billing_enabled",{p_enabled:enabling,p_confirmation:typed});
+    if(error)throw error;
+    setBillingUI(data?.billing_enabled===true);
+    say("billingStatus",enabling?"Live billing gate enabled. Verify checkout and monitor the first transactions.":"Billing gate disabled; new paid checkout must remain blocked.","success");
+  }catch(e){say("billingStatus",e.message,"error");$("toggleBilling").disabled=false}
+};
 async function loadPlatformSettings(){
   say("platformSettingsStatus","Loading secure platform settings…");
   const {data,error}=await supabase.rpc("admin_get_platform_settings");
   if(error)throw error;
   const s=data||{};
-  $("publisherName").value=s.publisher_name||"DWSE Technologies";
+  $("publisherName").value=s.publisher_name||"DWSE Technologies";\n  setBillingUI(s.billing_enabled===true);
   $("productName").value=s.product_name||"AnywherePC";
   $("updatePolicy").value=s.update_policy||"notify";
   $("minWebVersion").value=s.minimum_web_version||"1.0.0";
