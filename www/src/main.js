@@ -864,17 +864,6 @@ function showDashboardFeature(targetId, recordHistory=true){
  if(root===dashboard)root=target;
  root.classList.remove("apc-view-hidden");
  root.classList.add("apc-feature-view");
- let featureNav=root.querySelector(":scope > .apc-feature-navigation");
- if(!featureNav){
-  featureNav=document.createElement("nav");
-  featureNav.className="apc-feature-navigation";
-  featureNav.setAttribute("aria-label","Feature navigation");
-  featureNav.style.cssText="display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:10px 0 14px;margin:0 0 12px;border-bottom:1px solid var(--line,#345);";
-  featureNav.innerHTML='<button type="button" class="secondary apc-feature-back">← Back</button><button type="button" class="secondary apc-feature-dashboard">⌂ Dashboard</button>';
-  root.prepend(featureNav);
-  featureNav.querySelector(".apc-feature-back").addEventListener("click",()=>{if(history.state?.apcDashboard&&history.state.feature&&history.state.feature!=="apcOverview")history.back();else showDashboardFeature("apcOverview");});
-  featureNav.querySelector(".apc-feature-dashboard").addEventListener("click",()=>showDashboardFeature("apcOverview"));
- }
  target.scrollIntoView({behavior:"smooth",block:"start"});
 }
 window.addEventListener("popstate",event=>{if(event.state?.apcDashboard)showDashboardFeature(event.state.feature||"apcOverview",false)});
