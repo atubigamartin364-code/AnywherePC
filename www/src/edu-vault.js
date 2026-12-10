@@ -274,9 +274,9 @@ export function initEduVault(client) {
       rows.forEach(row=>{
         const card=document.createElement("article");card.className="ev-card";
         const title=document.createElement("h4");title.textContent=row.title||"Untitled source";
-        const meta=document.createElement("div");meta.className="ev-meta";meta.textContent=[row.domain,row.isPdf?"PDF candidate":"Web page",row.institutionDomainCandidate?"Education-domain candidate":""].filter(Boolean).join(" · ");
+        const meta=document.createElement("div");meta.className="ev-meta";meta.textContent=[row.sourceClass||row.domain,row.isPdf?"PDF candidate":"Web page",row.domain,"Relevance score: "+(row.relevanceScore??"—")].filter(Boolean).join(" · ");
         const desc=document.createElement("p");desc.textContent=row.description||"No search description was supplied.";
-        const badge=document.createElement("div");badge.className="ev-small";badge.textContent="UNVERIFIED · Check source and sharing rights";
+        const badge=document.createElement("div");badge.className="ev-small";badge.textContent="UNVERIFIED · "+(Array.isArray(row.matchReasons)&&row.matchReasons.length?row.matchReasons.join(" · "):"Check source and sharing rights")+" · Confirm authenticity and permissions.";
         const actions=document.createElement("div");actions.className="ev-actions";
         const a=document.createElement("a");a.href=row.url;a.target="_blank";a.rel="noopener noreferrer";a.className="pill online";a.textContent=row.isPdf?"Open PDF source":"Open source";a.style.textDecoration="none";
         actions.appendChild(a);card.append(title,meta,desc,badge,actions);results.appendChild(card);
