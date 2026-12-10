@@ -5,7 +5,7 @@ EduVault is the shared education module inside AnywherePC. It is delivered by th
 ## Current implementation
 
 - Authenticated archive search for approved resources.
-- Authenticated live past-paper discovery through the `edu-paper-search` Edge Function and Firecrawl Search API. Results are source-linked discovery leads, never automatically labelled authentic or redistributed.
+- Authenticated live past-paper discovery through the `edu-paper-search` Edge Function and Firecrawl Search API. The finder runs institution-targeted, known-domain (where mapped), and Ghana-focused searches; merges and deduplicates results; then ranks known institutional domains, Ghanaian education domains, course-code/subject matches, and examination wording ahead of general third-party pages. Partial results are retained if one search route fails. Results remain source-linked discovery leads and are never automatically labelled authentic or redistributed.
 - Metadata for institution, country, institution type, programme/class, level, course/subject, academic year, semester, examination type, and resource category.
 - Authenticated submissions of permitted PDFs, Word documents, PowerPoint files, JPGs, PNGs, or HTTPS source links (30 MB maximum for uploads).
 - New submissions are private and start with status `pending`. They do not appear in the shared archive until an authorised reviewer approves them.
@@ -15,7 +15,7 @@ EduVault is the shared education module inside AnywherePC. It is delivered by th
 
 ## Required live past-paper search secret
 
-The `edu-paper-search` Edge Function is deployed with JWT verification enabled. To activate live web discovery, add `FIRECRAWL_API_KEY` under Supabase Project Settings / Edge Functions / Secrets. Keep this key server-side; never add it to Vite variables, GitHub source, Android assets, or browser code. The finder returns at most eight HTTPS source links and marks every result unverified. Firecrawl search is usage-metered; review the provider's current plan and credit limits before enabling it for all students. If the secret is absent or quota is exhausted, the local approved archive and official library links continue to work.
+The `edu-paper-search` Edge Function is deployed with JWT verification enabled. To activate live web discovery, add `FIRECRAWL_API_KEY` under Supabase Project Settings / Edge Functions / Secrets. Keep this key server-side; never add it to Vite variables, GitHub source, Android assets, or browser code. The finder returns at most eight HTTPS source links, displays source classification and relevance evidence, and marks every result unverified. Known-domain mappings currently include TaTU, University of Ghana, Accra Technical University, GCTU, Ho Technical University, Kumasi Technical University, UCC and KNUST. A domain match is only a candidate signal, not proof that a document is authentic or authorised. Firecrawl search is usage-metered; review the provider's current plan and credit limits before enabling it for all students. If the secret is absent or quota is exhausted, the local approved archive and official library links continue to work.
 
 ## Required AI secret
 
