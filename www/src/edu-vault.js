@@ -291,9 +291,48 @@ export function initEduVault(client) {
   reader.className="ev-panel";
   reader.hidden=true;
   reader.style.marginTop="16px";
-  reader.innerHTML='<div class="ev-head"><div><div class="eyebrow">EDUVAULT DOCUMENT READER</div><h3 id="evReaderTitle">Extracted study material</h3><p id="evReaderMeta" class="ev-small"></p></div><button id="evReaderClose" type="button" class="secondary">Close reader</button></div><div id="evReaderStatus" class="ev-status" aria-live="polite"></div><pre id="evReaderText" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font:inherit;max-height:70vh;overflow:auto;background:#071526;border:1px solid #344966;border-radius:12px;padding:16px"></pre><p class="ev-small">Extracted text is shown inside EduVault for study and attribution. The original source remains linked; access restrictions are not bypassed. Content may be incomplete if the source is scanned, blocked or poorly formatted.</p>';
+  let currentExtractedPaper=null;
+  let currentPaperSource=null;
+  reader.innerHTML='<div class="ev-head"><div><div class="eyebrow">EDUVAULT DOCUMENT READER</div><h3 id="evReaderTitle">Extracted study material</h3><p id="evReaderMeta" class="ev-small"></p></div><button id="evReaderClose" type="button" class="secondary">Close reader</button></div><div id="evReaderStatus" class="ev-status" aria-live="polite"></div><pre id="evReaderText" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font:inherit;max-height:70vh;overflow:auto;background:#071526;border:1px solid #344966;border-radius:12px;padding:16px"></pre><div class="ev-panel" style="margin-top:14px"><div class="eyebrow">AI QUESTION SOLVER</div><h3>Understand and solve this paper</h3><p class="ev-small">EduVault will identify visible questions, preserve their numbering, explain the working and prepare a downloadable answer sheet. AI-generated answers are study support, not an official marking scheme.</p><label>Optional: specify the question numbers or instructions<textarea id="evPaperFocus" placeholder="Leave blank to identify and solve the questions found in the extracted text. Or enter: Solve Questions 1–5 only." style="min-height:75px"></textarea></label><div class="ev-actions"><button id="evSolvePaper" type="button">Identify questions & solve</button><button id="evDownloadAnswers" type="button" class="secondary" disabled>Download answer sheet</button></div><div id="evSolveStatus" class="ev-status" aria-live="polite"></div><div id="evSolvedAnswers" class="ev-msg assistant" style="display:none;max-width:100%;width:100%;white-space:normal"></div></div><p class="ev-small">Extracted text is shown inside EduVault for study and attribution. The original source remains linked; access restrictions are not bypassed. Content may be incomplete if the source is scanned, blocked or poorly formatted.</p>';
   status("evWebResults").after(reader);
   status("evReaderClose").onclick=()=>{reader.hidden=true;};
+  async function solveExtractedPaper(){
+    const button=status("evSolvePaper"),download=status("evDownloadAnswers"),out=status("evSolveStatus"),result=status("evSolvedAnswers");
+    if(!currentExtractedPaper){out.textContent="Read and extract a source before solving it.";return;}
+    button.disabled=true;download.disabled=true;out.textContent="Identifying questions and preparing worked solutions…";result.style.display="none";result.textContent="";
+    try{
+      await userNow();
+      const accessToken=await getAuthenticatedAccessToken();
+      const focus=status("evPaperFocus").value.trim();
+      const prompt="You are AnywherePC EduVault's examination-question tutor. Analyse the extracted educational material below. "+(focus?"Student instruction: "+focus+". ":"If no question range is specified, identify all clearly visible examination questions in the supplied extract, but do not invent missing questions. ")+
+      "First list the question numbers and briefly restate each question so the learner can confirm what was detected. Then solve the requested questions in their original order. Show complete step-by-step reasoning, formulas, substitutions, calculations, units, code or diagrams described in words where relevant. Explain concepts at an undergraduate/student level. Give a clearly marked final answer for each part. If the extract is incomplete, ambiguous, unreadable or lacks required data, say exactly what is missing and do not guess. Distinguish your solutions from an official marking scheme. Do not reproduce the entire source paper; use only short question references needed to identify what is being answered. Finish with a concise revision summary and label the work 'AI-generated study solutions — not an official marking scheme'.\n\nSOURCE TITLE: "+(currentPaperSource?.title||"Extracted study material")+"\nSOURCE DOMAIN: "+(currentPaperSource?.domain||"Unknown")+"\nSOURCE URL: "+(currentPaperSource?.url||"Not available")+"\n\nEXTRACTED TEXT (may be partial):\n"+currentExtractedPaper.slice(0,12500);
+      const {data,error}=await client.functions.invoke("edu-ai-tutor",{body:{messages:[{role:"user",content:prompt}]},headers:{Authorization:"Bearer "+accessToken}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      if(!data?.answer)throw new Error("The AI tutor returned no worked solutions.");
+      const answer=data.answer.trim();
+      result.textContent=answer;result.innerHTML=formatTutorText(answer);result.style.display="block";
+      result.dataset.answer=answer;
+      result.dataset.title=(currentPaperSource?.title||"EduVault answer sheet");
+      download.disabled=false;
+      out.textContent="Solutions ready. Review the detected question list and worked answers before downloading.";
+      result.scrollIntoView({behavior:"smooth",block:"start"});
+    }catch(e){
+      let message=e?.message||"Unknown error";
+      try{if(e?.context?.clone){const detail=await e.context.clone().json();message=detail?.error||message;}}catch(_){}
+      out.textContent="Could not solve this paper: "+message+". Your extracted paper is still available above.";
+    }finally{button.disabled=false;}
+  }
+  status("evSolvePaper").onclick=solveExtractedPaper;
+  status("evDownloadAnswers").onclick=()=>{
+    const answer=status("evSolvedAnswers").dataset.answer;
+    if(!answer)return;
+    const title=status("evSolvedAnswers").dataset.title||"EduVault answer sheet";
+    const safe=value=>String(value||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safe(title)+' — Answer Sheet</title><style>body{font:16px/1.65 Arial,sans-serif;max-width:850px;margin:36px auto;padding:0 22px;color:#17212b}h1{font-size:25px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit} .note{color:#555;border-bottom:1px solid #ccc;padding-bottom:14px}@media print{body{margin:15mm;max-width:none}}</style></head><body><h1>'+safe(title)+' — Worked Answer Sheet</h1><p class="note">AI-generated study solutions. Not an official marking scheme. Verify the original source, question wording and academic requirements.</p><pre>'+safe(answer)+'</pre><script>window.onload=()=>{};<\/script></body></html>';
+    const blob=new Blob([html],{type:"text/html;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="EduVault-Answer-Sheet.html";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
   async function readSourceInVault(row,button){
     button.disabled=true;button.textContent="Extracting…";
     reader.hidden=false;status("evReaderTitle").textContent=row.title||"Extracted study material";
@@ -307,6 +346,10 @@ export function initEduVault(client) {
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
       if(!data?.content)throw new Error("No readable text was found on this source.");
+      currentExtractedPaper=data.content;
+      currentPaperSource={title:row.title||data.title||"Extracted study material",domain:data.domain||row.domain,url:row.url};
+      status("evSolveStatus").textContent="Ready. You can ask EduVault to identify and solve the extracted questions.";
+      status("evSolvedAnswers").style.display="none";status("evSolvedAnswers").textContent="";status("evDownloadAnswers").disabled=true;
       status("evReaderText").textContent=data.content;
       status("evReaderMeta").textContent=(data.domain||row.domain)+" · "+(data.contentType||"Extracted text")+" · "+(data.truncated?"Preview limited for safe in-app reading":"Extracted preview");
       status("evReaderStatus").textContent="Content extracted. Check the source attribution and verify that this is the correct institution, course and examination year.";
