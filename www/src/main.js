@@ -25,6 +25,24 @@ const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() 
 const isNativeIOS = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
 
 const $ = (id) => document.getElementById(id);
+const NativeSettingsGuide = registerPlugin("SettingsGuide");
+window.apcGuidePhoneSetting = (kind, explanation, retry) => {
+ const old=document.getElementById("apcPhoneSettingGuide");old?.remove();
+ const labels={camera:"Camera permission",location:"Location permission",notifications:"Notifications",bluetooth:"Bluetooth",usage:"Usage access",battery:"Battery optimisation",app:"AnywherePC app permissions"};
+ const paths={camera:"Settings → Apps → AnywherePC → Permissions → Camera",location:"Settings → Apps → AnywherePC → Permissions → Location; also enable Location services if requested",notifications:"Settings → Apps → AnywherePC → Notifications → Allow notifications",bluetooth:"Settings → Bluetooth → turn Bluetooth on",usage:"Settings → Special app access → Usage access → AnywherePC → Allow usage access",battery:"Settings → Apps → AnywherePC → Battery → Unrestricted",app:"Settings → Apps → AnywherePC → Permissions"};
+ const modal=document.createElement("div");modal.id="apcPhoneSettingGuide";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.style.cssText="position:fixed;inset:0;z-index:2147483001;background:#061326ef;display:grid;place-items:center;padding:18px";
+ const card=document.createElement("section");card.style.cssText="width:min(440px,100%);padding:22px;border:1px solid #355777;border-radius:16px;background:#10243a;color:#eff6ff;box-shadow:0 20px 60px #0008";
+ const title=document.createElement("h2");title.textContent="Enable "+(labels[kind]||"phone setting");title.style.marginTop="0";
+ const body=document.createElement("p");body.textContent=explanation||"AnywherePC needs this permission to complete the feature you selected.";
+ const instruction=document.createElement("p");instruction.textContent=paths[kind]||paths.app;instruction.style.cssText="padding:12px;background:#1b3550;border-radius:9px;line-height:1.6;font-size:13px";
+ const note=document.createElement("p");note.textContent="After enabling it, return to AnywherePC and press the feature again. You can change this permission later in phone settings.";note.style.cssText="font-size:12px;color:#b9cbe0;line-height:1.5";
+ const open=document.createElement("button");open.textContent="Open the required settings";open.style.cssText="padding:11px 14px;border:0;border-radius:9px;background:#58dfae;color:#06251b;font-weight:800";
+ const done=document.createElement("button");done.textContent="I enabled it — try again";done.style.cssText="padding:11px 14px;border:1px solid #52718d;border-radius:9px;background:#203b56;color:#fff;margin-left:7px";
+ const close=document.createElement("button");close.textContent="Not now";close.style.cssText="padding:9px 12px;border:0;background:transparent;color:#b9cbe0;display:block;margin:10px auto 0";
+ open.onclick=async()=>{try{if(isNativeAndroid)await NativeSettingsGuide.openDeviceSetting({setting:kind});else if(isNativeIOS)window.location.href="app-settings:";else throw new Error("Open your phone Settings and follow the path shown.");}catch(e){instruction.textContent=paths[kind]+" · "+(e?.message||"");}};
+ done.onclick=()=>{modal.remove();if(typeof retry==="function")retry();};close.onclick=()=>modal.remove();card.append(title,body,instruction,note,open,done,close);modal.append(card);document.body.append(modal);
+};
+
 initUpdateCenter();
 let client = null, devices = [], selectedId = null, refreshTimer = null;
 let featureModulesStarted = false;
@@ -664,7 +682,7 @@ function ensureFeatureCenters() {
    const location=await NativeLocation.shareCurrentLocation({deviceId:ownDeviceId});
    out.textContent="Location shared successfully. Accuracy: "+(location.accuracy>=0?Math.round(location.accuracy)+" m":"not reported")+".";
    await loadLatest();return;
-  }catch(e){out.textContent=e.message;}
+  }catch(e){out.textContent=e.message;if(/permission|location services|GPS|provider/i.test(e.message||""))window.apcGuidePhoneSetting?.("location","Location access lets AnywherePC share this phone’s current position only when you press the location-sharing action. It is not a silent tracking permission.",()=>status("fcLocation").click());}
  };
  status("fcRecoveryStart").onclick=async()=>{
   const out=status("fcRecoveryStatus"),locationEnabled=status("fcRecoveryLocation").checked,bleEnabled=status("fcRecoveryBle").checked,encounterLocationEnabled=status("fcRecoveryEncounterLocation").checked;
