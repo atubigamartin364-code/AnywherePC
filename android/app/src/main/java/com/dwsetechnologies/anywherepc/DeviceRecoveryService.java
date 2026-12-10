@@ -277,7 +277,7 @@ public class DeviceRecoveryService extends Service {
       if(code==400)return true; // Invalid payload cannot become valid by retrying.\n      if(code==401||code==403||code==404)return false; // Keep queued reports through auth or endpoint failures.
       if(code<200||code>=300)return false;
       if("encounter".equals(body.optString("action"))){
-        try{JSONObject parsed=new JSONObject(response.toString());if(parsed.has("matched")&&!parsed.optBoolean("matched"))return true;}catch(Exception ignored){}
+        try{JSONObject parsed=new JSONObject(response.toString());if(parsed.has("matched")&&!parsed.optBoolean("matched"))return false;}catch(Exception ignored){}
       }
       return true;
     }catch(Exception e){return false;}finally{if(c!=null)c.disconnect();}
