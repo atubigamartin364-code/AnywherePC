@@ -139,5 +139,5 @@ export async function ensureSmartSetup(client){
  try{mount(client);return await new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}))}
  finally{busy=false}
 }
-export function openSmartSetup(client){const s=readState();delete s.completedAt;writeState(s);currentIndex=0;return ensureSmartSetup(client)}
+export function openSmartSetup(client){currentIndex=0;mount(client);return new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}))}
 export function resetSmartSetup(client){localStorage.removeItem(KEY());return openSmartSetup(client)}
