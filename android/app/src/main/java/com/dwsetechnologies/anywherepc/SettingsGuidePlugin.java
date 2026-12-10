@@ -8,6 +8,7 @@ public final class SettingsGuidePlugin extends Plugin {
  @PluginMethod public void openDeviceSetting(PluginCall call){openSettingIntent(call,call.getString("setting","app"));}
  private void openSettingIntent(PluginCall call,String kind){try{Intent i;switch(kind){
  case "bluetooth":i=new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);break;
+ case "security":i=new Intent(Settings.ACTION_SECURITY_SETTINGS);break;
  case "usage":i=new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);break;
  case "notifications":i=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);i.putExtra(Settings.EXTRA_APP_PACKAGE,getContext().getPackageName());break;
  case "battery":i=new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);break;
