@@ -40,7 +40,8 @@ export function initLiveClassroom(client){
  }
  async function refreshMembers(){
   if(!room)return;const [m,c]=await Promise.all([client.from("lecture_participants").select("user_id,display_name,matrix_number,role,attendance_status,joined_at,last_seen_at,left_at,attendance_minutes,attendance_score").eq("room_id",room.id).order("joined_at"),client.from("lecture_messages").select("id,sender_id,message,created_at").eq("room_id",room.id).order("created_at",{ascending:true}).limit(100)]);
-  if(m.error)throw m.error;if(c.error)throw c.error;members=m.data||[];\n  updateRecordingControls().catch(e=>set("lcConsentStatus",e.message));
+  if(m.error)throw m.error;if(c.error)throw c.error;members=m.data||[];
+  updateRecordingControls().catch(e=>set("lcConsentStatus",e.message));
   const active=members.filter(x=>!x.left_at);const students=members.filter(x=>x.role==="student");
   $("lcStudentList").innerHTML=(isLecturer?"<h3>Live participants & attendance</h3>":"<h3>Class participants</h3>")+active.map(x=>"<div class='lc-row'><b>"+esc(x.display_name)+"</b><div class='lc-meta'>"+esc(x.matrix_number||"No student ID")+" · "+esc(x.role)+" · "+esc(x.attendance_status)+" · "+Number(x.attendance_minutes||0).toFixed(1)+" min · "+Number(x.attendance_score||0).toFixed(2)+" attendance marks"+(x.role==="student"&&isLecturer?" <button data-call='"+esc(x.user_id)+"'>Call privately</button>":"")+"</div></div>").join("")||"No active participants.";
   $("lcAttendance").textContent="Attendance: "+students.filter(x=>!x.left_at).length+" currently in class · "+students.length+" total students. Marks accrue from periodic signed-in room check-ins; leaving or closing the app stops further attendance accrual.";
