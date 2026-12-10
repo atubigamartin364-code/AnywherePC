@@ -95,22 +95,26 @@ Deno.serve(async (req: Request) => {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
-    let responses: Response[];
+    let settled: PromiseSettledResult<Response>[];
     try {
-      responses = await Promise.all(queries.map(query => fetch("https://api.firecrawl.dev/v2/search", {
+      settled = await Promise.allSettled(queries.map(query => fetch("https://api.firecrawl.dev/v2/search", {
         method: "POST",
         headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
         body: JSON.stringify({ query, limit: 6, country: "GH", location: "Ghana", sources: ["web"] }),
         signal: controller.signal,
       })));
     } finally { clearTimeout(timer); }
-    const failed = responses.find(response => !response.ok);
-    if (failed) {
+    const responses = settled.filter((item): item is PromiseFulfilledResult<Response> => item.status === "fulfilled").map(item => item.value);
+    const successful = responses.filter(response => response.ok);
+    for (const failed of responses.filter(response => !response.ok)) {
       const detail = await failed.text().catch(() => "");
-      console.error("Firecrawl search failed", failed.status, detail.slice(0, 500));
-      return reply({ error: failed.status === 429 ? "The live search provider is busy or its quota is temporarily exhausted. Try again later." : "The live search provider could not complete this search. Please try again shortly." }, 502);
+      console.error("Firecrawl search failed", failed.status, detail.slice(0, 300));
     }
-    const payloads = await Promise.all(responses.map(response => response.json()));
+    if (!successful.length) {
+      const rateLimited = responses.some(response => response.status === 429);
+      return reply({ error: rateLimited ? "The live search provider is busy or its quota is temporarily exhausted. Try again later." : "The live search provider could not complete this search. Please try again shortly." }, 502);
+    }
+    const payloads = await Promise.all(successful.map(response => response.json()));
     const merged = payloads.flatMap(payload => Array.isArray(payload?.data?.web) ? payload.data.web : (Array.isArray(payload?.data) ? payload.data : []));
     const unique = new Map<string, any>();
     for (const item of merged) {
