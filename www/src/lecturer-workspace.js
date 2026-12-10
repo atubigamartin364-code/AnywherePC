@@ -132,7 +132,7 @@ export function initLecturerWorkspace(client){
   const {error}=await client.from("examguard_attendance").upsert(absent,{onConflict:"session_id,student_id"});if(error){alert(error.message);return;}await openAssessment(selected.id);
  };
  $("lwAttendanceRefresh").onclick=()=>selected&&openAssessment(selected.id).catch(e=>alert(e.message));
- $("lwEventSelect").onchange=loadEvents;
+ $("lwEventSelect").onchange=()=>{const id=$("lwEventSelect").value;if(id)openAssessment(id).catch(e=>set("lwEventsList",e?.message||String(e)));};
  $("lwRefresh").onclick=()=>access().catch(e=>alert(e.message||e));
  client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){if(liveChannel){client.removeChannel(liveChannel);liveChannel=null;liveSessionId=null;}user=null;isAdmin=false;isApproved=false;selected=null;assessments=[];$("lwAccess").hidden=false;$("lwApp").hidden=true;$("lwAdmin").hidden=true;set("lwAccessStatus","Sign in to continue.");}else if(event==="SIGNED_IN"||event==="USER_UPDATED"){setTimeout(()=>access().catch(e=>error("lwAccessStatus",e)),0);}});
  access().catch(e=>{set("lwAccessStatus","Workspace failed to load: "+(e.message||e));console.error(e);});
