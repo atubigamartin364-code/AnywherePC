@@ -75,7 +75,7 @@ begin
  if coalesce(length(trim(p_title)),0)<3 or length(p_title)>140 then raise exception 'Lecture title must be 3–140 characters'; end if;
  if p_starts_at is null or p_ends_at is null or p_ends_at<=p_starts_at or p_ends_at-p_starts_at>interval '8 hours' then raise exception 'Choose a valid lecture duration up to 8 hours'; end if;
  if p_grace_minutes<0 or p_grace_minutes>180 or p_max_points<0 or p_max_points>10000 then raise exception 'Invalid attendance settings'; end if;
- v_code:=upper(substr(encode(extensions.gen_random_bytes(8),'hex'),1,8));
+ v_code:=upper(substr(encode(extensions.gen_random_bytes(8),'hex'),1,12));
  insert into public.lecture_rooms(lecturer_id,title,course_code,room_code,starts_at,ends_at,attendance_grace_minutes,attendance_max_points)
  values(v_user,trim(p_title),nullif(trim(coalesce(p_course_code,'')),''),v_code,p_starts_at,p_ends_at,p_grace_minutes,p_max_points) returning id into v_id;
  insert into public.lecture_participants(room_id,user_id,display_name,role) values(v_id,v_user,coalesce(nullif(auth.jwt()->>'email',''),'Lecturer'),'lecturer');
