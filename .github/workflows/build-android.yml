@@ -269,13 +269,26 @@ jobs:
           keytool -list -keystore android/app/anywherepc-release-key.jks -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
           echo "Production release signing configured."
 
+      - name: Configure Maven Central mirror to avoid rate limits
+        run: |
+          cat > "$RUNNER_TEMP/anywherepc-maven-mirror.init.gradle" <<'GRADLE'
+          allprojects {
+            buildscript.repositories {
+              maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+            }
+            repositories {
+              maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+            }
+          }
+          GRADLE
+
       - name: Run Android lint and compile debug APK plus signed release APK and bundle
         working-directory: android
         env:
           RELEASE_STORE_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ANYWHEREPC_RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon lintDebug assembleDebug assembleRelease bundleRelease
+        run: ./gradlew --no-daemon --init-script "$RUNNER_TEMP/anywherepc-maven-mirror.init.gradle" lintDebug assembleDebug assembleRelease bundleRelease
 
       - name: Verify every signed release APK and universal package
         working-directory: android
