@@ -26,6 +26,16 @@ const NativeAppLock = registerPlugin("AppLock");
 const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 const isNativeIOS = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
 
+// Native mobile app shell: skip the public marketing/download landing page.
+// The website keeps its full landing and downloads experience.
+if (isNativeAndroid || isNativeIOS) {
+  document.body.classList.add("apc-native-app");
+  document.getElementById("landing")?.classList.add("hidden");
+  document.getElementById("downloads")?.classList.add("hidden");
+  document.querySelectorAll('a[href="#downloads"], footer a[href*="/releases/download/android-beta/"]').forEach(el => el.classList.add("hidden"));
+  document.getElementById("backHome")?.classList.add("hidden");
+}
+
 const $ = (id) => document.getElementById(id);
 const NativeSettingsGuide = registerPlugin("SettingsGuide");
 const NativeSetupSpeech = registerPlugin("SetupSpeech");
@@ -1219,7 +1229,7 @@ $("logout").onclick = async () => {
       nativeMonitoringSetup = false;
       $("logout").classList.add("hidden");
       $("headerLogin").classList.remove("hidden");
-      show("landing");
+      show((isNativeAndroid || isNativeIOS) ? "auth" : "landing");
     }
   });
 
