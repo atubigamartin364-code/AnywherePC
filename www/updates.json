@@ -1,10 +1,10 @@
 {
   "product": "AnywherePC",
   "publisher": "DWSE Technologies",
-  "currentVersion": "1.0.0",
+  "currentVersion": "1.0.1",
   "latest": {
-    "web": "1.0.0",
-    "android": "1.0.0",
+    "web": "1.0.1",
+    "android": "1.0.1",
     "windows": "1.0.0"
   },
   "downloads": {
@@ -13,6 +13,19 @@
     "releases": "https://github.com/atubigamartin364-code/AnywherePC/releases"
   },
   "releases": [
+    {
+      "version": "1.0.1",
+      "date": "2026-12-11",
+      "channel": "Update candidate",
+      "title": "Live update checks and app-shell cleanup",
+      "notes": [
+        "Native clients now retrieve the latest release manifest from the live repository instead of relying on a stale copy bundled in the app.",
+        "Update checks run on launch, when the app returns to the foreground, when internet connectivity returns, and every six hours while open.",
+        "Website users can reload to receive centrally deployed updates.",
+        "Android update packages use an incremented version code and still require Android's installation confirmation."
+      ],
+      "status": "Build and device compatibility validation in progress. Android updates require a matching signing certificate and a higher version code."
+    },
     {
       "version": "1.0.0",
       "date": "2026-12-08",
