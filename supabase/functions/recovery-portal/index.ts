@@ -19,6 +19,34 @@ function caseNumber() {
   return "DWSE-" + Array.from(bytes).map(x => x.toString(16).padStart(2,"0")).join("").toUpperCase();
 }
 
+class PayloadTooLargeError extends Error {}
+
+async function readJsonLimited(req: Request, maxBytes: number) {
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new PayloadTooLargeError();
+  if (!req.body) return {};
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!["GET","POST","PATCH"].includes(req.method)) return json({error:"Method not allowed"},405);
@@ -30,7 +58,15 @@ Deno.serve(async (req) => {
 
   if (req.method === "POST") {
     try {
-      const body = await req.json();
+      let body: any;
+      try {
+        body = await readJsonLimited(req, 16 * 1024);
+      } catch (error) {
+        if (error instanceof PayloadTooLargeError) return json({error:"Submission is too large. Please shorten the report details and try again."},413);
+        if (error instanceof SyntaxError) return json({error:"Invalid JSON submission."},400);
+        throw error;
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json({error:"Invalid submission"},400);
       if (clean(body.website,200)) return json({error:"Invalid submission"},400);
       const required = ["reporter_name","country","incident_city","device_make","device_model","description"];
       for (const field of required) if (!clean(body[field], field==="description"?3000:160)) return json({error:"Please complete all required fields."},400);
@@ -38,36 +74,38 @@ Deno.serve(async (req) => {
       if (!body.contact_consent || !body.owner_attestation || (!email && !phone)) return json({error:"Confirm ownership/authority, contact consent, and provide an email or phone number."},400);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({error:"Enter a valid email address."},400);
       if (clean(body.description,3000).length < 20) return json({error:"Please provide at least 20 characters describing the incident."},400);
-      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("cf-connecting-ip") || "unknown";
+      // Prefer the edge-provided client IP. If only X-Forwarded-For is
+      // available, use its right-most hop (the closest proxy), not the
+      // attacker-controlled left-most value.
+      const forwardedFor = req.headers.get("x-forwarded-for");
+      const ip = req.headers.get("cf-connecting-ip")?.trim()
+        || forwardedFor?.split(",").map(value => value.trim()).filter(Boolean).at(-1)
+        || "unknown";
       const ipHash = await hash(ip + (Deno.env.get("SUPABASE_JWT_SECRET") || url));
-      const since = new Date(Date.now()-60*60*1000).toISOString();
-      const {count, error:countError} = await admin.from("recovery_reports").select("id",{count:"exact",head:true}).eq("ip_hash",ipHash).gte("created_at",since);
-      if (countError) throw countError;
-      if ((count || 0) >= 5) return json({error:"Too many reports from this connection. Please try again later or contact DWSE support."},429);
       const incidentAt = clean(body.incident_at,40);
       const parsedDate = incidentAt ? new Date(incidentAt) : null;
       if (parsedDate && !Number.isFinite(parsedDate.getTime())) return json({error:"Invalid incident date."},400);
-      let number = caseNumber();
+      const report = {
+        reporter_name:clean(body.reporter_name,100),reporter_email:email||null,reporter_phone:phone||null,
+        country:clean(body.country,80),incident_city:clean(body.incident_city,100),incident_area:clean(body.incident_area,160)||null,
+        incident_at:parsedDate?.toISOString()||null,
+        device_make:clean(body.device_make,80),device_model:clean(body.device_model,100),device_color:clean(body.device_color,60)||null,
+        device_serial:clean(body.device_serial,120)||null,device_imei:clean(body.device_imei,40)||null,
+        device_phone_number:clean(body.device_phone_number,40)||null,last_known_location:clean(body.last_known_location,300)||null,
+        description:clean(body.description,3000),device_registered:body.device_registered===true
+      };
       for (let attempt=0; attempt<3; attempt++) {
-        const {data,error} = await admin.from("recovery_reports").insert({
-          case_number:number,status:"submitted",
-          reporter_name:clean(body.reporter_name,100),reporter_email:email||null,reporter_phone:phone||null,
-          country:clean(body.country,80),incident_city:clean(body.incident_city,100),incident_area:clean(body.incident_area,160)||null,
-          incident_at:parsedDate?.toISOString()||null,
-          device_make:clean(body.device_make,80),device_model:clean(body.device_model,100),device_color:clean(body.device_color,60)||null,
-          device_serial:clean(body.device_serial,120)||null,device_imei:clean(body.device_imei,40)||null,
-          device_phone_number:clean(body.device_phone_number,40)||null,last_known_location:clean(body.last_known_location,300)||null,
-          description:clean(body.description,3000),device_registered:body.device_registered===true,
-          owner_attestation:true,contact_consent:true,ip_hash:ipHash
-        }).select("id,case_number,status,created_at").single();
-        if (!error) {
-          await admin.from("recovery_report_events").insert({report_id:data.id,actor_id:null,event_type:"submitted",note:"Public recovery report received."});
-          return json({success:true,case_number:data.case_number,status:data.status,message:"Your report was received by DWSE. Save the case number for follow-up."},201);
-        }
-        if (!String(error.code||"").includes("23505")) throw error;
-        number = caseNumber();
+        const number = caseNumber();
+        const {data,error} = await admin.rpc("submit_recovery_report_atomic", {
+          p_case_number:number,p_report:report,p_ip_hash:ipHash
+        });
+        if (!error) return json({success:true,case_number:data.case_number,status:data.status,message:"Your report was received by DWSE. Save the case number for follow-up."},201);
+        if (String(error.message||"").includes("rate limit")) return json({error:"Too many reports from this connection. Please try again later or contact DWSE support."},429);
+        if (error.code === "23505") continue;
+        throw error;
       }
       return json({error:"Could not allocate a case number. Please try again."},503);
+
     } catch (error) {
       console.error("Recovery report submission failed",error);
       return json({error:"Report submission failed. Please check the details and try again."},500);
@@ -91,20 +129,24 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await readJsonLimited(req, 8 * 1024);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) return json({error:"Case update is too large. Please shorten the administrator notes."},413);
+      if (error instanceof SyntaxError) return json({error:"Invalid JSON case update."},400);
+      throw error;
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({error:"Invalid case update."},400);
     const id = clean(body.id,64), status = clean(body.status,40), notes = clean(body.admin_notes,4000);
     if (!/^[0-9a-f-]{36}$/i.test(id) || !allowedStatuses.has(status)) return json({error:"Invalid case update."},400);
-    const {data:before,error:readError} = await admin.from("recovery_reports").select("case_number,status").eq("id",id).maybeSingle();
-    if (readError || !before) return json({error:"Recovery case not found."},404);
-    const now = new Date().toISOString();
-    const {data:updated,error:updateError} = await admin.from("recovery_reports").update({
-      status,admin_notes:notes||null,reviewed_by:userId,reviewed_at:now,updated_at:now
-    }).eq("id",id).select("id,case_number,status,updated_at").single();
-    if (updateError) throw updateError;
-    const {error:eventError} = await admin.from("recovery_report_events").insert({
-      report_id:id,actor_id:userId,event_type:status,note:notes||("Status changed from "+before.status+" to "+status+".")
+    const {data:updated,error:updateError} = await admin.rpc("update_recovery_case_atomic", {
+      p_id:id,p_status:status,p_notes:notes||null,p_actor_id:userId
     });
-    if (eventError) console.error("Recovery audit event insert failed",eventError);
+    if (updateError) {
+      if (updateError.code === "P0002") return json({error:"Recovery case not found."},404);
+      throw updateError;
+    }
     return json({success:true,case:updated});
   } catch (error) {
     console.error("Recovery case update failed",error);

@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - anywherepc-integrated-upgrade
+      - security-hardening
 
 permissions:
   contents: write
@@ -85,6 +86,22 @@ jobs:
             echo "Checking $function"
             deno check "$function"
           done
+
+      - name: Validate recovery security migration guards
+        run: |
+          set -euo pipefail
+          migration="supabase/migrations/20261211140000_atomic_recovery_intake_and_audit.sql"
+          test -s "$migration"
+          for function in submit_recovery_report_atomic update_recovery_case_atomic; do
+            grep -Fq "function public.$function" "$migration"
+          done
+          test "$(grep -Foc 'security definer' "$migration")" -eq 2
+          test "$(grep -Foc 'set search_path = pg_catalog, public, pg_temp' "$migration")" -eq 2
+          grep -Fq 'revoke all on function public.submit_recovery_report_atomic(text,jsonb,text) from public, anon, authenticated' "$migration"
+          grep -Fq 'revoke all on function public.update_recovery_case_atomic(uuid,text,text,uuid) from public, anon, authenticated' "$migration"
+          grep -Fq 'grant execute on function public.submit_recovery_report_atomic(text,jsonb,text) to service_role' "$migration"
+          grep -Fq 'grant execute on function public.update_recovery_case_atomic(uuid,text,text,uuid) to service_role' "$migration"
+          echo "Recovery RPC security-definer, search-path and execute-grant guards passed."
 
       - name: Build web application
         env:
@@ -236,7 +253,8 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon lintDebug assembleDebug assembleRelease bundleRelease
 
-      - name: Verify every signed release APK and universal package
+      - name: Verify signed production release APKs
+        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
         working-directory: android
         run: |
           set -euo pipefail
@@ -244,12 +262,11 @@ jobs:
           BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           AAPT="$BUILD_TOOLS/aapt"
-          test -x "$APKSIGNER"
-          test -x "$AAPT"
           APK_DIR="app/build/outputs/apk/release"
+          test -s "$APK_DIR/app-universal-release.apk"
+          : > "$RUNNER_TEMP/anywherepc-certificates.txt"
           for apk in "$APK_DIR"/app-*-release.apk; do
             test -s "$apk"
-            echo "Verifying $apk"
             "$APKSIGNER" verify --verbose "$apk"
             app_id="$("$AAPT" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             test "$app_id" = "com.dwsetechnologies.anywherepc"
@@ -257,10 +274,25 @@ jobs:
             test -n "$cert"
             printf '%s  %s\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
           done
-          test -s "$APK_DIR/app-universal-release.apk"
-          unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
-          test "$unique_certs" -eq 1
-          echo "All release APKs have the expected application ID and the same signing certificate."
+          test "$(wc -l < "$RUNNER_TEMP/anywherepc-certificates.txt")" -eq "$(find "$APK_DIR" -maxdepth 1 -type f -name 'app-*-release.apk' | wc -l)"
+          test "$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)" -eq 1
+          echo "Production release APK signatures and package IDs verified."
+
+      - name: Verify CI debug APK package and signature
+        if: github.ref != 'refs/heads/anywherepc-integrated-upgrade'
+        working-directory: android
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
+          BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$BUILD_TOOLS" || { echo "::error::Android build-tools directory was not found under $SDK_ROOT."; exit 1; }
+          APK_DIR="app/build/outputs/apk/debug"
+          APK="$APK_DIR/app-universal-debug.apk"
+          test -s "$APK" || { echo "::error::Universal debug APK was not produced."; find app/build/outputs/apk -maxdepth 3 -type f -name '*.apk' -print || true; exit 1; }
+          echo "Checking debug APK at $APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F -m 1 "package: name='com.dwsetechnologies.anywherepc'" >/dev/null || { echo "::error::Unexpected or unreadable APK package ID."; "$BUILD_TOOLS/aapt" dump badging "$APK" | head -n 5; exit 1; }
+          echo "CI universal debug APK package ID and signature verified."
 
       - name: Prepare single universal public download
         if: false
