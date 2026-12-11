@@ -272,12 +272,12 @@ jobs:
       - name: Configure Maven Central mirror to avoid rate limits
         run: |
           cat > "$RUNNER_TEMP/anywherepc-maven-mirror.init.gradle" <<'GRADLE'
-          allprojects {
-            buildscript.repositories {
-              maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+          gradle.beforeProject { project ->
+            project.buildscript.repositories.maven {
+              url = project.uri("https://maven-central.storage-download.googleapis.com/maven2/")
             }
-            repositories {
-              maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+            project.repositories.maven {
+              url = project.uri("https://maven-central.storage-download.googleapis.com/maven2/")
             }
           }
           GRADLE
