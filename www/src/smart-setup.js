@@ -120,7 +120,7 @@ async function finish(){
  const state=readState(),missing=allItems.filter(x=>x.required&&!state.done?.[x.id]);
  if(missing.length){message("Complete and verify the essential steps before finishing: "+missing.map(x=>x.title).join(", "));return;}
  state.completedAt=new Date().toISOString();writeState(state);
- try{await active?.client?.auth?.updateUser({data:{dwse_smart_setup_completed_at:state.completedAt}});}catch(error){console.warn("Could not sync Smart Setup completion to account:",error);}
+ try{await active?.client?.auth?.updateUser({data:{dwse_smart_setup_v2_completed_at:state.completedAt}});}catch(error){console.warn("Could not sync Smart Setup completion to account:",error);}
  active?.remove();active=null;window.dispatchEvent(new CustomEvent("dwse:setup-complete"));
 }
 export async function ensureSmartSetup(client){
@@ -130,11 +130,9 @@ export async function ensureSmartSetup(client){
   if(!user)return false;
   window.apcSetupUserId=user.id;
   const key=KEY(),state=readState();
-  const accountCompletedAt=user.user_metadata?.dwse_smart_setup_completed_at;
+  const accountCompletedAt=user.user_metadata?.dwse_smart_setup_v2_completed_at;
   if(accountCompletedAt||state.completedAt)return true;
-  // Migration: users who completed the previous voice-enabled wizard do not see setup again.
-  const oldKey="dwse-smart-setup-v1:"+user.id;
-  try{const old=JSON.parse(localStorage.getItem(oldKey)||"{}");if(old.completedAt){state.completedAt=old.completedAt;writeState(state);return true;}}catch{}
+  // Version 2 onboarding is intentionally shown once after this upgrade, even if the older voice wizard was completed.
   currentIndex=0;mount(client);
   return await new Promise(resolve=>window.addEventListener("dwse:setup-complete",()=>resolve(true),{once:true}));
  }finally{busy=false;}
