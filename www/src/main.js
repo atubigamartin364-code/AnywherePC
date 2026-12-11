@@ -1122,8 +1122,14 @@ async function signUp() {
     setAuthMode("login");
     return;
   }
-  setError("authError",data.session ? "Account created successfully. You can now sign in." : "If this is a new account, check your email for a confirmation link. If you already have an account, choose Sign in instead.");
-  setAuthMode("login");
+  if (data.session && data.user) {
+    apcRememberAccount(data.user.email || email);
+    setError("authError","Account created successfully. Let’s prepare this device.");
+    startDashboard();
+  } else {
+    setError("authError","If this is a new account, check your email for a confirmation link. After confirming, sign in to begin the guided device setup.");
+    setAuthMode("login");
+  }
  } catch(e) { setError("authError",errorText(e)); }
  finally { $("signupBtn").disabled = false; }
 }
