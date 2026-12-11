@@ -163,8 +163,8 @@ jobs:
           import re
           path = Path("android/app/src/main/assets/public/index.html")
           html = path.read_text()
-          html = re.sub(r'<a\\b(?=[^>]*href=["\\']\\./downloads\\.html["\\'])[^>]*>.*?</a>', '', html, flags=re.I | re.S)
-          html = re.sub(r'<a\\b(?=[^>]*href=["\\'][^"\\']*/releases/download/android-beta/[^"\\']*["\\'])[^>]*>.*?</a>', '', html, flags=re.I | re.S)
+          html = re.sub(r"""<a\b(?=[^>]*href=["']\./downloads\.html["'])[^>]*>.*?</a>""", "", html, flags=re.I | re.S)
+          html = re.sub(r"""<a\b(?=[^>]*href=["'][^"']*/releases/download/android-beta/[^"']*["'])[^>]*>.*?</a>""", "", html, flags=re.I | re.S)
           path.write_text(html)
           PY
           rm -f "$APP_WEB/downloads.html"
