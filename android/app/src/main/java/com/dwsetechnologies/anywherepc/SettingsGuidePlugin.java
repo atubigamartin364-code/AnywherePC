@@ -15,6 +15,50 @@ public final class SettingsGuidePlugin extends Plugin {
  case "location":case "camera":case "app":default:i=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);i.setData(Uri.fromParts("package",getContext().getPackageName(),null));break;}
  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);getContext().startActivity(i);JSObject r=new JSObject();r.put("opened",true);r.put("setting",kind);call.resolve(r);
  }catch(Exception e){call.reject("Could not open the requested phone settings. Follow the settings path shown in AnywherePC.",e);}}
+
+ @PluginMethod public void checkGuidedSetting(PluginCall call){
+  String setting=call.getString("setting","");
+  JSObject result=new JSObject();result.put("supported",true);
+  try{
+   switch(setting){
+    case "notifications":{
+     boolean enabled;
+     if(Build.VERSION.SDK_INT>=33) enabled=getContext().checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+     else enabled=androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+     result.put("enabled",enabled);break;
+    }
+    case "camera": result.put("enabled",getContext().checkSelfPermission(Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED);break;
+    case "microphone": result.put("enabled",getContext().checkSelfPermission(Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED);break;
+    case "location":{
+     boolean fine=getContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+     boolean coarse=getContext().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+     result.put("enabled",fine||coarse);break;
+    }
+    case "bluetooth":{
+     android.bluetooth.BluetoothAdapter adapter=android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+     boolean enabled=adapter!=null&&adapter.isEnabled();
+     if(Build.VERSION.SDK_INT>=31) enabled=enabled&&getContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+     result.put("enabled",enabled);break;
+    }
+    case "battery":{
+     android.os.PowerManager power=(android.os.PowerManager)getContext().getSystemService(android.content.Context.POWER_SERVICE);
+     result.put("enabled",Build.VERSION.SDK_INT<23||power.isIgnoringBatteryOptimizations(getContext().getPackageName()));break;
+    }
+    case "usage":{
+     android.app.AppOpsManager ops=(android.app.AppOpsManager)getContext().getSystemService(android.content.Context.APP_OPS_SERVICE);
+     int mode=ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),getContext().getPackageName());
+     result.put("enabled",mode==android.app.AppOpsManager.MODE_ALLOWED);break;
+    }
+    case "security":{
+     android.app.KeyguardManager keyguard=(android.app.KeyguardManager)getContext().getSystemService(android.content.Context.KEYGUARD_SERVICE);
+     result.put("enabled",keyguard!=null&&keyguard.isDeviceSecure());break;
+    }
+    default: result.put("supported",false);result.put("reason","Android does not expose a reliable status for this setting.");
+   }
+   call.resolve(result);
+  }catch(Exception e){call.reject("Could not verify this phone setting.",e);}
+ }
+
  @PluginMethod public void savePdf(PluginCall call) {
   try {
    String encoded=call.getString("base64"),name=call.getString("fileName","AnywherePC-Document.pdf");
