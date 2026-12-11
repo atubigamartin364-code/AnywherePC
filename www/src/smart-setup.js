@@ -105,13 +105,14 @@ function mount(client){
  active.innerHTML='<section class="dwse-card"><div class="dwse-brand">DWSE Technologies · AnywherePC</div><h2>Prepare AnywherePC on this device</h2><p>Complete this text-guided first-time setup after registering or signing in. Each step explains what to enable and opens the closest matching Android settings screen. Return to verify before moving on.</p><div id="dwseProgress">0 settings reviewed</div><div class="dwse-progress"><div id="dwseProgressBar"></div></div><h2 id="dwseGroupTitle"></h2><p id="dwseGroupIntro"></p><div id="dwseItems"></div><p id="dwseGuideLine" aria-live="polite">Read the steps, open the setting, enable what you need, then return and verify. Optional features can be skipped.</p><p class="dwse-note">Privacy and safety: optional permissions remain off unless you enable them. Android may use different menu names. AnywherePC checks a setting only when Android exposes a reliable status; otherwise it asks you to confirm. It never claims that an unverified setting is enabled.</p><div class="dwse-footer"><button type="button" class="alt" id="dwsePrev">← Previous</button><button type="button" id="dwseNext">Next group →</button></div></section>';
  document.body.append(active);
  active.querySelector("#dwsePrev").onclick=()=>{currentIndex=Math.max(0,currentIndex-1);render();};
- active.querySelector("#dwseNext").onclick=()=>{if(currentIndex<groups.length-1){currentIndex++;render();return;}finish();};
+ active.querySelector("#dwseNext").onclick=()=>{if(currentIndex<groups.length-1){currentIndex++;render();return;}void finish();};
  render();return active;
 }
-function finish(){
+async function finish(){
  const state=readState(),missing=allItems.filter(x=>x.required&&!state.done?.[x.id]);
  if(missing.length){message("Complete and verify the essential steps before finishing: "+missing.map(x=>x.title).join(", "));return;}
  state.completedAt=new Date().toISOString();writeState(state);
+ try{await active?.client?.auth?.updateUser({data:{dwse_smart_setup_completed_at:state.completedAt}});}catch(error){console.warn("Could not sync Smart Setup completion to account:",error);}
  active?.remove();active=null;window.dispatchEvent(new CustomEvent("dwse:setup-complete"));
 }
 export async function ensureSmartSetup(client){
