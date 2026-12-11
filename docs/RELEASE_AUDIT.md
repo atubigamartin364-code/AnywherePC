@@ -8,7 +8,7 @@ Audit date: 2026-12-08
 - Added Privacy Policy links to the public dashboard footer and product manual.
 - Preserved server-side secret handling: service-role and AI provider credentials must remain in Supabase Edge Function secrets or GitHub Actions secrets; they must never be exposed in browser code, APK assets or public repository files.
 - Android CPU telemetry now distinguishes system-wide CPU from AnywherePC process CPU. Ordinary Android apps may be restricted from reading system-wide CPU counters; a missing value must be shown as unavailable/restricted, not fabricated.
-- Existing CI validates frontend JavaScript syntax, Windows-agent Python syntax, Supabase Edge Function types, Vite build, Android lint, debug APK assembly and release AAB assembly.
+- Android CI now validates frontend JavaScript syntax, Windows-agent Python syntax, Supabase Edge Function types, Vite build, Android lint, release APK signatures, application ID, and matching SHA-256 signing-certificate fingerprints. It publishes one universal `AnywherePC.apk`; the debug APK is isolated in a separate short-retention CI artifact.
 
 ## Verified in cloud / CI before this final privacy-policy commit
 
@@ -28,7 +28,7 @@ Audit date: 2026-12-08
 - Secure file transfer and cross-device handoff require tests for interrupted networks, duplicate transfers, expired/revoked sessions and app restarts.
 - Reliable cloud push notifications require Firebase Cloud Messaging setup, token lifecycle handling and delivery tests. Do not show a push-success state before that exists.
 - Subscriptions and payments are not active. Do not charge users until a payment provider, server-side verification, entitlement enforcement, refunds and billing support are implemented and tested.
-- Google Play production release requires a protected production signing key, signed AAB, store disclosures, privacy-policy review and Play Console testing. The current public APK is a debug-signed beta, not a production release.
+- The direct-download public beta is a production-key-signed universal APK, but remains a beta and is not a Google Play production release. Google Play release still requires the signed AAB, store disclosures, privacy-policy review and Play Console testing. A valid signature does not guarantee that Play Protect will suppress warnings for an app installed from outside Google Play.
 
 ## Required physical-device acceptance tests
 
