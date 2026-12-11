@@ -104,6 +104,7 @@ Deno.serve(async (req) => {
         if (error.code === "23505") continue;
         throw error;
       }
+      return json({error:"Could not allocate a case number. Please try again."},503);
 
     } catch (error) {
       console.error("Recovery report submission failed",error);
