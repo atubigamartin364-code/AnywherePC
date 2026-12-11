@@ -38,7 +38,7 @@ if (isNativeAndroid || isNativeIOS) {
 
 const $ = (id) => document.getElementById(id);
 const NativeSettingsGuide = registerPlugin("SettingsGuide");
-window.apcOpenGuidedSetting = async (setting) => { if (isNativeAndroid) return NativeSettingsGuide.openDeviceSetting({setting}); if (isNativeIOS) { window.location.href = "app-settings:"; return {opened:false}; } return {opened:false}; };
+window.apcOpenGuidedSetting = async (setting) => { if (isNativeAndroid && setting === "battery") return NativeMonitoring.openBatterySettings(); if (isNativeAndroid) return NativeSettingsGuide.openDeviceSetting({setting}); if (isNativeIOS) { window.location.href = "app-settings:"; return {opened:false}; } return {opened:false}; };
 window.apcCheckGuidedSetting = async (setting) => { if (isNativeAndroid) return NativeSettingsGuide.checkGuidedSetting({setting}); return {supported:false}; };
 window.apcGuidePhoneSetting = (kind, explanation, retry) => {
  const old=document.getElementById("apcPhoneSettingGuide");old?.remove();
