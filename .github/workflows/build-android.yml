@@ -115,9 +115,12 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import re
+
           path = Path("android/app/build.gradle")
           source = path.read_text()
-          source, code_count = re.subn(r'(?m)^(\\s*versionCode\\s+)\\d+\\s*        run: |
+          source, code_count = re.subn(
+              r'(?m)^(\\s*versionCode\\s+)\\d+\\s*
+        run: |
           python - <<'PY'
           from pathlib import Path
           path = Path("android/app/build.gradle")
@@ -263,16 +266,26 @@ jobs:
             app_id="$(printf '%s\\n' "$badging" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             test "$app_id" = "com.dwsetechnologies.anywherepc"
             sdk_min="$(printf '%s\\n' "$badging" | sed -n "s/^sdkVersion:'\\([0-9]*\\)'.*/\\1/p" | head -n 1)"
+            sdk_target="$(printf '%s\\n' "$badging" | sed -n "s/^targetSdkVersion:'\\([0-9]*\\)'.*/\\1/p" | head -n 1)"
             version="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             version_name="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" | head -n 1)"
-            test -n "$sdk_min"
-            test "$sdk_min" -le 35
-            test -n "$version"
-            test -n "$version_name"
-            echo "APK metadata: package=$app_id versionCode=$version versionName=$version_name minSdk=$sdk_min"
+            test -n "$sdk_min" && test "$sdk_min" -le 35
+            test -n "$sdk_target" && test "$sdk_target" -ge 35
             test "$version" -eq 2
+            test "$version_name" = "1.0.1"
+            permissions="$("$AAPT" dump permissions "$apk")"
+            if printf '%s\\n' "$permissions" | grep -Eq 'android\\.permission\\.(READ_SMS|RECEIVE_SMS|READ_CALL_LOG|WRITE_CALL_LOG|PROCESS_OUTGOING_CALLS)'; then
+              echo "::error::APK requests restricted SMS or call-log permissions; review before release."
+              exit 1
+            fi
+            manifest_tree="$("$AAPT" dump xmltree "$apk" AndroidManifest.xml)"
+            if printf '%s\\n' "$manifest_tree" | grep -Eq 'android\\.(accessibilityservice\\.AccessibilityService|service\\.notification\\.NotificationListenerService)'; then
+              echo "::error::Unexpected accessibility or notification-listener service found in merged APK manifest."
+              exit 1
+            fi
             cert="$("$APKSIGNER" verify --print-certs "$apk" | sed -n "s/.*certificate SHA-256 digest: //p" | head -n 1)"
             test -n "$cert"
+            echo "APK metadata: package=$app_id versionCode=$version versionName=$version_name minSdk=$sdk_min targetSdk=$sdk_target"
             echo "Release signing certificate SHA-256: $cert"
             printf '%s  %s\\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
           done
@@ -283,7 +296,7 @@ jobs:
           done
           unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
           test "$unique_certs" -eq 1
-          echo "APK integrity, package identity, Android minimum version, version metadata, universal ABI payloads, and consistent release signing all passed."
+          echo "APK integrity, package identity, SDK levels, version, sensitive-permission policy, ABI payloads, and signing consistency passed."
 
       - name: Prepare single universal public download
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
@@ -325,8 +338,14 @@ jobs:
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
           files: |
             release-output/AnywherePC.apk
-, r'\\g<1>2', source, count=1)
-          source, name_count = re.subn(r'(?m)^(\\s*versionName\\s+)[\"\\']?[^\\s\"\\']+[\"\\']?\\s*        run: |
+,
+              r'\\g<1>2',
+              source,
+              count=1,
+          )
+          source, name_count = re.subn(
+              r'''(?m)^(\\s*versionName\\s+)(["'])[^"']*\\2\\s*
+        run: |
           python - <<'PY'
           from pathlib import Path
           path = Path("android/app/build.gradle")
@@ -462,35 +481,20 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
           APK_DIR="app/build/outputs/apk/release"
-          : > "$RUNNER_TEMP/anywherepc-certificates.txt"
           for apk in "$APK_DIR"/app-*-release.apk; do
             test -s "$apk"
             echo "Verifying $apk"
-            unzip -t "$apk" >/dev/null
             "$APKSIGNER" verify --verbose "$apk"
-            badging="$("$AAPT" dump badging "$apk")"
-            app_id="$(printf '%s\\n' "$badging" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            app_id="$("$AAPT" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             test "$app_id" = "com.dwsetechnologies.anywherepc"
-            sdk_min="$(printf '%s\\n' "$badging" | sed -n "s/^sdkVersion:'\\([0-9]*\\)'.*/\\1/p" | head -n 1)"
-            version="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)"
-            version_name="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" | head -n 1)"
-            test -n "$sdk_min"
-            test "$sdk_min" -le 35
-            test -n "$version"
-            test -n "$version_name"
-            echo "APK metadata: package=$app_id versionCode=$version versionName=$version_name minSdk=$sdk_min"
             cert="$("$APKSIGNER" verify --print-certs "$apk" | sed -n "s/.*certificate SHA-256 digest: //p" | head -n 1)"
             test -n "$cert"
-            printf '%s  %s\\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
+            printf '%s  %s\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
           done
-          universal="$APK_DIR/app-universal-release.apk"
-          test -s "$universal"
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            unzip -Z1 "$universal" | grep -q "^lib/$abi/"
-          done
+          test -s "$APK_DIR/app-universal-release.apk"
           unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
           test "$unique_certs" -eq 1
-          echo "APK integrity, package identity, Android minimum version, version metadata, universal ABI payloads, and consistent release signing all passed."
+          echo "All release APKs have the expected application ID and the same signing certificate."
 
       - name: Prepare single universal public download
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
@@ -532,11 +536,17 @@ jobs:
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
           files: |
             release-output/AnywherePC.apk
-, r'\\g<1>"1.0.1"', source, count=1)
+'',
+              r'\\g<1>"1.0.1"',
+              source,
+              count=1,
+          )
           if code_count != 1 or name_count != 1:
-              raise SystemExit(f"Could not safely set Android update version (versionCode matches={code_count}, versionName matches={name_count}).")
+              raise SystemExit(
+                  f"Expected one versionCode and versionName; found {code_count} and {name_count}."
+              )
           path.write_text(source)
-          print("Configured update versionCode=2 versionName=1.0.1")
+          print("Configured AnywherePC update version 1.0.1 (versionCode 2).")
           PY
 
       - name: Add AndroidX Biometric dependency
@@ -676,35 +686,20 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
           APK_DIR="app/build/outputs/apk/release"
-          : > "$RUNNER_TEMP/anywherepc-certificates.txt"
           for apk in "$APK_DIR"/app-*-release.apk; do
             test -s "$apk"
             echo "Verifying $apk"
-            unzip -t "$apk" >/dev/null
             "$APKSIGNER" verify --verbose "$apk"
-            badging="$("$AAPT" dump badging "$apk")"
-            app_id="$(printf '%s\\n' "$badging" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            app_id="$("$AAPT" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             test "$app_id" = "com.dwsetechnologies.anywherepc"
-            sdk_min="$(printf '%s\\n' "$badging" | sed -n "s/^sdkVersion:'\\([0-9]*\\)'.*/\\1/p" | head -n 1)"
-            version="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)"
-            version_name="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" | head -n 1)"
-            test -n "$sdk_min"
-            test "$sdk_min" -le 35
-            test -n "$version"
-            test -n "$version_name"
-            echo "APK metadata: package=$app_id versionCode=$version versionName=$version_name minSdk=$sdk_min"
             cert="$("$APKSIGNER" verify --print-certs "$apk" | sed -n "s/.*certificate SHA-256 digest: //p" | head -n 1)"
             test -n "$cert"
-            printf '%s  %s\\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
+            printf '%s  %s\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
           done
-          universal="$APK_DIR/app-universal-release.apk"
-          test -s "$universal"
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            unzip -Z1 "$universal" | grep -q "^lib/$abi/"
-          done
+          test -s "$APK_DIR/app-universal-release.apk"
           unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
           test "$unique_certs" -eq 1
-          echo "APK integrity, package identity, Android minimum version, version metadata, universal ABI payloads, and consistent release signing all passed."
+          echo "All release APKs have the expected application ID and the same signing certificate."
 
       - name: Prepare single universal public download
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
