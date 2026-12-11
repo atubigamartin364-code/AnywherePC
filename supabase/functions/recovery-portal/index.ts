@@ -133,7 +133,15 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await readJsonLimited(req, 8 * 1024);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) return json({error:"Case update is too large. Please shorten the administrator notes."},413);
+      if (error instanceof SyntaxError) return json({error:"Invalid JSON case update."},400);
+      throw error;
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({error:"Invalid case update."},400);
     const id = clean(body.id,64), status = clean(body.status,40), notes = clean(body.admin_notes,4000);
     if (!/^[0-9a-f-]{36}$/i.test(id) || !allowedStatuses.has(status)) return json({error:"Invalid case update."},400);
     const {data:before,error:readError} = await admin.from("recovery_reports").select("case_number,status").eq("id",id).maybeSingle();
