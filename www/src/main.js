@@ -38,9 +38,8 @@ if (isNativeAndroid || isNativeIOS) {
 
 const $ = (id) => document.getElementById(id);
 const NativeSettingsGuide = registerPlugin("SettingsGuide");
-const NativeSetupSpeech = registerPlugin("SetupSpeech");
-window.apcSetupSpeech = NativeSetupSpeech;
 window.apcOpenGuidedSetting = async (setting) => { if (isNativeAndroid) return NativeSettingsGuide.openDeviceSetting({setting}); if (isNativeIOS) { window.location.href = "app-settings:"; return {opened:false}; } return {opened:false}; };
+window.apcCheckGuidedSetting = async (setting) => { if (isNativeAndroid) return NativeSettingsGuide.checkGuidedSetting({setting}); return {supported:false}; };
 window.apcGuidePhoneSetting = (kind, explanation, retry) => {
  const old=document.getElementById("apcPhoneSettingGuide");old?.remove();
  const labels={camera:"Camera permission",location:"Location permission",notifications:"Notifications",bluetooth:"Bluetooth",usage:"Usage access",battery:"Battery optimisation",app:"AnywherePC app permissions"};
