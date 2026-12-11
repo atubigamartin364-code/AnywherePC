@@ -19,6 +19,34 @@ function caseNumber() {
   return "DWSE-" + Array.from(bytes).map(x => x.toString(16).padStart(2,"0")).join("").toUpperCase();
 }
 
+class PayloadTooLargeError extends Error {}
+
+async function readJsonLimited(req: Request, maxBytes: number) {
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new PayloadTooLargeError();
+  if (!req.body) return {};
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!["GET","POST","PATCH"].includes(req.method)) return json({error:"Method not allowed"},405);
@@ -30,7 +58,14 @@ Deno.serve(async (req) => {
 
   if (req.method === "POST") {
     try {
-      const body = await req.json();
+      let body: any;
+      try {
+        body = await readJsonLimited(req, 16 * 1024);
+      } catch (error) {
+        if (error instanceof PayloadTooLargeError) return json({error:"Submission is too large. Please shorten the report details and try again."},413);
+        throw error;
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json({error:"Invalid submission"},400);
       if (clean(body.website,200)) return json({error:"Invalid submission"},400);
       const required = ["reporter_name","country","incident_city","device_make","device_model","description"];
       for (const field of required) if (!clean(body[field], field==="description"?3000:160)) return json({error:"Please complete all required fields."},400);
@@ -38,7 +73,13 @@ Deno.serve(async (req) => {
       if (!body.contact_consent || !body.owner_attestation || (!email && !phone)) return json({error:"Confirm ownership/authority, contact consent, and provide an email or phone number."},400);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({error:"Enter a valid email address."},400);
       if (clean(body.description,3000).length < 20) return json({error:"Please provide at least 20 characters describing the incident."},400);
-      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("cf-connecting-ip") || "unknown";
+      // Prefer the edge-provided client IP. If only X-Forwarded-For is
+      // available, use its right-most hop (the closest proxy), not the
+      // attacker-controlled left-most value.
+      const forwardedFor = req.headers.get("x-forwarded-for");
+      const ip = req.headers.get("cf-connecting-ip")?.trim()
+        || forwardedFor?.split(",").map(value => value.trim()).filter(Boolean).at(-1)
+        || "unknown";
       const ipHash = await hash(ip + (Deno.env.get("SUPABASE_JWT_SECRET") || url));
       const since = new Date(Date.now()-60*60*1000).toISOString();
       const {count, error:countError} = await admin.from("recovery_reports").select("id",{count:"exact",head:true}).eq("ip_hash",ipHash).gte("created_at",since);
