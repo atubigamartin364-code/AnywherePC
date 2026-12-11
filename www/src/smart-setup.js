@@ -59,13 +59,17 @@ function render(){
  active.querySelector("#dwseGroupIntro").textContent=group.intro;
  active.querySelector("#dwseItems").innerHTML=group.items.map(item=>{
   const stateLabel=state.done?.[item.id]?(state.verified?.[item.id]?"✓ Enabled and checked":"✓ Confirmed by you"):state.skipped?.[item.id]?"Not using this feature":"Not confirmed";
-  const steps=item.steps.map((x,i)=>(i+1)+". "+x).join("<br>");
-  return '<article class="dwse-setup-item" data-item="'+item.id+'"><div class="dwse-item-head"><strong>'+item.title+'</strong><span class="dwse-tag '+(item.required?'req':'opt')+'">'+(item.required?'Essential':'Optional')+'</span></div><p>'+item.why+'</p><div class="dwse-steps">'+steps+'</div><small class="dwse-status">'+stateLabel+'</small><div class="dwse-item-actions">'+(item.setting?'<button type="button" data-open="'+item.id+'">Open this setting</button>':'<button type="button" data-check="'+item.id+'">Check connection</button>')+'<button type="button" class="alt" data-check="'+item.id+'">Verify / I have enabled it</button>'+(item.required?'':'<button type="button" class="quiet" data-skip="'+item.id+'">Not now</button>')+'</div></article>';
+  const stepIndex=Math.min(Number(state.steps?.[item.id]||0),item.steps.length-1);
+  const finalStep=stepIndex===item.steps.length-1;
+  const stepText="Step "+(stepIndex+1)+" of "+item.steps.length+": "+item.steps[stepIndex];
+  return '<article class="dwse-setup-item" data-item="'+item.id+'"><div class="dwse-item-head"><strong>'+item.title+'</strong><span class="dwse-tag '+(item.required?'req':'opt')+'">'+(item.required?'Essential':'Optional')+'</span></div><p>'+item.why+'</p><div class="dwse-steps" aria-live="polite">'+stepText+'</div><small class="dwse-status">'+stateLabel+'</small><div class="dwse-item-actions">'+(item.setting?'<button type="button" data-open="'+item.id+'">Open this setting</button>':'')+(finalStep?'<button type="button" class="alt" data-check="'+item.id+'">Verify / confirm completed</button>':'<button type="button" class="alt" data-next-step="'+item.id+'">Next instruction →</button>')+(stepIndex>0?'<button type="button" class="quiet" data-prev-step="'+item.id+'">← Previous step</button>':'')+(item.required?'':'<button type="button" class="quiet" data-skip="'+item.id+'">Not now</button>')+'</div></article>';
  }).join("");
  active.querySelector("#dwsePrev").disabled=currentIndex===0;
  active.querySelector("#dwseNext").textContent=currentIndex===groups.length-1?"Finish setup":"Next group →";
  active.querySelector("#dwseNext").disabled=group.items.some(x=>x.required&&!state.done?.[x.id]&&!state.skipped?.[x.id]);
  active.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openSetting(b.dataset.open));
+ active.querySelectorAll("[data-next-step]").forEach(b=>b.onclick=()=>{const s=readState();s.steps={...(s.steps||{}),[b.dataset.nextStep]:Math.min(Number(s.steps?.[b.dataset.nextStep]||0)+1,(allItems.find(x=>x.id===b.dataset.nextStep)?.steps.length||1)-1)};writeState(s);render();});
+ active.querySelectorAll("[data-prev-step]").forEach(b=>b.onclick=()=>{const s=readState();s.steps={...(s.steps||{}),[b.dataset.prevStep]:Math.max(0,Number(s.steps?.[b.dataset.prevStep]||0)-1)};writeState(s);render();});
  active.querySelectorAll("[data-check]").forEach(b=>b.onclick=()=>verifySetting(b.dataset.check));
  active.querySelectorAll("[data-skip]").forEach(b=>b.onclick=()=>{mark(b.dataset.skip,"skip");render();message("This optional feature remains off. You can enable it later from the feature that needs it.");});
 }
@@ -81,6 +85,8 @@ async function openSetting(id){
 }
 async function verifySetting(id){
  const item=allItems.find(x=>x.id===id);if(!item)return;
+ const currentStep=Number(readState().steps?.[id]||0);
+ if(currentStep<item.steps.length-1){message("Please complete each instruction in order. Use “Next instruction” to continue through all "+item.steps.length+" steps.");return;}
  if(id==="connection"){
   try{const {data:{session},error}=await active.client.auth.getSession();if(error)throw error;if(!session)throw new Error("No active signed-in session was found. Sign in again.");mark(id,"done",true);render();message("Account connection verified. Your secure session is active.");return;}
   catch(e){message("Connection not confirmed: "+(e?.message||String(e)));return;}
