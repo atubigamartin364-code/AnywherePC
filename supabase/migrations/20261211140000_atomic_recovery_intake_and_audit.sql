@@ -7,7 +7,7 @@ create or replace function public.submit_recovery_report_atomic(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_count integer;
@@ -66,7 +66,7 @@ create or replace function public.update_recovery_case_atomic(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_before_status text;
