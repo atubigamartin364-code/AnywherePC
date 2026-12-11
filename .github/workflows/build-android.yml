@@ -87,6 +87,22 @@ jobs:
             deno check "$function"
           done
 
+      - name: Validate recovery security migration guards
+        run: |
+          set -euo pipefail
+          migration="supabase/migrations/20261211140000_atomic_recovery_intake_and_audit.sql"
+          test -s "$migration"
+          for function in submit_recovery_report_atomic update_recovery_case_atomic; do
+            grep -Fq "function public.$function" "$migration"
+          done
+          test "$(grep -Foc 'security definer' "$migration")" -eq 2
+          test "$(grep -Foc 'set search_path = pg_catalog, public, pg_temp' "$migration")" -eq 2
+          grep -Fq 'revoke all on function public.submit_recovery_report_atomic(text,jsonb,text) from public, anon, authenticated' "$migration"
+          grep -Fq 'revoke all on function public.update_recovery_case_atomic(uuid,text,text,uuid) from public, anon, authenticated' "$migration"
+          grep -Fq 'grant execute on function public.submit_recovery_report_atomic(text,jsonb,text) to service_role' "$migration"
+          grep -Fq 'grant execute on function public.update_recovery_case_atomic(uuid,text,text,uuid) to service_role' "$migration"
+          echo "Recovery RPC security-definer, search-path and execute-grant guards passed."
+
       - name: Build web application
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
