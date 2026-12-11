@@ -236,41 +236,59 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon lintDebug assembleDebug assembleRelease bundleRelease
 
-      - name: Upload APK artifact
+      - name: Verify every signed release APK and universal package
+        working-directory: android
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
+          BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          AAPT="$BUILD_TOOLS/aapt"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          APK_DIR="app/build/outputs/apk/release"
+          for apk in "$APK_DIR"/app-*-release.apk; do
+            test -s "$apk"
+            echo "Verifying $apk"
+            "$APKSIGNER" verify --verbose "$apk"
+            app_id="$("$AAPT" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            test "$app_id" = "com.dwsetechnologies.anywherepc"
+            cert="$("$APKSIGNER" verify --print-certs "$apk" | sed -n "s/.*certificate SHA-256 digest: //p" | head -n 1)"
+            test -n "$cert"
+            printf '%s  %s\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
+          done
+          test -s "$APK_DIR/app-universal-release.apk"
+          unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
+          test "$unique_certs" -eq 1
+          echo "All release APKs have the expected application ID and the same signing certificate."
+
+      - name: Prepare single universal public download
+        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
+        run: |
+          set -euo pipefail
+          mkdir -p release-output
+          cp android/app/build/outputs/apk/release/app-universal-release.apk release-output/AnywherePC.apk
+          test -s release-output/AnywherePC.apk
+          sha256sum release-output/AnywherePC.apk
+          ls -lh release-output/AnywherePC.apk
+
+      - name: Upload verified Android release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AnywherePC-Android-Build-${{ github.sha }}
+          name: AnywherePC-Android-Verified-${{ github.sha }}
           path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
 
-      - name: Verify stable release APK signature
-        working-directory: android
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
-          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -n "$APKSIGNER"
-          for apk in app/build/outputs/apk/release/*.apk; do
-            echo "Verifying $apk"
-            "$APKSIGNER" verify --verbose --print-certs "$apk"
-          done
-
-      - name: Prepare public beta APK
-        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
-        run: |
-          set -euo pipefail
-          cp android/app/build/outputs/apk/release/app-arm64-v8a-release.apk AnywherePC-arm64-v8a.apk
-          cp android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk AnywherePC-armeabi-v7a.apk
-          cp android/app/build/outputs/apk/release/app-x86_64-release.apk AnywherePC-x86_64.apk
-          cp android/app/build/outputs/apk/release/app-universal-release.apk AnywherePC-universal.apk
-          # Keep the existing generic download URL synchronized with the latest universal build.
-          cp AnywherePC-universal.apk AnywherePC.apk
-          sha256sum AnywherePC-*.apk AnywherePC.apk
-          ls -lh AnywherePC-*.apk AnywherePC.apk
+      - name: Upload internal debug APK separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnywherePC-Android-Debug-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publish or update public Android beta release
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
@@ -287,7 +305,7 @@ jobs:
           body: |
             Public beta build of AnywherePC by DWSE Technologies.
 
-            These are installable Android APKs signed with the persistent DWSE Technologies release key. Choose arm64-v8a for most modern Android phones, armeabi-v7a for older 32-bit ARM phones, x86_64 for compatible emulators, or universal if unsure (largest download). The generic AnywherePC.apk link is kept synchronized with the latest universal build. All variants share the same package ID and signing identity. Distributed directly, not through Google Play.
+            Download the single AnywherePC.apk universal package. It bundles the supported ARM64, ARMv7 and x86_64 native libraries, so users do not need to choose a device-specific download. It is signed with the persistent DWSE Technologies release key and is distributed directly, not through Google Play. Android version and hardware requirements still apply.
 
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
           files: |
