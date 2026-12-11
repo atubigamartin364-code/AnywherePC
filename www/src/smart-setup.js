@@ -4,7 +4,7 @@ const groups = [
  {title:"1. Notifications",intro:"Turn on notifications so AnywherePC can alert you about device status, security events and approval requests.",items:[
   {id:"notifications",title:"Allow AnywherePC notifications",why:"Open the app's notification controls and enable notifications. If Android shows notification categories, allow the important alert categories too.",setting:"notifications",required:true,steps:["Open AnywherePC's notification settings.","Turn on Allow notifications.","If notification categories are shown, enable the categories you want to receive."]}]},
  {title:"2. Background operation",intro:"These settings help device monitoring continue while AnywherePC is not open. They may use more battery.",items:[
-  {id:"battery",title:"Allow background battery use",why:"Set AnywherePC to Unrestricted or Allow background activity if your phone offers that option.",setting:"battery",required:true,steps:["Open Android battery optimisation settings.","Find AnywherePC in the list.","Choose Don't optimise, Unrestricted or Allow background activity, depending on the wording."]},
+  {id:"battery",title:"Allow background battery use",why:"Set AnywherePC to Unrestricted or Allow background activity if your phone offers that option.",setting:"battery",required:false,steps:["Open Android battery optimisation settings.","Find AnywherePC in the list.","Choose Don't optimise, Unrestricted or Allow background activity, depending on the wording."]},
   {id:"autostart",title:"Allow auto-start (if available)",why:"Some Android manufacturers provide an additional Auto-start or App launch switch. This is optional and the menu differs by phone.",setting:"app",required:false,steps:["Open AnywherePC App info.","Look for Auto-start, App launch or Background activity if your phone provides it.","Allow AnywherePC to start in the background. If no such option exists, leave this step as not available."]}]},
  {title:"3. App permissions",intro:"Camera, microphone and location are grouped because they are managed from AnywherePC's App info / Permissions area. Enable only the permissions for features you intend to use.",items:[
   {id:"camera",title:"Camera access",why:"Needed only when you use document scanning, camera sharing or video features.",setting:"app",required:false,steps:["Open App info → Permissions.","Select Camera.","Choose Allow only while using the app when you use camera features."]},
@@ -81,7 +81,8 @@ async function openSetting(id){
  try{
   if(nativeAndroid()&&window.apcOpenGuidedSetting){await window.apcOpenGuidedSetting(item.setting);return;}
   if(nativeIOS()){window.location.href="app-settings:";return;}
- }catch(e){message("Settings could not be opened automatically. Follow the steps shown on this screen. "+(e?.message||""));}
+ }catch(e){message("Settings could not be opened automatically. Follow the steps shown on this screen. "+(e?.message||""));return;}
+ message("If Android did not open a settings page, follow the instructions shown here manually. Return to AnywherePC and complete each step in order.");
 }
 async function verifySetting(id){
  const item=allItems.find(x=>x.id===id);if(!item)return;
