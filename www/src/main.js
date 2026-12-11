@@ -32,7 +32,7 @@ if (isNativeAndroid || isNativeIOS) {
   document.body.classList.add("apc-native-app");
   document.getElementById("landing")?.classList.add("hidden");
   document.getElementById("downloads")?.classList.add("hidden");
-  document.querySelectorAll('a[href="#downloads"], footer a[href*="/releases/download/android-beta/"]').forEach(el => el.classList.add("hidden"));
+  document.querySelectorAll('a[href="./downloads.html"], footer a[href*="/releases/download/android-beta/"]').forEach(el => el.remove());
   document.getElementById("backHome")?.classList.add("hidden");
 }
 
