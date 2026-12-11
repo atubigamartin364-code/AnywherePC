@@ -22,7 +22,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppLockPlugin.class);
         registerPlugin(MediaAccessPlugin.class);
         registerPlugin(SettingsGuidePlugin.class);
-        registerPlugin(SetupSpeechPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Request the visible monitoring notification permission during first launch.
