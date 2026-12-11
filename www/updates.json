@@ -27,5 +27,16 @@
       ],
       "status": "Beta: physical-device validation and additional update automation are ongoing."
     }
-  ]
+  ],
+  "schemaVersion": 2,
+  "minimumSupported": {
+    "web": "1.0.0",
+    "android": "1.0.0",
+    "windows": "1.0.0"
+  },
+  "updatePolicy": {
+    "web": "Refresh or reopen to load the latest deployed website.",
+    "android": "The app checks the live release manifest on launch, when returning to the foreground, when connectivity returns, and every six hours. Android native updates require the user to approve installation; package ID, signing certificate, and version code must be compatible.",
+    "windows": "The desktop client checks the live release manifest. Native Windows updates require the signed installer/update package and user approval."
+  }
 }
