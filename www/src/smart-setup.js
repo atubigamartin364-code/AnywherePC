@@ -90,7 +90,7 @@ async function verifySetting(id){
  const currentStep=Number(readState().steps?.[id]||0);
  if(currentStep<item.steps.length-1){message("Please complete each instruction in order. Use “Next instruction” to continue through all "+item.steps.length+" steps.");return;}
  if(id==="connection"){
-  try{const {data:{session},error}=await active.client.auth.getSession();if(error)throw error;if(!session)throw new Error("No active signed-in session was found. Sign in again.");mark(id,"done",true);render();message("Account connection verified. Your secure session is active.");return;}
+  try{const {data:{user},error}=await active.client.auth.getUser();if(error)throw error;if(!user)throw new Error("No active signed-in account was confirmed. Sign in again.");mark(id,"done",true);render();message("Account connection verified with the secure AnywherePC cloud account.");return;}
   catch(e){message("Connection not confirmed: "+(e?.message||String(e)));return;}
  }
  let result=null;
