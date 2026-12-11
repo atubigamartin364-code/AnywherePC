@@ -1084,10 +1084,11 @@ async function signIn() {
   });
   if (error) throw error;
   if (!data?.session) throw new Error("Sign-in completed but no session was created. Please try again.");
-  apcRememberAccount(data.user?.email||$("email").value);
-  const { data: verified, error: verifyError } = await client.auth.getUser();
-  if (verifyError) throw verifyError;
-  if (!verified?.user) throw new Error("Your sign-in could not be verified. Please sign in again.");
+  // signInWithPassword already returns the authenticated user and session.
+  // Avoid a second network-only getUser() call here: if that follow-up request
+  // briefly fails, it incorrectly reports "Failed to fetch" after valid login.
+  if (!data.user) throw new Error("Authentication succeeded but no user profile was returned. Please retry.");
+  apcRememberAccount(data.user.email || $("email").value);
   startDashboard();
  } catch(e) { setError("authError",errorText(e)); }
  finally { $("loginBtn").disabled = false; }
