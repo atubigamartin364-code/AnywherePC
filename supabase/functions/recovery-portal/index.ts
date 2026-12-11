@@ -63,6 +63,7 @@ Deno.serve(async (req) => {
         body = await readJsonLimited(req, 16 * 1024);
       } catch (error) {
         if (error instanceof PayloadTooLargeError) return json({error:"Submission is too large. Please shorten the report details and try again."},413);
+        if (error instanceof SyntaxError) return json({error:"Invalid JSON submission."},400);
         throw error;
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) return json({error:"Invalid submission"},400);
