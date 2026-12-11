@@ -247,20 +247,35 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
           APK_DIR="app/build/outputs/apk/release"
+          : > "$RUNNER_TEMP/anywherepc-certificates.txt"
           for apk in "$APK_DIR"/app-*-release.apk; do
             test -s "$apk"
             echo "Verifying $apk"
+            unzip -t "$apk" >/dev/null
             "$APKSIGNER" verify --verbose "$apk"
-            app_id="$("$AAPT" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            badging="$("$AAPT" dump badging "$apk")"
+            app_id="$(printf '%s\\n' "$badging" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             test "$app_id" = "com.dwsetechnologies.anywherepc"
+            sdk_min="$(printf '%s\\n' "$badging" | sed -n "s/^sdkVersion:'\\([0-9]*\\)'.*/\\1/p" | head -n 1)"
+            version="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            version_name="$(printf '%s\\n' "$badging" | sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            test -n "$sdk_min"
+            test "$sdk_min" -le 35
+            test -n "$version"
+            test -n "$version_name"
+            echo "APK metadata: package=$app_id versionCode=$version versionName=$version_name minSdk=$sdk_min"
             cert="$("$APKSIGNER" verify --print-certs "$apk" | sed -n "s/.*certificate SHA-256 digest: //p" | head -n 1)"
             test -n "$cert"
-            printf '%s  %s\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
+            printf '%s  %s\\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
           done
-          test -s "$APK_DIR/app-universal-release.apk"
+          universal="$APK_DIR/app-universal-release.apk"
+          test -s "$universal"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -Z1 "$universal" | grep -q "^lib/$abi/"
+          done
           unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
           test "$unique_certs" -eq 1
-          echo "All release APKs have the expected application ID and the same signing certificate."
+          echo "APK integrity, package identity, Android minimum version, version metadata, universal ABI payloads, and consistent release signing all passed."
 
       - name: Prepare single universal public download
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
