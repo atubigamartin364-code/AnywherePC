@@ -39,7 +39,7 @@ export function initLecturerWorkspace(client){
   const full_name=$("lwFullName").value.trim(),email=$("lwEmail").value.trim(),institution=$("lwInstitution").value.trim();
   if(!full_name&&!email&&!institution)return;
   if(!full_name||!email||!institution){if(showStatus)set("lwIdentityConfirmed","Enter full name, email and institution to save your personal details.");return;}
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){if(showStatus)set("lwIdentityConfirmed","Enter a valid email address.");return;}
+  if(!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)){if(showStatus)set("lwIdentityConfirmed","Enter a valid email address.");return;}
   const {error}=await client.auth.updateUser({data:{full_name,email,institution}});
   if(error)throw error;
   if(showStatus)set("lwIdentityConfirmed","Personal details securely saved to your AnywherePC account. They will be restored automatically whenever you sign in.");
