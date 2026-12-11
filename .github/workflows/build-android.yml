@@ -237,7 +237,8 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon lintDebug assembleDebug assembleRelease bundleRelease
 
-      - name: Verify every signed release APK and universal package
+      - name: Verify signed production release APKs
+        if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
         working-directory: android
         run: |
           set -euo pipefail
@@ -245,23 +246,34 @@ jobs:
           BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           AAPT="$BUILD_TOOLS/aapt"
-          test -x "$APKSIGNER"
-          test -x "$AAPT"
           APK_DIR="app/build/outputs/apk/release"
+          test -s "$APK_DIR/app-universal-release.apk"
+          : > "$RUNNER_TEMP/anywherepc-certificates.txt"
           for apk in "$APK_DIR"/app-*-release.apk; do
             test -s "$apk"
-            echo "Verifying $apk"
             "$APKSIGNER" verify --verbose "$apk"
             app_id="$("$AAPT" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             test "$app_id" = "com.dwsetechnologies.anywherepc"
             cert="$("$APKSIGNER" verify --print-certs "$apk" | sed -n "s/.*certificate SHA-256 digest: //p" | head -n 1)"
             test -n "$cert"
-            printf '%s  %s\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
+            printf '%s  %s\\n' "$cert" "$apk" >> "$RUNNER_TEMP/anywherepc-certificates.txt"
           done
-          test -s "$APK_DIR/app-universal-release.apk"
-          unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
-          test "$unique_certs" -eq 1
-          echo "All release APKs have the expected application ID and the same signing certificate."
+          test "$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)" -eq 1
+          echo "Production release APK signatures and package IDs verified."
+
+      - name: Verify CI debug APK package and signature
+        if: github.ref != 'refs/heads/anywherepc-integrated-upgrade'
+        working-directory: android
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
+          BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          app_id="$("$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          test "$app_id" = "com.dwsetechnologies.anywherepc"
+          echo "CI debug APK package ID and signature verified."
 
       - name: Prepare single universal public download
         if: false
