@@ -282,14 +282,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload internal debug APK separately
-        uses: actions/upload-artifact@v4
-        with:
-          name: AnywherePC-Android-Debug-${{ github.sha }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Publish or update public Android beta release
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
         uses: softprops/action-gh-release@v2
@@ -309,8 +301,4 @@ jobs:
 
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
           files: |
-            AnywherePC.apk
-            AnywherePC-arm64-v8a.apk
-            AnywherePC-armeabi-v7a.apk
-            AnywherePC-x86_64.apk
-            AnywherePC-universal.apk
+            release-output/AnywherePC.apk
