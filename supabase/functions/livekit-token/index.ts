@@ -70,6 +70,9 @@ Deno.serve(async (req: Request) => {
         roomJoin: true,
         room: roomName,
         canPublish: participant.can_publish === true,
+        canPublishSources: participant.participant_role === "lecturer"
+          ? ["camera", "microphone", "screen_share"]
+          : participant.can_publish === true ? ["microphone"] : [],
         canSubscribe: true,
         canPublishData: true,
       },
