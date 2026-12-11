@@ -34,6 +34,7 @@ public final class SettingsGuidePlugin extends Plugin {
      boolean coarse=getContext().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
      result.put("enabled",fine||coarse);break;
     }
+    case "nearby": result.put("enabled",Build.VERSION.SDK_INT<31||getContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==android.content.pm.PackageManager.PERMISSION_GRANTED);break;
     case "bluetooth":{
      android.bluetooth.BluetoothAdapter adapter=android.bluetooth.BluetoothAdapter.getDefaultAdapter();
      boolean enabled=adapter!=null&&adapter.isEnabled();
