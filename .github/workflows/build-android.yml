@@ -152,6 +152,23 @@ jobs:
       - name: Sync Capacitor plugins and web assets
         run: npx cap sync android
 
+      - name: Enforce app-only Android web assets (exclude website downloads)
+        run: |
+          set -euo pipefail
+          APP_WEB="android/app/src/main/assets/public"
+          test -s "$APP_WEB/index.html"
+          # The downloads page is a website-only route and must never ship in the mobile APK.
+          rm -f "$APP_WEB/downloads.html"
+          if grep -R -n -F "DWSE TECHNOLOGIES / OFFICIAL DOWNLOADS" "$APP_WEB"; then
+            echo "::error::Website downloads content leaked into Android web assets."
+            exit 1
+          fi
+          if grep -R -n -F "Download AnywherePC" "$APP_WEB"; then
+            echo "::error::Website download-page title leaked into Android web assets."
+            exit 1
+          fi
+          echo "Verified: Android package contains no official downloads page content."
+
       - name: Verify native integration files
         run: |
           test -f android/app/src/main/java/com/dwsetechnologies/anywherepc/ScreenCapturePlugin.java
