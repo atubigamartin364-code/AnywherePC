@@ -79,6 +79,26 @@ function setAuthMode(mode) {
  $("signupBtn").classList.toggle("hidden", signup);
 }
 function errorText(e) { return e?.message || String(e); }
+function friendlyAuthError(error) {
+ const message = String(error?.message || error || "Authentication could not be completed.");
+ const code = String(error?.code || error?.error_code || "");
+ if (code === "over_email_send_rate_limit" || /email rate limit exceeded/i.test(message)) {
+  return "The shared AnywherePC email service has reached its sending limit. Do not repeat Create account or Forgot password. Check your inbox and Spam for the confirmation email already requested. For an account created with a Gmail address, try Continue with Google using that same verified Google account; otherwise use the confirmation email when sending becomes available again. This is an email-service limit, not a phone compatibility problem.";
+ }
+ if (code === "email_not_confirmed" || /email not confirmed/i.test(message)) {
+  return "This AnywherePC account exists, but its email address has not been confirmed. Do not create another account. Check your inbox and Spam for the confirmation link. If this address is also your Google account, try Continue with Google using that exact Google account.";
+ }
+ if (/password should be at least 8 characters/i.test(message)) {
+  return "Choose a password with at least 8 characters.";
+ }
+ if (/invalid login credentials/i.test(message)) {
+  return "The email or password is incorrect. Check both fields, or use Forgot password. If the account is waiting for email confirmation, check your inbox first.";
+ }
+ if (/failed to fetch|network request failed|fetch failed/i.test(message)) {
+  return "AnywherePC could not reach the sign-in service. Check your internet connection and try again.";
+ }
+ return message;
+}
 function apcAppLockEnabled(){try{return localStorage.getItem("apc-biometric-lock-v1")==="enabled"}catch{return false}}
 function apcLockTimeout(){try{const n=Number(localStorage.getItem("apc-lock-timeout-ms-v1"));return [30000,60000,90000,120000,180000].includes(n)?n:30000}catch{return 30000}}
 let apcUnlockInProgress=false,apcLastHiddenAt=0,apcIdleTimer=null;
@@ -1121,7 +1141,7 @@ async function signIn() {
   if (!data.user) throw new Error("Authentication succeeded but no user profile was returned. Please retry.");
   apcRememberAccount(data.user.email || $("email").value);
   startDashboard();
- } catch(e) { setError("authError",errorText(e)); }
+ } catch(e) { setError("authError",friendlyAuthError(e)); }
  finally { $("loginBtn").disabled = false; }
 }
 async function signUp() {
@@ -1134,7 +1154,7 @@ async function signUp() {
   const email = $("email").value.trim();
   if (!email) throw new Error("Enter an email address. If you already have an AnywherePC account, choose Sign in or Continue with Google instead of Create account.");
   const password = $("password").value;
-  if (!password || password.length < 6) throw new Error("Enter a password with at least 6 characters.");
+  if (!password || password.length < 8) throw new Error("Password should be at least 8 characters.");
   const {data,error} = await client.auth.signUp({email:email.toLowerCase(),password});
   if (error) throw error;
   // Supabase intentionally returns an empty identities array when this email
@@ -1149,10 +1169,10 @@ async function signUp() {
     setError("authError","Account created successfully. Let’s prepare this device.");
     startDashboard();
   } else {
-    setError("authError","If this is a new account, check your email for a confirmation link. After confirming, sign in to begin the guided device setup.");
+    setError("authError","Your account request was accepted. Check your inbox and Spam for the confirmation email, then open its link and return here to sign in. Do not create the same account again. If you used a Gmail address, Continue with Google with that same verified Google account may also verify the existing identity.");
     setAuthMode("login");
   }
- } catch(e) { setError("authError",errorText(e)); }
+ } catch(e) { setError("authError",friendlyAuthError(e)); }
  finally { $("signupBtn").disabled = false; }
 }
 
@@ -1170,7 +1190,7 @@ async function googleSignIn() {
     });
     if (error) throw error;
   } catch(e) {
-    setError("authError", errorText(e));
+    setError("authError", friendlyAuthError(e));
   }
 }
 $("getStarted").onclick = $("headerLogin").onclick = $("heroSignIn").onclick = () => { show("auth"); setAuthMode("login"); };
@@ -1183,7 +1203,7 @@ $("forgotBtn").onclick = async () => {
   const email = $("email").value.trim(); if (!email) throw new Error("Enter your email address first.");
   const {error} = await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
   if (error) throw error; setError("authError","Password reset instructions have been sent if the account exists.");
- } catch(e) { setError("authError",errorText(e)); }
+ } catch(e) { setError("authError",friendlyAuthError(e)); }
 };
 $("refresh").onclick = loadDevices;
 $("settings").onclick = async () => {
