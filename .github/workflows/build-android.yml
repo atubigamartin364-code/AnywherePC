@@ -314,7 +314,32 @@ jobs:
           test -s "$APK_DIR/app-universal-release.apk"
           unique_certs="$(awk '{print $1}' "$RUNNER_TEMP/anywherepc-certificates.txt" | sort -u | wc -l)"
           test "$unique_certs" -eq 1
-          echo "All release APKs have the expected application ID and the same signing certificate."
+
+          # The file published publicly must be a single installable APK containing
+          # every supported Android ABI, not an app-bundle base/split APK.
+          UNIVERSAL="$APK_DIR/app-universal-release.apk"
+          BADGING="$("$AAPT" dump badging "$UNIVERSAL")"
+          printf '%s\n' "$BADGING" | grep -q "package: name='com.dwsetechnologies.anywherepc'"
+          printf '%s\n' "$BADGING" | grep -q "versionCode='3'"
+          printf '%s\n' "$BADGING" | grep -q "versionName='1.0.2'"
+          NATIVE_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^native-code: //p" | head -n 1)"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            case "$NATIVE_CODE" in
+              *"$abi"*) ;;
+              *) echo "::error::Universal APK is missing ABI $abi (native-code: $NATIVE_CODE)"; exit 1 ;;
+            esac
+          done
+
+          UNIVERSAL_CERT="$("$APKSIGNER" verify --print-certs "$UNIVERSAL" | sed -n "s/.*certificate SHA-256 digest: //p" | head -n 1)"
+          test -n "$UNIVERSAL_CERT"
+          {
+            echo "### Android universal APK verification"
+            echo "- Package: `com.dwsetechnologies.anywherepc`"
+            echo "- Version: `1.0.2` (versionCode `3`)"
+            echo "- Included ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`"
+            echo "- Signing certificate SHA-256: `$UNIVERSAL_CERT`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "All release APKs have the expected application ID and same certificate; universal APK includes all supported ABIs."
 
       - name: Prepare single universal public download
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
