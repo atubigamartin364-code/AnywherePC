@@ -12,9 +12,9 @@ PRODUCT
 
 CURRENT RELEASE STATE
 - Website deployment: automated through GitHub Actions.
-- Android: automated DEBUG APK and release AAB compilation.
-- Public Android beta: a successful branch build updates the android-beta GitHub prerelease and installs AnywherePC.apk.
-- Google Play production: NOT published. The current APK is a debug build, not a signed production artifact.
+- Android: CI builds, signs and verifies the release APK and AAB; the public beta download is the single universal APK.
+- Public Android beta: a successful branch build updates the android-beta GitHub prerelease with AnywherePC.apk. The universal APK is checked for package ID, version, signature validity and supported ABI libraries.
+- Google Play production: NOT published. This remains a direct-distribution beta and still requires physical-device acceptance testing and Play Console review.
 - Payments/subscriptions: NOT activated; no user should be charged.
 - Remote screen sharing: experimental; requires physical-device and cross-network validation.
 - A green CI build confirms compilation and automated checks, not complete real-device certification.
@@ -72,7 +72,7 @@ GOOGLE PLAY PRODUCTION GATES
 6. Do not activate billing until server-side payment verification, Google Play Billing (where applicable), owner exemption, subscription lifecycle and refund/cancellation controls are implemented and tested.
 
 KNOWN LIMITATIONS
-- A debug APK is for beta installation/testing, not a production store build.
+- The current direct download is a signed Android beta, not a Google Play production release.
 - Native WebRTC sender and cross-network streaming remain experimental; TURN may be needed.
 - The cloud cannot send heartbeats from a powered-off or disconnected device.
 - The system does not silently record all device activity or bypass OS security/consent.
