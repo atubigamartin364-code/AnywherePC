@@ -85,9 +85,11 @@ let apcUnlockInProgress=false,apcLastHiddenAt=0,apcIdleTimer=null;
 function apcArmIdleLock(){if(!apcAppLockEnabled()||(!isNativeAndroid&&!isNativeIOS)||document.getElementById("apcBiometricLock"))return;clearTimeout(apcIdleTimer);apcIdleTimer=setTimeout(()=>void apcAuthenticateUnlock(),apcLockTimeout())}
 function apcRememberAccount(email){const value=String(email||"").trim().toLowerCase();if(!value)return;try{const old=JSON.parse(localStorage.getItem("anywherepc-known-accounts-v1")||"[]");localStorage.setItem("anywherepc-known-accounts-v1",JSON.stringify([value,...old.filter(x=>x!==value)].slice(0,8)));localStorage.setItem("anywherepc-last-account",value);apcRenderAccountPicker()}catch{}}
 function apcRenderAccountPicker(){const host=document.getElementById("apcKnownAccounts");if(!host)return;let accounts=[];try{accounts=JSON.parse(localStorage.getItem("anywherepc-known-accounts-v1")||"[]")}catch{}host.innerHTML=accounts.length?'<div class="fine" style="margin:10px 0 6px">Accounts used on this device</div>'+accounts.map(email=>'<button type="button" class="secondary" data-account="'+esc(email)+'" style="display:block;width:100%;margin:6px 0;text-align:left">'+esc(email)+'</button>').join(""):'<p class="fine">Accounts used on this device will appear here after sign-in.</p>';host.querySelectorAll("[data-account]").forEach(b=>b.onclick=()=>{$("email").value=b.dataset.account;$("password").focus();setError("authError","Account selected. Enter its password or continue with Google. Biometrics unlock an active saved session; they do not replace account sign-in.")})}
-async function apcSwitchAccount(){stopRefresh();await client?.auth.signOut();$("logout").classList.add("hidden");$("headerLogin").classList.remove("hidden");show("auth");setAuthMode("login");apcRenderAccountPicker();setError("authError","Select a remembered account or sign in with another account. Each account must complete its normal secure sign-in.");}
+async function apcSwitchAccount(){stopRefresh();await client?.auth.signOut();$("logout").classList.add("hidden");$("headerLogin").classList.remove("hidden");show("auth");setAuthMode("login");apcRenderAccountPicker();setError("authError","Choose a remembered account or continue with Google. Your saved device biometric protects the active account on this phone.");}
+async function apcAddAccount(){await apcSwitchAccount();setError("authError","Add another account with Google or create a new AnywherePC account. The previous account is safely signed out on this device.");}
 async function apcAuthenticateUnlock(){
- if(!apcAppLockEnabled()||apcUnlockInProgress)return;
+ if(!apcAppLockEnabled())return true;
+ if(apcUnlockInProgress)return false;
  apcUnlockInProgress=true;
  let overlay=document.getElementById("apcBiometricLock");
  if(!overlay){overlay=document.createElement("div");overlay.id="apcBiometricLock";overlay.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#071426f5;color:#edf4ff;display:grid;place-items:center;padding:24px;text-align:center";overlay.innerHTML='<section style="max-width:360px"><div style="font-size:42px">🔐</div><h2>AnywherePC is locked</h2><p id="apcLockMessage">Confirm your identity using Face ID, Touch ID or your device passcode.</p><button id="apcUnlockNow" type="button">Unlock AnywherePC</button><button id="apcLockSignOut" type="button" style="display:block;margin:12px auto;background:#30445f;color:white">Sign out</button></section>';document.body.append(overlay);overlay.querySelector("#apcUnlockNow").onclick=()=>apcAuthenticateUnlock();overlay.querySelector("#apcLockSignOut").onclick=async()=>{localStorage.removeItem("apc-biometric-lock-v1");await client?.auth.signOut();overlay.remove()};}
@@ -105,9 +107,23 @@ async function apcAuthenticateUnlock(){
   }else{
    throw new Error("Native biometric unlock is available in the installed AnywherePC mobile app.");
   }
-  overlay.remove();apcArmIdleLock();
- }catch(e){msg.textContent=(e?.message||String(e))+" You can retry or sign out.";}
+  overlay.remove();apcArmIdleLock();return true;
+ }catch(e){msg.textContent=(e?.message||String(e))+" You can retry or sign out.";return false;}
  finally{apcUnlockInProgress=false;}
+}
+async function apcOfferBiometricSetup(userId){
+ if((!isNativeAndroid&&!isNativeIOS)||apcAppLockEnabled())return;
+ const key="apc-biometric-offer-v1:"+(userId||"device");
+ try{if(localStorage.getItem(key))return;localStorage.setItem(key,"shown");}catch{return;}
+ setTimeout(async()=>{
+  if(!confirm("Protect your saved AnywherePC sign-in with fingerprint, supported face unlock, or your phone's secure screen lock? You will not need to enter your account details each time you reopen this app."))return;
+  try{
+   if(isNativeAndroid){const available=await NativeAppLock.isAvailable();if(!available?.available)throw new Error(available?.message||"Set up a secure screen lock or fingerprint in Android Settings first.");await NativeAppLock.authenticate({reason:"Enable secure AnywherePC sign-in"});}
+   else{const available=await BiometricAuth.checkBiometry();if(!available?.isAvailable)throw new Error(available?.reason||"Set up Face ID, Touch ID and a device passcode in Settings first.");await BiometricAuth.authenticate({reason:"Enable secure AnywherePC sign-in",allowDeviceCredential:true,iosFallbackTitle:"Use passcode"});}
+   localStorage.setItem("apc-biometric-lock-v1","enabled");apcSetupBiometricLock();
+   alert("Biometric sign-in is enabled. Your AnywherePC cloud session stays saved; the phone verifies you when you reopen the app.");
+  }catch(error){alert((error?.message||String(error))+" You can configure this later in AnywherePC Settings → Biometric app lock.");if(isNativeAndroid)window.apcGuidePhoneSetting?.("security","Set a secure screen lock and enrol fingerprint or supported face unlock in your phone's Security settings. Return to AnywherePC Settings and try again.");}
+ },900);
 }
 function apcSetupBiometricLock(){
  if((!isNativeAndroid&&!isNativeIOS)||window.__apcBiometricLockEvents)return;
@@ -871,6 +887,7 @@ function ensureDashboardNavigation() {
   const openSupport=$("apcOpenSupport");if(openSupport)openSupport.onclick=()=>showDashboardFeature("apcSupportCenter");
   const settings=$("settings");if(settings)settings.onclick=openAnywherePCSettings;
   const switchAccount=$("apcSwitchAccount");if(switchAccount)switchAccount.onclick=apcSwitchAccount;
+  const addAccount=$("apcAddAccount");if(addAccount)addAccount.onclick=apcAddAccount;
 }
 function showDashboardFeature(targetId, recordHistory=true){
  const dashboard=document.getElementById("dashboard");if(!dashboard)return;
@@ -1032,14 +1049,19 @@ function ensureBrowserMonitoringHint() {
 }
 
 async function startDashboard() {
+  // A persisted cloud session is not exposed until the device owner passes local biometric verification.
+  if(apcAppLockEnabled()&&(isNativeAndroid||isNativeIOS)){
+    apcSetupBiometricLock();
+    if(!(await apcAuthenticateUnlock()))return;
+  }
   const { data: { user: setupUser } } = await client.auth.getUser();
   window.apcSetupUserId = setupUser?.id || "signed-in-user";
   if (!(await ensureSmartSetup(client))) return;
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   ensureBrowserMonitoringHint();
   show("dashboard");
-  if(apcAppLockEnabled()){apcSetupBiometricLock();void apcAuthenticateUnlock();}
   ensureIOSCapabilityNotice();
+  void apcOfferBiometricSetup(setupUser?.id);
   ["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre","apcSubscriptionCenter","apcLecturerWorkspace"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
   $("logout").classList.remove("hidden");
   $("headerLogin").classList.add("hidden");
