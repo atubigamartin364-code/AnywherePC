@@ -48,10 +48,23 @@ def audit(path: Path) -> list[str]:
     if blocked:
         errors.append(f"{path}: prohibited high-risk permissions declared: {', '.join(blocked)}")
 
+    # Google specifically flags sideloaded apps with sensitive service bindings.
+    sensitive_bindings = {
+        "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+    }
     app = root.find("application")
     if app is not None:
         for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
             for component in app.findall(tag):
+                component_name = component.get(A + "name", "(unnamed)")
+                binding = component.get(A + "permission")
+                if binding in sensitive_bindings:
+                    errors.append(f"{path}: sensitive service binding declared on {tag}: {component_name} ({binding})")
+                if tag == "service":
+                    for meta in component.findall("meta-data"):
+                        if meta.get(A + "name") == "android.accessibilityservice":
+                            errors.append(f"{path}: accessibility service metadata declared on {component_name}")
                 exported = component.get(A + "exported")
                 if exported == "true":
                     name = component.get(A + "name", "(unnamed)")
