@@ -290,6 +290,18 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.ANYWHEREPC_RELEASE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon --init-script "$RUNNER_TEMP/anywherepc-maven-mirror.init.gradle" lintDebug assembleDebug assembleRelease bundleRelease
 
+      - name: Audit Android permissions and exported components
+        run: |
+          set -euo pipefail
+          python scripts/android_permission_audit.py --manifest android/app/src/main/AndroidManifest.xml
+          MERGED_MANIFEST="$(find android/app/build/intermediates/merged_manifests -type f -name AndroidManifest.xml | grep '/release/' | head -n 1)"
+          if [ -n "$MERGED_MANIFEST" ]; then
+            python scripts/android_permission_audit.py --manifest "$MERGED_MANIFEST"
+          else
+            echo "::error::Could not locate the merged release manifest for the security audit."
+            exit 1
+          fi
+
       - name: Verify every signed release APK and universal package
         working-directory: android
         run: |
