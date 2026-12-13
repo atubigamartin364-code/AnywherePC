@@ -71,5 +71,5 @@ jobs:
           test "${#files[@]}" -gt 0
           for file in "${files[@]}"; do
             echo "Checking $file"
-            deno check "$file"
+            deno check --node-modules-dir=auto "$file"
           done
