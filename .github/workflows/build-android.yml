@@ -129,6 +129,21 @@ jobs:
           print(f"Android version configured: {version} (versionCode {version_code})")
           PY
 
+      - name: Set broad Android compatibility baseline
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+          # Capacitor 7 requires Android API 23 or newer.
+          source, count = re.subn(r"minSdkVersion\\s+\\d+", "minSdkVersion 23", source, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set Android minimum SDK to API 23.")
+          path.write_text(source)
+          print("Minimum supported Android version: Android 6.0 (API 23)")
+          PY
+
       - name: Add AndroidX Biometric dependency
         run: |
           python - <<'PY'
@@ -144,7 +159,7 @@ jobs:
               path.write_text(source)
           PY
 
-      - name: Configure ABI-specific APKs for smaller downloads
+      - name: Configure one universal APK for supported Android phones
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -368,8 +383,7 @@ jobs:
         with:
           name: AnywherePC-Android-Verified-${{ github.sha }}
           path: |
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-universal-release.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -388,7 +402,7 @@ jobs:
           body: |
             Public beta build of AnywherePC by DWSE Technologies.
 
-            Download the single AnywherePC.apk universal package. It bundles the supported ARM64, ARMv7 and x86_64 native libraries, so users do not need to choose a device-specific download. It is signed with the persistent DWSE Technologies release key and is distributed directly, not through Google Play. Android version and hardware requirements still apply.
+            Download the single AnywherePC.apk universal package. It bundles ARM64, ARMv7 and x86_64 native libraries, so Android users do not need to choose a device-specific download. Minimum Android version is Android 6.0 (API 23); supported hardware and OS capabilities still apply. It is signed with the DWSE Technologies release key and distributed directly, not through Google Play.
 
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
           files: |
