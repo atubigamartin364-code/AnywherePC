@@ -1068,6 +1068,19 @@ function ensureBrowserMonitoringHint() {
   if (target) target.parentNode.insertBefore(hint, target);
 }
 
+async function ensureLecturerApprovalShortcut(){
+  const dashboard=document.getElementById("dashboard");
+  if(!dashboard||document.getElementById("apcLecturerApprovalShortcut"))return;
+  let allowed=false;
+  try{const results=await Promise.all([client.rpc("is_platform_owner"),client.rpc("is_platform_admin")]);allowed=results.some(r=>r.data===true);}catch(e){console.warn("Lecturer approval role check failed:",e);}
+  if(!allowed)return;
+  const bar=document.createElement("section");bar.id="apcLecturerApprovalShortcut";
+  bar.style.cssText="margin:0 0 16px;padding:14px 16px;border:2px solid #ef4444;border-radius:15px;background:linear-gradient(110deg,#351923,#201a2b);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap";
+  bar.innerHTML='<div><b style="color:#ffdce1">🎓 Lecturer applications</b><div id="apcLecturerApprovalCount" style="font-size:12px;color:#e8cbd1;margin-top:4px">Checking pending applications…</div></div><a href="./admin.html#lecturerApprovalQueue" style="display:inline-block;background:#ef4444;color:#fff;text-decoration:none;padding:11px 14px;border-radius:10px;font-weight:800">Review · Accept / Reject</a>';
+  const top=dashboard.querySelector(".topline");dashboard.insertBefore(bar,top||dashboard.firstChild);
+  let previous=null;const refresh=async()=>{try{const r=await client.from("lecturer_profiles").select("user_id",{count:"exact",head:true}).eq("status","pending");if(r.error)throw r.error;const n=Number(r.count||0);bar.querySelector("#apcLecturerApprovalCount").textContent=n+" pending application"+(n===1?"":"s")+" · tap to accept or reject";bar.style.borderColor=n?"#ef4444":"#25364b";bar.style.background=n?"linear-gradient(110deg,#351923,#201a2b)":"#111d2e";bar.querySelector("a").style.background=n?"#ef4444":"#30445f";if(n>0&&previous!==null&&n>previous&&document.visibilityState==="visible"){try{navigator.vibrate?.([250,120,250]);}catch{}}previous=n;}catch(e){bar.querySelector("#apcLecturerApprovalCount").textContent="Could not load applications. Open the approval console to check access.";}};
+  await refresh();bar._timer=setInterval(refresh,30000);
+}
 async function startDashboard() {
   // A persisted cloud session is not exposed until the device owner passes local biometric verification.
   if(apcAppLockEnabled()&&(isNativeAndroid||isNativeIOS)){
@@ -1080,6 +1093,7 @@ async function startDashboard() {
   // First authenticated view is the command centre; secondary tools stay behind the side menu.
   ensureBrowserMonitoringHint();
   show("dashboard");
+  void ensureLecturerApprovalShortcut();
   ensureIOSCapabilityNotice();
   void apcOfferBiometricSetup(setupUser?.id);
   ["apcFeatureCenters","apcDocumentTools","anywherepcPairing","anywherepcInvitations","apcStudyCenter","apcEduVault","apcAITSupport","apcFilesPanel","apcStreamPanel","apcCloudPanel","apcActivityCentre","apcSubscriptionCenter","apcLecturerWorkspace"].forEach(id=>document.getElementById(id)?.classList.add("apc-view-hidden"));document.querySelector("#dashboard > .layout")?.classList.add("apc-view-hidden");
