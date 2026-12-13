@@ -13,10 +13,10 @@ export function sharePanelMarkup(prefix="apcShare"){
 export function bindSharePanel(root,prefix,getPayload,onStatus=()=>{}){
  const box=root?.querySelector("#"+prefix+"Tools");if(!box||box.dataset.bound==="yes")return;box.dataset.bound="yes";
  const status=msg=>{const el=box.querySelector("[data-share-status]");if(el)el.textContent=msg;onStatus(msg);};
- const key="apc-class-group-link-v1:"+prefix;
+ const payload=()=>{const p=getPayload()||{};return {title:p.title||"AnywherePC class invitation",text:p.text||"Join my AnywherePC class.",url:p.url||location.href,groupKey:p.groupKey||"default"};};
+ const storageKey=()=> "apc-class-group-link-v1:"+prefix+":"+String(payload().groupKey);
  const groupInput=box.querySelector("[data-group-url]");
- try{groupInput.value=localStorage.getItem(key)||"";}catch{}
- const payload=()=>{const p=getPayload()||{};return {title:p.title||"AnywherePC class invitation",text:p.text||"Join my AnywherePC class.",url:p.url||location.href};};
+ try{groupInput.value=localStorage.getItem(storageKey())||"";}catch{}
  const copy=async text=>{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);else{const t=document.createElement("textarea");t.value=text;document.body.append(t);t.select();document.execCommand("copy");t.remove();}};
  box.querySelectorAll("[data-share]").forEach(btn=>btn.addEventListener("click",async()=>{
   const p=payload(),full=p.text+"\n"+p.url,action=btn.dataset.share;
@@ -30,6 +30,6 @@ export function bindSharePanel(root,prefix,getPayload,onStatus=()=>{}){
    if(action==="zoom"){await copy(full);window.open("https://zoom.us/","_blank","noopener");status("Invitation copied. Open your Zoom meeting chat or invitation and paste it.");}
   }catch(e){if(e?.name!=="AbortError")status("Could not open sharing: "+(e?.message||String(e)));}
  }));
- box.querySelector("[data-group-save]").onclick=()=>{const value=groupInput.value.trim();if(!/^https:\/\//i.test(value)){status("Enter a valid HTTPS group invitation link.");return;}try{localStorage.setItem(key,value);status("External class-group link saved on this device.");}catch{status("This browser cannot save the group link.");}};
+ box.querySelector("[data-group-save]").onclick=()=>{const value=groupInput.value.trim();if(!/^https:\/\//i.test(value)){status("Enter a valid HTTPS group invitation link.");return;}try{localStorage.setItem(storageKey(),value);status("External class-group link saved on this device.");}catch{status("This browser cannot save the group link.");}};
  box.querySelector("[data-group-open]").onclick=()=>{const value=groupInput.value.trim();if(!/^https:\/\//i.test(value)){status("Paste and save a valid HTTPS group invitation link first.");return;}window.open(value,"_blank","noopener");};
 }
