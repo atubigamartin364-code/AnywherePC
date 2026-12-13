@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { AccessToken } from "npm:livekit-server-sdk@2.20.1";
+import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2.20.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -55,6 +55,20 @@ Deno.serve(async (req: Request) => {
 
     if (!/^wss:\/\//i.test(livekitUrl)) {
       return respond({ error: "LiveKit URL must be the secure WebSocket URL beginning with wss://." }, 503);
+    }
+
+    // Verify that this API key/secret pair belongs to the configured LiveKit project
+    // before issuing a participant token. Never log or return either credential.
+    const livekitHttpUrl = livekitUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+    try {
+      const roomService = new RoomServiceClient(livekitHttpUrl, livekitApiKey, livekitApiSecret);
+      await roomService.listRooms([]);
+    } catch (credentialError) {
+      console.error("LiveKit server credential preflight failed", credentialError);
+      return respond({
+        error: "LiveKit rejected the configured API key/secret for this project. In LiveKit Cloud, verify that LIVEKIT_API_KEY and LIVEKIT_API_SECRET are the matching pair for the project URL, then update the Supabase function secrets.",
+        code: "LIVEKIT_CREDENTIALS_REJECTED",
+      }, 503);
     }
 
     const roomName = "apc-" + roomId;
