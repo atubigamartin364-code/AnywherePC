@@ -3,8 +3,58 @@
 <style>
 :root{color-scheme:dark;--bg:#081426;--card:#12223a;--line:#2b4262;--text:#edf5ff;--muted:#9fb2ca;--mint:#58dfae;--blue:#83baff;--red:#ff8585}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0,#19395b,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,Arial}header{padding:18px clamp(16px,4vw,40px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}main{max-width:1200px;margin:auto;padding:24px clamp(14px,3vw,32px)}h1{font-size:22px;margin:0}h2{font-size:19px;margin:0 0 14px}.muted,small{color:var(--muted)}.card{background:#12223aeb;border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.stat{background:#0b1a2e;border:1px solid var(--line);padding:14px;border-radius:12px}.stat b{display:block;font-size:24px;margin-top:5px}input,select,textarea{width:100%;background:#09172a;color:var(--text);border:1px solid #3b5273;border-radius:9px;padding:11px;margin:6px 0 12px;font:inherit}textarea{min-height:110px;font-family:ui-monospace,monospace;font-size:12px}label{display:block;color:#c9d8ea;font-size:13px}button,.link{background:var(--mint);color:#062117;border:0;border-radius:9px;padding:10px 14px;font-weight:750;cursor:pointer;text-decoration:none;display:inline-block}button.secondary{background:#2a4262;color:white}button.danger{background:#5c2c39;color:#ffe4e8}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.user,.plan,.audit{border-top:1px solid var(--line);padding:13px 0}.user:first-child,.plan:first-child{border-top:0}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#193e38;color:#8df0c5;font-size:11px}.error{color:#ffaaaa;white-space:pre-wrap}.success{color:#8df0c5}.hidden{display:none!important}.tabs{display:flex;gap:8px;flex-wrap:wrap}@keyframes lecturerQueuePulse{0%,100%{box-shadow:0 0 0 0 #ff343466;border-color:#ff3434}50%{box-shadow:0 0 0 7px #ff343400;border-color:#ff8585}}#lecturerApprovalQueue.pending-alert,#lecturerQueueTop.pending-alert{border:2px solid #ff3434!important;animation:lecturerQueuePulse 1.2s infinite}.tabs button.active{outline:2px solid var(--mint)}.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}@media(max-width:600px){header{align-items:flex-start;flex-direction:column}}
 </style></head>
-<body><header><div><div style="color:var(--mint);font-size:11px;letter-spacing:.16em;font-weight:800">DWSE TECHNOLOGIES</div><h1>👑 AnywherePC Platform Owner</h1><small>Subscription, complimentary access and plan governance</small></div><div class="row"><a class="link" href="./index.html">← Dashboard</a><button id="signOut" class="secondary">Sign out</button></div></header>
+<body><header><div><div style="color:var(--mint);font-size:11px;letter-spacing:.16em;font-weight:800">DWSE TECHNOLOGIES</div><h1>👑 AnywherePC Platform Owner</h1><small>Subscription, complimentary access and plan governance</small></div><div class="row"><a class="link" href="./index.html">← Dashboard</a><a class="link" href="#adminGuide">📘 Admin manual</a><button id="signOut" class="secondary">Sign out</button></div></header>
 <main><div id="status" class="card">Checking your secure owner session…</div><section id="workspace" class="hidden">
+<div class="card" id="adminGuide" style="border:1px solid #58dfae">
+<h2>📘 Administrator Manual & Operating Guidelines</h2>
+<p class="muted">Use this guide before approving lecturer accounts or changing platform-wide settings. Administrative actions are permission-controlled and may affect every AnywherePC user.</p>
+<details open><summary style="cursor:pointer;font-weight:800;color:#83baff;padding:8px 0">1. Review and approve lecturer applications</summary>
+<ol>
+<li>Open <b>Lecturer Access Requests</b> below, or use the red <b>Lecturer applications</b> shortcut at the top of the main dashboard.</li>
+<li>Press <b>Refresh applications</b>. New applications are marked <b>pending</b>; check the applicant's full name, email, institution, department, courses, teaching levels and staff ID.</li>
+<li>Where an ID document is supplied, select <b>View ID document</b> and verify that it matches the applicant and institution. Contact the institution through an independently verified channel if anything is unclear.</li>
+<li>Select <b>Approve</b> only after verification. Confirm the action. The application becomes approved and lecturer privileges are enabled by the protected database policy.</li>
+<li>Select <b>Reject</b> when the application is invalid or cannot be verified. Enter a clear, respectful reason. Use <b>Request more information</b> when evidence is incomplete rather than guessing.</li>
+<li>Refresh the queue and confirm the resulting status. Never approve your own or another person's request without completing the checks.</li>
+</ol><p class="muted">The dashboard shortcut is a quick route to this queue; it does not replace the detailed review process. Keep administrator sessions private and sign out on shared devices.</p>
+</details>
+<details><summary style="cursor:pointer;font-weight:800;color:#83baff;padding:8px 0">2. Change or add platform features safely</summary>
+<ol>
+<li>Before requesting a change, identify the affected module, the user roles affected (administrator, lecturer or student), and the intended result.</li>
+<li>Use the platform settings section only for supported settings shown on this page. Do not paste code, database credentials, private keys or API secrets into ordinary text fields.</li>
+<li>For a new feature or code change, require a reviewed source-code change, database migration/RLS review where applicable, automated build checks and a release test. Test lecturer and student access separately before announcing it.</li>
+<li>Keep a record of the change, reason, date and person authorizing it. Prefer a staged rollout and retain a rollback plan. Never disable authentication, role checks or row-level security to make a feature appear to work.</li>
+<li>Do not enable paid billing until checkout, payment verification, webhook handling, refunds and subscription updates have been deployed and tested end-to-end.</li>
+</ol>
+</details>
+<details><summary style="cursor:pointer;font-weight:800;color:#83baff;padding:8px 0">3. Live Classroom configuration and pilot limits</summary>
+<ol>
+<li>The LiveKit server URL, API key and API secret must all come from the <b>same LiveKit Cloud project</b>.</li>
+<li>Set <code>LIVEKIT_URL</code>, <code>LIVEKIT_API_KEY</code> and <code>LIVEKIT_API_SECRET</code> as protected Supabase Edge Function secrets for the server-side token function. Redeploy the function after correcting them.</li>
+<li>Never put the LiveKit API secret in browser code, the Android app, GitHub commits, screenshots or chat. Do not ask lecturers or students to share it.</li>
+<li>If a participant sees “API key does not belong to the configured classroom server”, check that the URL and key pair belong to the same LiveKit project, then check the token function's deployment and logs.</li>
+</ol>
+<p><b>Free pilot allowance (shared across all AnywherePC lecture rooms/projects on the account):</b> up to 100 connected people total including lecturers; 5,000 participant-minutes per calendar month; and 50 GB downstream data per calendar month. A 100-person class is at most 99 students plus one lecturer. These are aggregate account allowances, not per-room allowances. Check the provider's current Usage & Limits before each pilot; do not advertise 300–400-person capacity on this free plan.</p>
+</details>
+<details><summary style="cursor:pointer;font-weight:800;color:#83baff;padding:8px 0">4. Accounts, subscriptions and security</summary>
+<ul>
+<li>Grant complimentary access only with a documented reason and appropriate expiry. Revoke obsolete overrides.</li>
+<li>Billing is currently intended to remain disabled until the full payment flow is independently verified.</li>
+<li>Maintenance mode and minimum-version settings affect users platform-wide. Confirm the impact before saving.</li>
+<li>Use individual administrator accounts, strong authentication and least-privilege access. Do not share administrator passwords or recovery codes.</li>
+<li>Review the audit trail after changes. If an action is unexpected, stop and investigate rather than repeating it.</li>
+</ul>
+</details>
+<details><summary style="cursor:pointer;font-weight:800;color:#83baff;padding:8px 0">5. Quick troubleshooting</summary>
+<ul>
+<li><b>Lecturer application missing:</b> refresh the queue, confirm the applicant submitted the form, and check administrator access.</li>
+<li><b>Approve/reject fails:</b> check the status message and database permission; do not bypass role protection.</li>
+<li><b>Student cannot host a lecture:</b> verify that the lecturer account is approved and that the correct lecture-room code is being used.</li>
+<li><b>Live video cannot connect:</b> check the three LiveKit secrets, redeploy the token Edge Function, and verify current project usage.</li>
+<li><b>Feature change breaks a workflow:</b> pause rollout, capture the error without exposing secrets, and roll back the last known-good code/configuration.</li>
+</ul>
+</details>
+</div>
 <div class="grid" id="stats"></div>
 <div class="card" style="border:2px solid #d7a84a;background:#fff9e9;color:#27384a"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">🚨 Lecturer approval — quick access</h2><p class="muted" style="margin:6px 0 0">Review pending lecturer applications without searching through the owner console.</p></div><span id="lecturerQueueCountTop" class="pill" style="background:#ffe8b8;color:#744900">Checking…</span></div><div class="row" style="margin-top:12px"><a class="link" href="#lecturerApprovalQueue">Open lecturer approval queue ↓</a><button id="quickRefreshLecturers" class="secondary" type="button">Refresh queue</button></div></div>
 <div class="card"><h2>Live payment activation</h2>
