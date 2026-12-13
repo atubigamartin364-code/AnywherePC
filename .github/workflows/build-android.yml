@@ -83,7 +83,7 @@ jobs:
         run: |
           for function in supabase/functions/*/index.ts; do
             echo "Checking $function"
-            deno check "$function"
+            deno check --node-modules-dir=auto "$function"
           done
 
       - name: Build web application
