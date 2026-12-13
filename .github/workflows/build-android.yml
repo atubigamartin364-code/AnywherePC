@@ -137,7 +137,7 @@ jobs:
           path = Path("android/variables.gradle")
           source = path.read_text()
           # Capacitor 7 requires Android API 23 or newer.
-          source, count = re.subn(r"minSdkVersion\\s*=\\s*\\d+", "minSdkVersion = 23", source, count=1)
+          source, count = re.subn(r"minSdkVersion\s*=\s*\d+", "minSdkVersion = 23", source, count=1)
           if count != 1:
               raise SystemExit("Could not safely set Android minimum SDK to API 23.")
           path.write_text(source)
