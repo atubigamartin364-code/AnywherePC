@@ -14,6 +14,10 @@ The live classroom uses LiveKit Cloud as its WebRTC Selective Forwarding Unit (S
    - `LIVEKIT_API_SECRET` = the LiveKit API secret
 5. Never place the API secret in website code, Android assets, Windows app files, GitHub commits, or a chat message. The `livekit-token` Edge Function signs short-lived participant tokens server-side.
 
+## Troubleshooting: “invalid API key for domain”
+
+This error means the API key presented in the short-lived participant token is not accepted by the LiveKit server URL. The most common cause is mixing credentials from different LiveKit projects. In the LiveKit Cloud project selected for this classroom, copy its WebSocket URL, API key and API secret together, then replace all three Supabase Edge Function secrets (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) with that same project's values. Do not change only the URL or only the key. Redeploy/restart the `livekit-token` Edge Function if the platform requires it, then sign out/in to the classroom and retry. Never put the API secret in client code or send it in chat. If the error remains, check that the LiveKit project is active and that the URL is its WebSocket URL (`wss://…`), not its dashboard URL.
+
 ## Capacity
 
 The application does not impose a 400-person room cap. LiveKit Cloud's current Build (free) plan has a default limit of 100 concurrent participants across the project, so it cannot host a 500-person lecture. LiveKit Cloud applies higher quotas on paid plans, but the exact quota for this project must be checked in its Usage and limits page before announcing 500 as supported. Upgrade the plan or request a quota increase if needed. Do not promise unlimited participants. See the official [LiveKit quotas and limits](https://docs.livekit.io/deploy/admin/quotas-and-limits/) and [pricing](https://livekit.com/pricing) pages.
