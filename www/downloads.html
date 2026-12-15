@@ -1,30 +1,34 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b3970">
-<meta name="description" content="Official AnywherePC downloads from DWSE Technologies.">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10243b"><meta name="description" content="Official AnywherePC beta downloads and owner access from DWSE Technologies.">
 <title>AnywherePC Downloads | DWSE Technologies</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:24px;background:#071321;color:#eff6ff;font:15px Inter,system-ui,Arial,sans-serif}main{max-width:1080px;margin:30px auto}a{overflow-wrap:anywhere}.eyebrow{color:#55e0b2;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}.muted{color:#b9c9d9}.fine{color:#a5b6cb;font-size:11px;line-height:1.6}header{max-width:1080px;margin:0 auto;padding:10px 0;border-bottom:1px solid #29425e}header a{color:#9ed8ff;text-decoration:none;font-weight:750}
-</style>
-</head>
+:root{color-scheme:dark;--bg:#071321;--card:#10243a;--line:#2b425d;--text:#eff6ff;--muted:#b4c5d8;--mint:#55e0b2;--blue:#9ed8ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% -12%,#163650 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.65 Inter,system-ui,Arial,sans-serif}
+header{padding:18px max(18px,calc((100% - 1040px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;background:#091626}a{color:var(--blue);overflow-wrap:anywhere}main{max-width:1040px;margin:30px auto;padding:0 18px 44px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:10px 0}h2{font-size:22px;margin:0 0 10px}.eyebrow{color:var(--mint);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:clamp(17px,3vw,24px);margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:13px}.item{padding:18px;border:1px solid #36516e;border-radius:14px;background:#0b1c30}.item p{font-size:13px;color:var(--muted);min-height:70px}
+.btn{display:inline-block;padding:12px 16px;border-radius:10px;background:#087f72;color:white;text-decoration:none;font-weight:800}.btn.secondary{background:#253f5d;border:1px solid #45617e}
+.note{border-left:3px solid var(--mint);padding:13px 15px;background:#0b2b38;border-radius:8px;color:#d5eee8}.warn{border-left-color:#ffc875;background:#392f1a;color:#f7e8c4}.fine{font-size:12px;color:var(--muted);line-height:1.6}
+</style></head>
 <body>
-<header><a href="./index.html">← Back to AnywherePC</a></header>
+<header><strong>DWSE TECHNOLOGIES · AnywherePC</strong><a href="./index.html">← Back to AnywherePC</a></header>
 <main>
-<section id="downloads" aria-labelledby="downloadsTitle" style="margin:8px 0 42px;padding:24px;border:1px solid #315f89;border-radius:20px;background:linear-gradient(145deg,#10365f,#082441);box-shadow:0 14px 34px #0006">
-  <div class="eyebrow">DWSE TECHNOLOGIES / OFFICIAL DOWNLOADS</div>
-  <h2 id="downloadsTitle" style="font-size:clamp(26px,4vw,38px);margin:8px 0;color:#fff">Download AnywherePC</h2><p style="margin:0 0 10px;color:#b9d9f5;font-size:13px">Official DWSE Technologies downloads · Public beta · Version 1.0.2</p>
-  <p class="muted" style="max-width:760px;line-height:1.7">Install the Android app or Windows desktop client. The Windows desktop installer includes the packaged monitoring agent. A separate Windows agent package is also available for supported Windows PCs.</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px;margin-top:18px">
-   <article style="padding:18px;border:1px solid #37658d;border-radius:14px;background:#0a2948"><b style="font-size:18px;color:#fff">Android app</b><p class="muted" style="font-size:13px">One official universal installer for supported Android phones and tablets. It bundles ARM64, 32-bit ARM and x86_64 libraries, so users do not need to guess their processor type.</p><a href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC.apk" style="display:inline-block;padding:12px 17px;border-radius:9px;background:#147e91;color:#fff;text-decoration:none;font-weight:800">Download AnywherePC for Android · 52 MB</a><p class="fine" style="margin-top:12px">Important: download the file named <b>AnywherePC.apk</b> from this button. Do not install or forward a file named <b>base.apk</b>, an AAB, or an APK extracted from an app bundle; those may be split/base packages and can fail as standalone installers.</p></article>
-   <article style="padding:18px;border:1px solid #37658d;border-radius:14px;background:#0a2948"><b style="font-size:18px;color:#fff">Windows desktop app</b><p class="muted" style="font-size:13px">Windows installer with the bundled AnywherePC monitoring agent.</p><a href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/desktop-beta/AnywherePC-Setup.exe" style="display:inline-block;padding:11px 15px;border-radius:9px;background:#147e91;color:#fff;text-decoration:none;font-weight:800">Download Windows Setup</a><p style="margin:10px 0 0"><a href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/desktop-beta/AnywherePC-Installer.msi" style="color:#9ed8ff">Windows MSI alternative</a></p></article>
-   <article style="padding:18px;border:1px solid #37658d;border-radius:14px;background:#0a2948"><b style="font-size:18px;color:#fff">Windows monitoring agent</b><p class="muted" style="font-size:13px">Standalone Windows x64 agent package for user-authorized device monitoring.</p><a href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/windows-beta/AnywherePC-Windows-x64.zip" style="display:inline-block;padding:11px 15px;border-radius:9px;background:#147e91;color:#fff;text-decoration:none;font-weight:800">Download Windows Agent</a></article>
-  </div>
-  <div style="margin-top:18px;padding:15px;border:1px solid #37658d;border-radius:13px;background:#08213a"><b style="color:#fff">Installation guide</b><ol style="margin:9px 0 0;padding-left:21px;color:#c5d9ed;font-size:13px;line-height:1.8"><li><b>Android:</b> download the APK, open it, allow installation from your browser if Android asks, then install. Sign in with your existing AnywherePC account.</li><li><b>Windows:</b> download the Setup EXE and run it. Windows may show a SmartScreen/Unknown Publisher warning while the installer is unsigned. Only continue if you trust this beta release and obtained it from this official page.</li><li>After installation, open AnywherePC and sign in with the same account you use on the website. Your cloud account and registered device records remain associated with that account.</li></ol></div><p class="fine" style="margin-top:12px">Beta software: these are direct GitHub Release downloads. Android updates must be signed with the same app signing key to install over an existing version. Windows publisher trust requires a valid Authenticode certificate. The Windows agent requires device registration and a device token; monitoring runs only while the PC is powered on, connected and the agent is running. The standalone Windows agent package does not include experimental screen sharing.</p>
-  <p style="margin:12px 0 0"><a href="https://github.com/atubigamartin364-code/AnywherePC/releases" style="color:#9ed8ff;font-weight:750">All releases and version history →</a></p>
- </section>
-</main>
-</body>
-</html>
+<div class="eyebrow">OFFICIAL BETA DISTRIBUTION</div>
+<h1>Download AnywherePC</h1>
+<p class="muted">Choose the installer for your device. These are beta builds; install only from this page or the linked DWSE GitHub Releases.</p>
+<section class="card">
+<div class="note"><strong>Android release:</strong> The public universal APK was built from commit <code>b8ee2921</code>. CI verified the APK package and release signature. It is a beta release, not a Google Play Store listing or a Google Play Protect certification.</div>
+<div class="grid" style="margin-top:16px">
+<article class="item"><h2>Android · Universal APK</h2><p>One installer for supported ARM64, ARM32 and x86_64 Android devices. The release build passed automated Android build and signature verification.</p><a class="btn" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC.apk">Download Android APK · 52 MB</a><p class="fine">Minimum Android compatibility depends on the device and OS; review the app's permission prompts during setup.</p></article>
+<article class="item"><h2>Windows · Desktop installer</h2><p>Earlier beta Windows Setup and MSI packages are published. The newer desktop pipeline is being repaired and re-tested before a replacement installer is promoted.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/tag/desktop-beta">Open Windows desktop beta release</a><p class="fine">The current installer may show Windows SmartScreen or Unknown Publisher warnings because a trusted Authenticode signing certificate is not configured.</p></article>
+<article class="item"><h2>Windows · Monitoring agent</h2><p>Standalone Windows x64 agent package for user-authorized device monitoring and heartbeat reporting.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/windows-beta/AnywherePC-Windows-x64.zip">Download Windows agent ZIP</a><p class="fine">This is a console-based beta agent. Screen sharing is not included in this standalone package.</p></article>
+</div>
+</section>
+<section class="card"><h2>Owner platform</h2><p class="muted">The Platform Owner Control Centre is restricted by server-side owner checks. Signing in with an ordinary account does not grant access.</p><a class="btn secondary" href="./admin.html">Open AnywherePC Owner Control Centre</a></section>
+<section class="card"><h2>Install safely</h2><ol class="muted"><li>Download the correct file for your operating system.</li><li>On Android, allow installation from the browser only if you trust the source and then install the APK.</li><li>On Windows, run the installer only if you trust this beta build. Windows may warn that the publisher is not verified.</li><li>Sign in with your existing AnywherePC account. Register each device and grant only the permissions needed for the feature you use.</li></ol><div class="note warn"><strong>Security testing status:</strong> The latest security-hardening source branch passed automated dependency, JavaScript, Python, Supabase Edge Function, Android lint/build and recovery-RPC guard checks. That branch has not yet been promoted to the public signed release. Physical-device acceptance testing and Google Play Protect scanning have not been performed.</div></section>
+<p class="fine">DWSE Technologies · AnywherePC · <a href="./privacy.html">Privacy Policy</a> · <a href="./manual.html">User &amp; Owner Manual</a> · <a href="https://github.com/atubigamartin364-code/AnywherePC/releases">All releases</a></p>
+</main></body></html>
