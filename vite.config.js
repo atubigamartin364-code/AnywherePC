@@ -24,6 +24,7 @@ export default defineConfig({
         relationship: resolve(process.cwd(), "www/relationship.html"),
         office: resolve(process.cwd(), "www/office.html"),
         admin: resolve(process.cwd(), "www/admin.html"),
+        downloads: resolve(process.cwd(), "www/downloads.html"),
         privacy: resolve(process.cwd(), "www/privacy.html")
       }
     }
