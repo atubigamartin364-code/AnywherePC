@@ -368,22 +368,28 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "All release APKs have the expected application ID and same certificate; universal APK includes all supported ABIs."
 
-      - name: Prepare single universal public download
+      - name: Prepare device-specific and universal public downloads
         if: github.ref == 'refs/heads/anywherepc-integrated-upgrade'
         run: |
           set -euo pipefail
           mkdir -p release-output
           cp android/app/build/outputs/apk/release/app-universal-release.apk release-output/AnywherePC.apk
+          cp android/app/build/outputs/apk/release/app-arm64-v8a-release.apk release-output/AnywherePC-arm64-v8a.apk
+          cp android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk release-output/AnywherePC-armeabi-v7a.apk
+          cp android/app/build/outputs/apk/release/app-x86_64-release.apk release-output/AnywherePC-x86_64.apk
           test -s release-output/AnywherePC.apk
-          sha256sum release-output/AnywherePC.apk
-          ls -lh release-output/AnywherePC.apk
+          test -s release-output/AnywherePC-arm64-v8a.apk
+          test -s release-output/AnywherePC-armeabi-v7a.apk
+          test -s release-output/AnywherePC-x86_64.apk
+          sha256sum release-output/*.apk
+          ls -lh release-output/*.apk
 
       - name: Upload verified Android release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: AnywherePC-Android-Verified-${{ github.sha }}
           path: |
-            android/app/build/outputs/apk/release/app-universal-release.apk
+            release-output/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -402,8 +408,11 @@ jobs:
           body: |
             Public beta build of AnywherePC by DWSE Technologies.
 
-            Download the single AnywherePC.apk universal package. It bundles ARM64, ARMv7 and x86_64 native libraries, so Android users do not need to choose a device-specific download. Minimum Android version is Android 6.0 (API 23); supported hardware and OS capabilities still apply. It is signed with the DWSE Technologies release key and distributed directly, not through Google Play.
+            Choose the smaller device-specific APK where possible: ARM64 for most modern Android phones, ARMv7 for older 32-bit ARM devices, or x86_64 for compatible Intel devices. AnywherePC.apk is the universal fallback containing all supported ABIs. Every APK is verified against the same DWSE Technologies release certificate. Minimum Android version is Android 6.0 (API 23); hardware and OS capabilities still apply. This beta is distributed directly, not through Google Play.
 
             Remote screen sharing is experimental and requires explicit on-device consent. A successful cloud build confirms compilation, not full physical-device certification.
           files: |
             release-output/AnywherePC.apk
+            release-output/AnywherePC-arm64-v8a.apk
+            release-output/AnywherePC-armeabi-v7a.apk
+            release-output/AnywherePC-x86_64.apk
