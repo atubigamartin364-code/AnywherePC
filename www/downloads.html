@@ -2,33 +2,44 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10243b"><meta name="description" content="Official AnywherePC beta downloads and owner access from DWSE Technologies.">
+<meta name="theme-color" content="#10243b"><meta name="description" content="Official AnywherePC Android and Windows beta downloads from DWSE Technologies.">
 <title>AnywherePC Downloads | DWSE Technologies</title>
 <style>
 :root{color-scheme:dark;--bg:#071321;--card:#10243a;--line:#2b425d;--text:#eff6ff;--muted:#b4c5d8;--mint:#55e0b2;--blue:#9ed8ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% -12%,#163650 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.65 Inter,system-ui,Arial,sans-serif}
-header{padding:18px max(18px,calc((100% - 1040px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;background:#091626}a{color:var(--blue);overflow-wrap:anywhere}main{max-width:1040px;margin:30px auto;padding:0 18px 44px}
+header{padding:18px max(18px,calc((100% - 1040px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;background:#091626}
+a{color:var(--blue);overflow-wrap:anywhere}main{max-width:1040px;margin:30px auto;padding:0 18px 44px}
 h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:10px 0}h2{font-size:22px;margin:0 0 10px}.eyebrow{color:var(--mint);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .muted{color:var(--muted)}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:clamp(17px,3vw,24px);margin:16px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:13px}.item{padding:18px;border:1px solid #36516e;border-radius:14px;background:#0b1c30}.item p{font-size:13px;color:var(--muted);min-height:70px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:13px}.item{padding:18px;border:1px solid #36516e;border-radius:14px;background:#0b1c30}.item p{font-size:13px;color:var(--muted);min-height:68px}
 .btn{display:inline-block;padding:12px 16px;border-radius:10px;background:#087f72;color:white;text-decoration:none;font-weight:800}.btn.secondary{background:#253f5d;border:1px solid #45617e}
 .note{border-left:3px solid var(--mint);padding:13px 15px;background:#0b2b38;border-radius:8px;color:#d5eee8}.warn{border-left-color:#ffc875;background:#392f1a;color:#f7e8c4}.fine{font-size:12px;color:var(--muted);line-height:1.6}
 </style></head>
 <body>
 <header><strong>DWSE TECHNOLOGIES · AnywherePC</strong><a href="./index.html">← Back to AnywherePC</a></header>
 <main>
-<div class="eyebrow">OFFICIAL BETA DISTRIBUTION</div>
+<div class="eyebrow">OFFICIAL BETA DISTRIBUTION · 15 DECEMBER 2026</div>
 <h1>Download AnywherePC</h1>
-<p class="muted">Choose the installer for your device. These are beta builds; install only from this page or the linked DWSE GitHub Releases.</p>
+<p class="muted">Choose the smallest package that matches your device. Use the universal Android APK if you are unsure of the device architecture.</p>
 <section class="card">
-<div class="note"><strong>Android release:</strong> The public universal APK was built from commit <code>b8ee2921</code>. CI verified the APK package and release signature. It is a beta release, not a Google Play Store listing or a Google Play Protect certification.</div>
+<div class="note"><strong>Android release:</strong> CI built and verified the package IDs and DWSE release signatures. The Android app supports Android 6.0 (API 23) and newer; feature availability depends on Android version, hardware and permissions. This is a signed direct-distribution beta, not a Google Play Store release or Play Protect certification.</div>
 <div class="grid" style="margin-top:16px">
-<article class="item"><h2>Android · Universal APK</h2><p>One installer for supported ARM64, ARM32 and x86_64 Android devices. The release build passed automated Android build and signature verification.</p><a class="btn" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC.apk">Download Android APK · 52 MB</a><p class="fine">Minimum Android compatibility depends on the device and OS; review the app's permission prompts during setup.</p></article>
-<article class="item"><h2>Windows · Desktop installer</h2><p>Earlier beta Windows Setup and MSI packages are published. The newer desktop pipeline is being repaired and re-tested before a replacement installer is promoted.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/tag/desktop-beta">Open Windows desktop beta release</a><p class="fine">The current installer may show Windows SmartScreen or Unknown Publisher warnings because a trusted Authenticode signing certificate is not configured.</p></article>
-<article class="item"><h2>Windows · Monitoring agent</h2><p>Standalone Windows x64 agent package for user-authorized device monitoring and heartbeat reporting.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/windows-beta/AnywherePC-Windows-x64.zip">Download Windows agent ZIP</a><p class="fine">This is a console-based beta agent. Screen sharing is not included in this standalone package.</p></article>
+<article class="item"><h2>Android · ARM64</h2><p><strong>Recommended for most modern Android phones.</strong> Smaller download for 64-bit ARM devices.</p><a class="btn" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC-arm64-v8a.apk">Download ARM64 · 18.6 MB</a></article>
+<article class="item"><h2>Android · ARMv7</h2><p>For older 32-bit ARM Android phones and tablets.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC-armeabi-v7a.apk">Download ARMv7 · 13.1 MB</a></article>
+<article class="item"><h2>Android · x86_64</h2><p>For compatible Intel-based Android devices and emulators.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC-x86_64.apk">Download x86_64 · 22.4 MB</a></article>
+<article class="item"><h2>Android · Universal</h2><p>Fallback package containing all supported Android ABIs. Largest download; use when you do not know your device architecture.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/android-beta/AnywherePC.apk">Download universal · 54.3 MB</a></article>
 </div>
 </section>
-<section class="card"><h2>Owner platform</h2><p class="muted">The Platform Owner Control Centre is restricted by server-side owner checks. Signing in with an ordinary account does not grant access.</p><a class="btn secondary" href="./admin.html">Open AnywherePC Owner Control Centre</a></section>
-<section class="card"><h2>Install safely</h2><ol class="muted"><li>Download the correct file for your operating system.</li><li>On Android, allow installation from the browser only if you trust the source and then install the APK.</li><li>On Windows, run the installer only if you trust this beta build. Windows may warn that the publisher is not verified.</li><li>Sign in with your existing AnywherePC account. Register each device and grant only the permissions needed for the feature you use.</li></ol><div class="note warn"><strong>Security testing status:</strong> The latest security-hardening source branch passed automated dependency, JavaScript, Python, Supabase Edge Function, Android lint/build and recovery-RPC guard checks. That branch has not yet been promoted to the public signed release. Physical-device acceptance testing and Google Play Protect scanning have not been performed.</div></section>
+<section class="card">
+<h2>Windows desktop · x64</h2>
+<p class="muted">The desktop installer bundles the AnywherePC Windows monitoring agent. The published beta installers are Authenticode-signed. SmartScreen may still display a first-download reputation prompt until the certificate builds reputation.</p>
+<div class="grid">
+<article class="item"><h2>Windows Setup EXE</h2><p>Recommended standard Windows installer.</p><a class="btn" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/desktop-beta/AnywherePC-Setup.exe">Download Setup · 14.4 MB</a></article>
+<article class="item"><h2>Windows MSI</h2><p>Windows Installer package for supported deployment workflows.</p><a class="btn secondary" href="https://github.com/atubigamartin364-code/AnywherePC/releases/download/desktop-beta/AnywherePC-Installer.msi">Download MSI · 15.6 MB</a></article>
+</div>
+<p class="fine">Windows target: x64. Windows 10 version 1803 or newer and Windows 11 include WebView2; the installer can bootstrap it when needed.</p>
+</section>
+<section class="card"><h2>Owner platform</h2><p class="muted">The Platform Owner Control Centre is restricted by server-side owner checks. Ordinary accounts cannot change platform billing or owner settings.</p><a class="btn secondary" href="./admin.html">Open AnywherePC Owner Control Centre</a></section>
+<section class="card"><h2>Install safely</h2><ol class="muted"><li>Download only from the official release links above.</li><li>On Android, keep Google Play Protect enabled and scan the APK if prompted.</li><li>Grant location, camera, microphone, usage and device-management permissions only when you choose the related feature.</li><li>On Windows, install only if you trust this beta build and confirm the publisher signature.</li></ol><div class="note warn"><strong>Testing status:</strong> Automated security, syntax, Edge Function type-check, Android build and signature checks pass. Physical-device acceptance testing and a Google Play Protect scan have not been performed. Remote screen sharing remains experimental and requires explicit on-device consent.</div></section>
 <p class="fine">DWSE Technologies · AnywherePC · <a href="./privacy.html">Privacy Policy</a> · <a href="./manual.html">User &amp; Owner Manual</a> · <a href="https://github.com/atubigamartin364-code/AnywherePC/releases">All releases</a></p>
 </main></body></html>
