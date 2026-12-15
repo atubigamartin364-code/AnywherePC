@@ -69,16 +69,23 @@ $("grant").onclick=async()=>{if(!selected){say("grantStatus","Select an account 
 $("revoke").onclick=async()=>{if(!selected||!confirm("Remove this account's complimentary override? Its underlying subscription will apply."))return;try{const {error}=await supabase.rpc("admin_remove_subscription_override",{p_user_id:selected.user_id});if(error)throw error;say("grantStatus","Override removed.","success");await load()}catch(e){say("grantStatus",e.message,"error")}};
 $("savePlan").onclick=async()=>{try{const ent=JSON.parse($("entitlements").value);const {error}=await supabase.rpc("admin_manage_subscription_plan",{p_plan_key:$("editPlan").value,p_display_name:$("planName").value,p_monthly_pesewas:Math.round(Number($("monthly").value)*100),p_yearly_pesewas:Math.round(Number($("yearly").value)*100),p_trial_days:Number($("trial").value),p_entitlements:ent,p_is_active:$("planActive").checked,p_is_public:$("planPublic").checked});if(error)throw error;say("planStatus","Plan saved. The public plan catalogue is updated.","success");await load()}catch(e){say("planStatus",e.message,"error")}};
 
-function setBillingUI(enabled){
+let billingCheckoutReady = false;
+function setBillingUI(enabled, ready=billingCheckoutReady){
+  billingCheckoutReady = ready === true;
   $("billingState").textContent=enabled?"LIVE BILLING ENABLED":"BILLING DISABLED";
   $("billingState").style.background=enabled?"#5c2c39":"#193e38";
-  $("toggleBilling").textContent=enabled?"Disable live payments":"Enable live payments";
+  $("toggleBilling").textContent=enabled?"Disable live payments":(billingCheckoutReady?"Enable live payments":"Live payments locked");
   $("toggleBilling").className=enabled?"danger":"";
-  $("toggleBilling").disabled=false;
-  say("billingStatus",enabled?"The billing gate is ON. Confirm that live payment processing is fully configured and monitored.":"Safe launch state: customers cannot start paid checkout through the billing gate.","muted");
+  $("toggleBilling").disabled=!enabled&&!billingCheckoutReady;
+  say("billingStatus",enabled
+    ?"The billing gate is ON. Disable it immediately if payment processing is not healthy."
+    :(billingCheckoutReady
+      ?"Server-side checkout and webhook verification is marked complete. Live billing still requires owner confirmation."
+      :"Live billing is locked. It can only be enabled after server-side checkout, webhook signature verification, settlement and subscription reconciliation are implemented and verified."),"muted");
 }
 $("toggleBilling").onclick=async()=>{
   const enabling=$("billingState").textContent!=="LIVE BILLING ENABLED";
+  if(enabling&&!billingCheckoutReady){say("billingStatus","Live billing remains locked until server-side checkout and webhook verification is complete.","error");return;}
   const phrase=enabling?"ENABLE LIVE PAYMENTS":"DISABLE LIVE PAYMENTS";
   if(enabling&&!confirm("Do not proceed unless live Paystack credentials and all payment functions are deployed and tested. Continue to the final confirmation?"))return;
   const typed=prompt("Type exactly: "+phrase);
@@ -87,7 +94,7 @@ $("toggleBilling").onclick=async()=>{
   try{
     const {data,error}=await supabase.rpc("admin_set_billing_enabled",{p_enabled:enabling,p_confirmation:typed});
     if(error)throw error;
-    setBillingUI(data?.billing_enabled===true);
+    setBillingUI(data?.billing_enabled===true,billingCheckoutReady);
     say("billingStatus",enabling?"Live billing gate enabled. Verify checkout and monitor the first transactions.":"Billing gate disabled; new paid checkout must remain blocked.","success");
   }catch(e){say("billingStatus",e.message,"error");$("toggleBilling").disabled=false}
 };
@@ -97,7 +104,7 @@ async function loadPlatformSettings(){
   if(error)throw error;
   const s=data||{};
   $("publisherName").value=s.publisher_name||"DWSE Technologies";
-  setBillingUI(s.billing_enabled===true);
+  setBillingUI(s.billing_enabled===true,s.billing_checkout_verified===true);
   $("productName").value=s.product_name||"AnywherePC";
   $("updatePolicy").value=s.update_policy||"notify";
   $("minWebVersion").value=s.minimum_web_version||"1.0.0";
