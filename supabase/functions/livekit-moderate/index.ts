@@ -17,20 +17,20 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json().catch(()=>({})),roomId=String(body?.room_id||""),action=String(body?.action||""),target=String(body?.user_id||"");
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if(!uuid.test(roomId))return reply({error:"A valid room ID is required"},400);
-  if(!["speaker","revoke_all","remove"].includes(action))return reply({error:"Unsupported moderation action"},400);
+  if(!["speaker","student_video","revoke_all","remove"].includes(action))return reply({error:"Unsupported moderation action"},400);
   if(action!=="revoke_all"&&!uuid.test(target))return reply({error:"A valid student ID is required"},400);
   const {data:room,error:roomErr}=await db.from("lecture_rooms").select("id,lecturer_id,status").eq("id",roomId).eq("lecturer_id",authData.user.id).maybeSingle();
   if(roomErr)return reply({error:roomErr.message},400);if(!room||room.status!=="live")return reply({error:"Only the lecturer can moderate an active live room"},403);
-  const {data:students,error:studentsErr}=await db.from("lecture_participants").select("user_id").eq("room_id",roomId).eq("role","student").is("left_at",null);
+  const {data:students,error:studentsErr}=await db.from("lecture_participants").select("user_id,can_speak,can_show_video").eq("room_id",roomId).eq("role","student").is("left_at",null);
   if(studentsErr)return reply({error:studentsErr.message},400);
   const active=students||[],targets=action==="revoke_all"?active:active.filter(p=>p.user_id===target);
   if(action!=="revoke_all"&&!targets.length)return reply({error:"Active student not found"},404);
   const roomName="apc-"+roomId,base=lkUrl.replace(/^wss:/i,"https:").replace(/^ws:/i,"http:").replace(/\/+$/,""),token=await adminJwt(lkKey,lkSecret,roomName);
   const call=async(method:string,payload:Record<string,unknown>)=>{const res=await fetch(base+"/twirp/livekit.RoomService/"+method,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});const raw=await res.text();let data:any={};try{data=raw?JSON.parse(raw):{};}catch{data={message:raw};}return {ok:res.ok,status:res.status,data};};
-  const setPermission=async(identity:string,canPublish:boolean)=>{
+  const setPermission=async(identity:string,canPublish:boolean,sources:string[]=[] )=>{
    const found=await call("GetParticipant",{room:roomName,identity});
    if(!found.ok){if(found.status===404||/participant.*not found|does not exist/i.test(String(found.data?.msg||found.data?.message||"")))return false;throw new Error(found.data?.msg||found.data?.message||"Could not inspect participant");}
-   const updated=await call("UpdateParticipant",{room:roomName,identity,permission:{canPublish,canPublishData:true,canSubscribe:true,canPublishSources:canPublish?["MICROPHONE"]:[]}});
+   const updated=await call("UpdateParticipant",{room:roomName,identity,permission:{canPublish,canPublishData:true,canSubscribe:true,canPublishSources:canPublish?sources:[]}});
    if(!updated.ok)throw new Error(updated.data?.msg||updated.data?.message||"Could not update participant permissions");
    if(!canPublish){for(const track of (Array.isArray(found.data?.tracks)?found.data.tracks:[])){const type=String(track?.type??"").toUpperCase(),source=String(track?.source??"").toUpperCase();if(type==="AUDIO"||type==="0"||source==="MICROPHONE"||source==="2"){const muted=await call("MutePublishedTrack",{room:roomName,identity,trackSid:track.sid,muted:true});if(!muted.ok&&muted.status!==404)throw new Error(muted.data?.msg||muted.data?.message||"Could not mute microphone");}}}
    return true;
@@ -38,21 +38,31 @@ Deno.serve(async(req:Request)=>{
   if(action==="remove"){
    const removed=await call("RemoveParticipant",{room:roomName,identity:target});
    if(!removed.ok&&removed.status!==404&&!/participant.*not found|does not exist/i.test(String(removed.data?.msg||removed.data?.message||"")))throw new Error(removed.data?.msg||removed.data?.message||"Could not remove participant");
-   const {error}=await db.from("lecture_participants").update({left_at:new Date().toISOString(),removed_at:new Date().toISOString(),can_speak:false}).eq("room_id",roomId).eq("user_id",target).eq("role","student").is("left_at",null);
+   const {error}=await db.from("lecture_participants").update({left_at:new Date().toISOString(),removed_at:new Date().toISOString(),can_speak:false,can_show_video:false}).eq("room_id",roomId).eq("user_id",target).eq("role","student").is("left_at",null);
    if(error)throw error;return reply({ok:true,action,message:"Student removed from the live room and blocked from rejoining."});
   }
   if(action==="revoke_all"||(action==="speaker"&&body?.allowed===true)){
    const exclude=action==="speaker"?target:null;
-   let query=db.from("lecture_participants").update({can_speak:false}).eq("room_id",roomId).eq("role","student").is("left_at",null);
-   if(exclude)query=query.neq("user_id",exclude);
-   const {error}=await query;if(error)throw error;
-   for(const p of active.filter(p=>p.user_id!==exclude))await setPermission(p.user_id,false);
+   let revoke=db.from("lecture_participants").update({can_speak:false,can_show_video:false}).eq("room_id",roomId).eq("role","student").is("left_at",null);
+   if(exclude)revoke=revoke.neq("user_id",exclude);
+   const {error}=await revoke;if(error)throw error;
+   for(const p of active.filter(p=>p.user_id!==exclude))await setPermission(p.user_id,false,[]);
   }
-  if(action==="revoke_all")return reply({ok:true,action,message:"All connected student microphones muted and speaking permissions revoked."});
+  if(action==="revoke_all")return reply({ok:true,action,message:"All student microphone and camera permissions were revoked."});
   const allowed=body?.allowed===true;
+  if(action==="student_video"){
+   const {error:flagErr}=await db.from("lecture_participants").update({can_show_video:allowed}).eq("room_id",roomId).eq("user_id",target).eq("role","student").is("left_at",null);
+   if(flagErr)throw flagErr;
+   const student=active.find(p=>p.user_id===target);
+   const sources:string[]=[];if(student?.can_speak)sources.push("MICROPHONE");if(allowed)sources.push("CAMERA");
+   const connected=await setPermission(target,sources.length>0,sources);
+   return reply({ok:true,action,allowed,connected,message:allowed?"Student camera permission granted. They can now join live video and start their camera.":"Student camera permission revoked."});
+  }
   const {error:flagErr}=await db.from("lecture_participants").update({can_speak:allowed}).eq("room_id",roomId).eq("user_id",target).eq("role","student").is("left_at",null);
   if(flagErr)throw flagErr;
-  const connected=await setPermission(target,allowed);
-  return reply({ok:true,action,allowed,connected,message:allowed?"Only this student can speak; their publishing permission is microphone-only.":"Student speaking permission revoked and active microphone muted."});
+  const student=active.find(p=>p.user_id===target);
+  const sources:string[]=[];if(allowed)sources.push("MICROPHONE");if(student?.can_show_video)sources.push("CAMERA");
+  const connected=await setPermission(target,sources.length>0,sources);
+  return reply({ok:true,action,allowed,connected,message:allowed?"Student microphone permission granted.":"Student microphone permission revoked."});
  }catch(e){console.error("livekit-moderate",e);return reply({error:e instanceof Error?e.message:"Moderation failed"},500);}
 });
