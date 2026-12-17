@@ -73,18 +73,21 @@ Deno.serve(async (req: Request) => {
 
     const roomName = "apc-" + roomId;
     const canPublish = participant.can_publish === true;
+    const canPublishMic = participant.participant_role === "lecturer" || participant.can_publish_mic === true;
+    const canPublishCamera = participant.participant_role === "lecturer" || participant.can_publish_video === true;
     const accessToken = new AccessToken(livekitApiKey, livekitApiSecret, {
       identity: authData.user.id,
       name: participant.participant_name || "Lecture participant",
       ttl: "15m",
     });
-    accessToken.addGrant({
-      roomJoin: true,
-      room: roomName,
-      canPublish,
-      canSubscribe: true,
-      canPublishData: true,
-    });
+    const grant: Record<string, unknown> = {roomJoin:true,room:roomName,canPublish,canSubscribe:true,canPublishData:true};
+    if (participant.participant_role !== "lecturer") {
+      const sources: string[] = [];
+      if (canPublishMic) sources.push("microphone");
+      if (canPublishCamera) sources.push("camera");
+      grant.canPublishSources = sources;
+    }
+    accessToken.addGrant(grant as any);
     const participantToken = await accessToken.toJwt();
     return respond({
       server_url: livekitUrl,
@@ -92,6 +95,8 @@ Deno.serve(async (req: Request) => {
       room_name: roomName,
       participant_role: participant.participant_role,
       can_publish: canPublish,
+      can_publish_mic: canPublishMic,
+      can_publish_camera: canPublishCamera,
       token_expires_in_seconds: 900,
     });
   } catch (error) {
