@@ -32,7 +32,7 @@ Deno.serve(async(req:Request)=>{
    if(!found.ok){if(found.status===404||/participant.*not found|does not exist/i.test(String(found.data?.msg||found.data?.message||"")))return false;throw new Error(found.data?.msg||found.data?.message||"Could not inspect participant");}
    const updated=await call("UpdateParticipant",{room:roomName,identity,permission:{canPublish,canPublishData:true,canSubscribe:true,canPublishSources:canPublish?sources:[]}});
    if(!updated.ok)throw new Error(updated.data?.msg||updated.data?.message||"Could not update participant permissions");
-   if(!canPublish){for(const track of (Array.isArray(found.data?.tracks)?found.data.tracks:[])){const type=String(track?.type??"").toUpperCase(),source=String(track?.source??"").toUpperCase();if(type==="AUDIO"||type==="0"||source==="MICROPHONE"||source==="2"){const muted=await call("MutePublishedTrack",{room:roomName,identity,trackSid:track.sid,muted:true});if(!muted.ok&&muted.status!==404)throw new Error(muted.data?.msg||muted.data?.message||"Could not mute microphone");}}}
+   if(!sources.includes("MICROPHONE")){for(const track of (Array.isArray(found.data?.tracks)?found.data.tracks:[])){const type=String(track?.type??"").toUpperCase(),source=String(track?.source??"").toUpperCase();if(type==="AUDIO"||type==="0"||source==="MICROPHONE"||source==="2"){const muted=await call("MutePublishedTrack",{room:roomName,identity,trackSid:track.sid,muted:true});if(!muted.ok&&muted.status!==404)throw new Error(muted.data?.msg||muted.data?.message||"Could not mute microphone");}}}
    return true;
   };
   if(action==="remove"){
